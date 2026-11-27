@@ -1,0 +1,58 @@
+import { createHash, randomInt, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { db } from "./db";
+import { sendSms } from "./notify";
+
+// AUTH-01: 6 digits, 5 min expiry, resend after 30 s, 5 codes/hour, 5 wrong entries -> 60 min block
+const TTL = 5 * 60_000, RESEND = 30_000, HOUR = 3600_000, MAX = 5;
+
+export const digest = (s: string) => createHash("sha256").update(s + (process.env.AUTH_SECRET ?? "")).digest("hex");
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export async function requestOtp(mobile: string): Promise<Result<null>> {
+  const now = Date.now();
+  const o = await db.otp.findUnique({ where: { mobile } });
+  if (o?.blockedUntil && o.blockedUntil.getTime() > now) return { ok: false, error: "Too many attempts. Try again in an hour." };
+  if (o && now - o.sentAt.getTime() < RESEND) return { ok: false, error: "Please wait 30 seconds before asking for a new code." };
+  const fresh = o && now - o.windowStart.getTime() < HOUR;
+  if (fresh && o.sendCount >= MAX) return { ok: false, error: "Too many codes requested. Try again later." };
+
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const data = {
+    codeHash: digest(code), expiresAt: new Date(now + TTL), sentAt: new Date(now), blockedUntil: null,
+    windowStart: fresh ? o.windowStart : new Date(now), sendCount: fresh ? o.sendCount + 1 : 1, failCount: fresh ? o.failCount : 0,
+  };
+  await db.otp.upsert({ where: { mobile }, create: { mobile, ...data }, update: data });
+  try { await sendSms(mobile, "otp", code); } catch (e) {
+    console.error("OTP SMS failed:", (e as Error).message);
+    return { ok: false, error: "We couldn't send the code right now. Try again in a minute." };
+  }
+  return { ok: true, value: null };
+}
+
+// On success returns the user, creating the account on first login. Messages never reveal whether an account exists (AUTH-08).
+export async function verifyOtp(mobile: string, code: string) {
+  const now = Date.now();
+  const o = await db.otp.findUnique({ where: { mobile } });
+  if (!o) return { ok: false, error: "Request a new code." } as const;
+  if (o.blockedUntil && o.blockedUntil.getTime() > now) return { ok: false, error: "Too many attempts. Try again in an hour." } as const;
+  const match = timingSafeEqual(Buffer.from(o.codeHash), Buffer.from(digest(code)));
+  if (!match) {
+    const failCount = o.failCount + 1;
+    await db.otp.update({ where: { mobile }, data: { failCount, blockedUntil: failCount >= MAX ? new Date(now + HOUR) : null } });
+    return { ok: false, error: failCount >= MAX ? "Too many attempts. Try again in an hour." : "Wrong code." } as const;
+  }
+  if (o.expiresAt.getTime() < now) return { ok: false, error: "Code expired. Request a new one." } as const;
+  await db.otp.delete({ where: { mobile } });
+  const user = await db.user.upsert({ where: { mobile }, create: { mobile }, update: {} });
+  return { ok: true, value: user } as const;
+}
+
+export function hashPassword(pw: string) {
+  const salt = randomBytes(16).toString("hex");
+  return `${salt}:${scryptSync(pw, salt, 64).toString("hex")}`;
+}
+export function checkPassword(pw: string, stored: string | null) {
+  if (!stored) return false;
+  const [salt, h] = stored.split(":");
+  return timingSafeEqual(Buffer.from(h, "hex"), scryptSync(pw, salt, 64));
+}

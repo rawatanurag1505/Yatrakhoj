@@ -1,0 +1,46 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
+import JsonLd, { breadcrumbs } from "@/components/JsonLd";
+import PageHead from "@/components/PageHead";
+import { db } from "@/lib/db";
+import { MIN_INDEXABLE, score } from "@/lib/enquiry";
+export const dynamic = "force-dynamic";
+
+const load = cache(async (dest: string, cat: string) => {
+  const [d, c] = await Promise.all([db.destination.findUnique({ where: { slug: dest } }), db.category.findUnique({ where: { slug: cat } })]);
+  if (!d || !c) return null;
+  const list = await db.business.findMany({ where: { status: "approved", destinationId: d.id, categoryId: c.id }, include: cardInclude });
+  return { d, c, list: list.sort((a, b) => score(b) - score(a)) };
+});
+
+type P = { params: Promise<{ destination: string; category: string }> };
+
+export async function generateMetadata({ params }: P) {
+  const p = await params, r = await load(p.destination, p.category);
+  if (!r) return {};
+  return {
+    title: `${r.c.name} in ${r.d.name}: ${r.list.length} listing${r.list.length === 1 ? "" : "s"}, Enquire on WhatsApp`,
+    description: `Compare ${r.list.length} ${r.c.name.toLowerCase()} in ${r.d.name} with ratings and prices. Call or enquire on WhatsApp directly.`,
+    alternates: { canonical: `/${r.d.slug}/${r.c.slug}` }, // filtered variants canonicalise here (SEO-08)
+    robots: { index: r.list.length >= MIN_INDEXABLE, follow: true },
+  };
+}
+
+export default async function DestinationCategory({ params }: P) {
+  const p = await params, r = await load(p.destination, p.category);
+  if (!r) notFound();
+  const crumbs: [string, string][] = [["Home", "/"], [r.d.name, `/${r.d.slug}`], [r.c.name, `/${r.d.slug}/${r.c.slug}`]];
+  return (
+    <main className="shell">
+      <JsonLd data={breadcrumbs(crumbs)} />
+      <PageHead crumbs={crumbs} eyebrow={`${r.list.length} listing${r.list.length === 1 ? "" : "s"}`} title={`${r.c.name} in ${r.d.name}`}>
+        <p className="max-w-[60ch] text-gray-600">Sorted by rating. Message any of them on WhatsApp to check dates and prices.</p>
+      </PageHead>
+      {r.list.length
+        ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{r.list.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div>
+        : <NoListings title={`No ${r.c.name.toLowerCase()} in ${r.d.name} yet`}><Link href={`/${r.d.slug}`} className="font-medium text-pine-700 underline">See everything in {r.d.name}</Link> or <Link href="/register" className="font-medium text-pine-700 underline">list yours</Link>.</NoListings>}
+    </main>
+  );
+}

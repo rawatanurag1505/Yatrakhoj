@@ -1,0 +1,86 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowSquareOut, CreditCard } from "@phosphor-icons/react/dist/ssr";
+import StatusPill from "@/components/StatusPill";
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
+import { currentUser, ownBusinesses, permsFor, requireUser } from "@/lib/session";
+import Photos from "./Photos";
+import Staff from "./Staff";
+export const dynamic = "force-dynamic";
+const STATUSES = ["new", "contacted", "interested", "follow-up", "booked", "lost", "closed"];
+async function setStatus(fd: FormData) {
+  "use server";
+  const user = await currentUser();
+  const status = String(fd.get("status"));
+  if (!user || !STATUSES.includes(status)) return;
+  // scoped through owner/staff permission, so a forged id for another business updates nothing
+  await db.enquiry.updateMany({ where: { id: Number(fd.get("id")), business: ownBusinesses(user, "enquiries") }, data: { status } });
+  revalidatePath(`/dashboard/${fd.get("bid")}`);
+}
+export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string }> }) {
+  const id = Number((await params).id);
+  const user = await requireUser(`/dashboard/${id}`);
+  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") } });
+  if (!b) notFound(); // same response for "not yours" and "doesn't exist"
+  const can = await permsFor(user, b);
+  // traveller contact details are only loaded for people allowed to see leads
+  const enquiries = can.has("enquiries") ? await db.enquiry.findMany({ where: { businessId: b.id }, orderBy: { createdAt: "desc" } }) : [];
+  const { msg } = await searchParams;
+  return (
+    <main className="shell max-w-5xl space-y-12 py-10">
+      <div className="space-y-5">
+        <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-ink"><ArrowLeft size={14} />My businesses</Link>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">{b.name}</h1>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <StatusPill status={b.status} />
+              <span className="rounded-full bg-gray-100 px-2.5 py-0.5 capitalize">{b.plan} plan{b.planExpiresAt && <span className="text-gray-500"> · until {b.planExpiresAt.toLocaleDateString("en-IN")}</span>}</span>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {b.status === "approved" && <Link href={`/business/${b.slug}`} className="btn-ghost h-10"><ArrowSquareOut size={16} />Public page</Link>}
+            {can.has("staff") && <Link href={`/dashboard/${b.id}/billing`} className="btn-primary h-10"><CreditCard size={16} />Plan & billing</Link>}
+          </div>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto border-b border-gray-200 text-sm">
+          {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
+            <a key={h} href={h} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">{l}</a>
+          ))}
+          {can.has("reviews") && <a href={`/business/${b.slug}#reviews`} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Reply to reviews</a>}
+        </nav>
+      </div>
+      {msg && <p className="notice">{msg}</p>}
+      {can.has("enquiries") && (
+        <section id="leads" className="scroll-mt-24 space-y-4">
+          <div className="flex items-end justify-between"><h2 className="text-xl font-semibold tracking-tight">Lead inbox</h2>
+            <span className="font-mono text-xs text-gray-500">{enquiries.filter((e) => e.status === "new").length} new</span></div>
+          {enquiries.length ? (
+            <div className="divide-y divide-gray-200 overflow-hidden rounded-[1.5rem] border border-gray-200/80 bg-white">
+              {enquiries.map((e) => (
+                <div key={e.id} className="grid gap-3 p-5 md:grid-cols-[1fr_auto] md:items-center">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {e.status === "new" && <span className="breathe size-2 rounded-full bg-pine-600" aria-label="New" />}
+                      <b className="font-medium">{e.name}</b>
+                      <a href={`https://wa.me/91${e.mobile}`} target="_blank" rel="noopener" className="font-mono text-sm text-pine-700 hover:underline">{e.mobile}</a>
+                      <span className="font-mono text-xs text-gray-400">{e.ref} · {e.createdAt.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                    </div>
+                    <p className="truncate text-sm text-gray-600">{Object.entries(JSON.parse(e.details)).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ") || "No trip details given"}</p>
+                  </div>
+                  <form action={setStatus} className="flex gap-2"><input type="hidden" name="id" value={e.id} /><input type="hidden" name="bid" value={b.id} />
+                    <label htmlFor={`st-${e.id}`} className="sr-only">Status</label>
+                    <select id={`st-${e.id}`} name="status" defaultValue={e.status} className="h-9 px-2 text-sm capitalize">{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+                    <button className="btn-ghost h-9 px-4">Update</button></form>
+                </div>
+              ))}
+            </div>
+          ) : <p className="rounded-[1.5rem] border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">No enquiries yet. When a traveller taps “Enquire on WhatsApp” on your page, it shows up here so you can track it.</p>}
+        </section>
+      )}
+      {can.has("photos") && <Photos id={b.id} />}
+      {can.has("staff") && <Staff id={b.id} />}
+    </main>
+  );
+}

@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// ponytail: strings instead of enums (SQLite); lat/lng floats instead of PostGIS
+model Destination {
+  id         Int        @id @default(autoincrement())
+  slug       String     @unique
+  name       String
+  overview   String
+  lat        Float
+  lng        Float
+  businesses Business[]
+}
+
+model Category {
+  id         Int        @id @default(autoincrement())
+  slug       String     @unique
+  name       String
+  groupName  String
+  businesses Business[]
+}
+
+model Business {
+  id            Int         @id @default(autoincrement())
+  slug          String      @unique
+  name          String
+  description   String
+  ownerName     String
+  whatsapp      String      // digits with country code, e.g. 919876543210
+  phone         String
+  address       String
+  priceFrom     Int?        // rupees
+  plan          String      @default("free") // free|starter|growth|business|premium; what features read
+  planExpiresAt DateTime?   // PAY-04/06: features stay through a 7-day grace period, then the daily job sets plan = free
+  remindersSent String      @default("") // PAY-05: e.g. "30,15" for the current term
+  payments      Payment[]
+  status        String      @default("pending") // pending|approved|rejected|suspended
+  rating        Float       @default(0)
+  reviewCount   Int         @default(0)
+  destination   Destination @relation(fields: [destinationId], references: [id])
+  destinationId Int
+  category      Category    @relation(fields: [categoryId], references: [id])
+  categoryId    Int
+  enquiries     Enquiry[]
+  reviews       Review[]
+  photos        Photo[]
+  owner         User?       @relation(fields: [ownerId], references: [id])
+  ownerId       Int?        // null = seeded by sales, not yet claimed
+  staff         BusinessStaff[]
+  createdById   Int?        // sales executive who created it (RBAC-05)
+  claimToken    String?     @unique // BIZ-08: secret claim link for sales-created listings; cleared once claimed
+  createdAt     DateTime    @default(now())
+}
+
+// ponytail: isAdmin flag instead of granular permission keys; move to RBAC-01 permission table when sales/content roles arrive
+model User {
+  id           Int        @id @default(autoincrement())
+  mobile       String     @unique // 10 digits
+  name         String?
+  isAdmin      Boolean    @default(false)
+  passwordHash String?    // admins only: second factor on top of OTP
+  blocked      Boolean    @default(false) // ADM-05: can't sign in, existing sessions stop working
+  isSales      Boolean    @default(false) // sales executive: assisted registration, sees only listings they created
+  staffOf      BusinessStaff[]
+  businesses   Business[]
+  sessions     Session[]
+  reviews      Review[]
+  createdAt    DateTime   @default(now())
+}
+
+// ponytail: opaque DB sessions instead of JWT + refresh rotation; revocable per device or all devices, swap if the API goes stateless
+model Session {
+  id        String   @id // sha256 of the cookie token
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Otp {
+  mobile       String    @id
+  codeHash     String
+  expiresAt    DateTime
+  sentAt       DateTime
+  windowStart  DateTime  // start of the 1-hour send/fail window
+  sendCount    Int
+  failCount    Int       @default(0)
+  blockedUntil DateTime?
+}
+
+model Enquiry {
+  id          Int      @id @default(autoincrement())
+  ref         String   @unique
+  business    Business @relation(fields: [businessId], references: [id])
+  businessId  Int
+  name        String
+  mobile      String
+  details     String   // JSON of category-specific fields
+  source      String   @default("direct")
+  status      String   @default("new") // new|contacted|interested|follow-up|booked|lost|closed
+  createdAt   DateTime @default(now())
+}
+
+model Review {
+  id         Int      @id @default(autoincrement())
+  business   Business @relation(fields: [businessId], references: [id])
+  businessId Int
+  user       User     @relation(fields: [userId], references: [id])
+  userId     Int
+  rating     Int      // 1-5
+  text       String
+  status     String   @default("pending") // pending|published|rejected
+  holdReason String?
+  verified   Boolean  @default(false) // reviewer sent an enquiry to this business (REV-04)
+  reports    Int      @default(0)
+  aspects    String   @default("{}") // REV-01 optional sub-ratings, JSON {"Service": 4, ...}
+  photos     String   @default("")   // REV-03 up to 5 photo ids, comma-separated
+  reply      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([businessId, userId]) // REV-05 one review per traveller per business
+}
+
+model Photo {
+  id         Int      @id @default(autoincrement())
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId Int
+  file       String   // uploads/<file>.webp and uploads/<file>-thumb.webp
+  alt        String
+  position   Int      // 0 = cover
+  createdAt  DateTime @default(now())
+}
+
+// ADM-09 / RBAC-07: who did what to which record. Append-only; nothing in the app updates or deletes rows.
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  actorId   Int
+  action    String   // e.g. business.suspend, user.block, review.publish, admin.login
+  target    String   // e.g. business:5, user:3
+  detail    String?  // reason or old -> new value
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// DASH-10 / RBAC-06: owner-assigned staff. Billing and staff management stay owner-only.
+model BusinessStaff {
+  id         Int      @id @default(autoincrement())
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     Int
+  perms      String   // comma-separated: enquiries,photos,reviews
+  createdAt  DateTime @default(now())
+
+  @@unique([businessId, userId])
+}
+
+// PAY-01: admin-editable prices; amounts in paise, GST added on top (open question Q1 default)
+model Plan {
+  key        String @id // free|starter|growth|business|premium
+  name       String
+  pricePaise Int
+  months     Int    @default(12)
+  sort       Int
+}
+
+model Payment {
+  id                Int       @id @default(autoincrement())
+  business          Business  @relation(fields: [businessId], references: [id])
+  businessId        Int
+  plan              String
+  kind              String    // new|renewal|upgrade
+  amountPaise       Int       // taxable value
+  taxPaise          Int
+  totalPaise        Int
+  customerGstin     String?
+  method            String    // razorpay|cash|bank|upi
+  status            String    @default("created") // created|paid|failed|pending_approval|rejected|refunded|partially_refunded
+  razorpayOrderId   String?   @unique
+  razorpayPaymentId String?   @unique
+  reference         String?   // offline: UTR / receipt number
+  proof             String?   // offline: uploaded proof image id
+  failureReason     String?
+  refundedPaise     Int       @default(0)
+  createdById       Int       // who started it: owner, or sales for offline
+  approvedById      Int?      // offline: admin who approved
+  createdAt         DateTime  @default(now())
+  paidAt            DateTime?
+  invoice           Invoice?
+}
+
+// PAY-08: snapshot of everything printed, so later edits to company details or plans never change an issued invoice
+model Invoice {
+  id        Int      @id @default(autoincrement()) // the sequence behind the invoice number
+  number    String   @unique
+  payment   Payment  @relation(fields: [paymentId], references: [id])
+  paymentId Int      @unique
+  data      String   // JSON: seller, buyer, line, tax split
+  issuedAt  DateTime @default(now())
+}

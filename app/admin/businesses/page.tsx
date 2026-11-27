@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { revalidatePath } from "next/cache";
+import { audit, reason, requireAdmin } from "@/lib/admin";
+import { db } from "@/lib/db";
+import { newExpiry } from "@/lib/payments";
+import Act from "../Act";
+export const dynamic = "force-dynamic";
+
+const STATUSES = ["pending", "approved", "rejected", "suspended"];
+const PLANS = ["free", "starter", "growth", "business", "premium"];
+
+// VER-11: suspend hides the listing from search and its public page (every public query filters status: "approved")
+async function setStatus(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin(), id = Number(fd.get("id")), status = String(fd.get("status")), why = reason(fd);
+  if (!["approved", "suspended"].includes(status) || !why) return;
+  const b = await db.business.update({ where: { id }, data: { status } });
+  await audit(admin.id, status === "suspended" ? "business.suspend" : "business.reinstate", `business:${id}`, why);
+  revalidatePath("/admin/businesses");
+  revalidatePath(`/business/${b.slug}`);
+}
+
+// PAY-13: manual plan change (comp, correction), reason mandatory. Same plan = extend; free clears the expiry.
+async function setPlan(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin(), id = Number(fd.get("id")), plan = String(fd.get("plan")), months = Number(fd.get("months")), why = reason(fd);
+  if (!PLANS.includes(plan) || !why || (plan !== "free" && !(Number.isInteger(months) && months >= 1 && months <= 36))) return;
+  const before = await db.business.findUnique({ where: { id }, select: { plan: true, planExpiresAt: true } });
+  if (!before) return;
+  const planExpiresAt = plan === "free" ? null : newExpiry(before, before.plan === plan ? "renewal" : "new", months);
+  await db.business.update({ where: { id }, data: { plan, planExpiresAt, remindersSent: "" } });
+  await audit(admin.id, "business.plan", `business:${id}`, `${before.plan} -> ${plan}${planExpiresAt ? ` until ${planExpiresAt.toISOString().slice(0, 10)}` : ""}: ${why}`);
+  revalidatePath("/admin/businesses");
+}
+
+export default async function Businesses({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
+  await requireAdmin();
+  const sp = await searchParams, q = (sp.q ?? "").trim(), status = STATUSES.includes(sp.status ?? "") ? sp.status : undefined;
+  const list = await db.business.findMany({
+    where: { status, ...(q && { OR: [{ name: { contains: q } }, { whatsapp: { contains: q } }, { owner: { mobile: { contains: q } } }] }) },
+    include: { owner: { select: { mobile: true } }, category: true, destination: true, _count: { select: { enquiries: true } } },
+    orderBy: { createdAt: "desc" }, take: 100, // ponytail: first 100 only; add paging when the list outgrows it
+  });
+  const i = "h-9 px-3 text-sm";
+  return (
+    <main className="space-y-3">
+      <h1 className="text-3xl font-semibold tracking-tight">Businesses</h1>
+      <form className="flex gap-2">
+        <input name="q" defaultValue={q} placeholder="Name or mobile" className={`${i} flex-1`} />
+        <select name="status" defaultValue={status ?? ""} className={i}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+        <button className="btn h-9 bg-gray-900 px-4 text-white">Filter</button>
+      </form>
+      <p className="text-sm text-gray-600">{list.length} shown</p>
+      {list.map((b) => (
+        <div key={b.id} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4">
+          <div className="flex flex-wrap justify-between gap-2">
+            <div><Link href={`/dashboard/${b.id}`} className="font-semibold underline">{b.name}</Link>
+              <p className="text-sm text-gray-600">{b.category.name} · {b.destination.name} · owner {b.owner?.mobile ?? "unclaimed"} · {b._count.enquiries} enquiries</p></div>
+            <p className="text-sm"><span className="rounded bg-gray-100 px-2 py-0.5">{b.status}</span> <span className="rounded bg-amber-50 px-2 py-0.5">{b.plan}{b.planExpiresAt && ` until ${b.planExpiresAt.toLocaleDateString("en-IN")}`}</span></p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {b.status === "approved" && <Act action={setStatus} fields={{ id: b.id, status: "suspended" }} ask="Reason to suspend" className="bg-red-600">Suspend</Act>}
+            {b.status === "suspended" && <Act action={setStatus} fields={{ id: b.id, status: "approved" }} ask="Reason to reinstate" className="bg-green-700">Reinstate</Act>}
+            <form action={setPlan} className="flex gap-1">
+              <input type="hidden" name="id" value={b.id} />
+              <select name="plan" defaultValue={b.plan} className={i}>{PLANS.map((p) => <option key={p}>{p}</option>)}</select>
+              <input name="months" type="number" min={1} max={36} defaultValue={12} title="Months (ignored for free)" className={`${i} w-16`} />
+              <input name="reason" required maxLength={300} placeholder="Reason for plan change" className={`${i} w-44`} />
+              <button className="btn h-9 bg-gray-800 px-4 text-white hover:bg-gray-700">Set plan</button>
+            </form>
+          </div>
+        </div>
+      ))}
+    </main>
+  );
+}

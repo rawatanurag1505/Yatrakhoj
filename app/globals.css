@@ -1,26 +1,110 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* One warm neutral (stone) and one accent (pine). "gray" and "green" are remapped onto them so every existing
+   utility in the dashboards and admin picks up the same palette without touching each file. */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-paper: oklch(98.4% 0.005 80);
+  --color-ink: oklch(22% 0.008 60);
+
+  --color-pine-50: oklch(97.6% 0.014 165);
+  --color-pine-100: oklch(94.6% 0.028 165);
+  --color-pine-200: oklch(89% 0.048 165);
+  --color-pine-300: oklch(80% 0.07 165);
+  --color-pine-400: oklch(68% 0.085 165);
+  --color-pine-500: oklch(57% 0.085 165);
+  --color-pine-600: oklch(48% 0.076 165);
+  --color-pine-700: oklch(41% 0.065 165);
+  --color-pine-800: oklch(34% 0.054 165);
+  --color-pine-900: oklch(27% 0.042 165);
+  --color-pine-950: oklch(19% 0.03 165);
+
+  --color-green-50: oklch(97.6% 0.014 165);
+  --color-green-100: oklch(94.6% 0.028 165);
+  --color-green-200: oklch(89% 0.048 165);
+  --color-green-300: oklch(80% 0.07 165);
+  --color-green-400: oklch(68% 0.085 165);
+  --color-green-500: oklch(57% 0.085 165);
+  --color-green-600: oklch(48% 0.076 165);
+  --color-green-700: oklch(41% 0.065 165);
+  --color-green-800: oklch(34% 0.054 165);
+  --color-green-900: oklch(27% 0.042 165);
+
+  --color-gray-50: oklch(98.5% 0.002 75);
+  --color-gray-100: oklch(96.6% 0.003 75);
+  --color-gray-200: oklch(92.4% 0.004 70);
+  --color-gray-300: oklch(86.8% 0.006 65);
+  --color-gray-400: oklch(70.8% 0.01 60);
+  --color-gray-500: oklch(55.3% 0.012 60);
+  --color-gray-600: oklch(44.5% 0.011 65);
+  --color-gray-700: oklch(37.4% 0.01 65);
+  --color-gray-800: oklch(26.8% 0.008 50);
+  --color-gray-900: oklch(21.6% 0.007 55);
+  --color-gray-950: oklch(15% 0.005 50);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html { color-scheme: light; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+  *, ::before, ::after { border-color: var(--color-gray-200); }
+  ::selection { background: var(--color-pine-200); }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"]), select, textarea) {
+    background: white; border: 1px solid var(--color-gray-300); border-radius: 0.75rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
   }
+  :where(input, select, textarea)::placeholder { color: var(--color-gray-400); }
+  :where(input, select, textarea):focus-visible {
+    outline: none; border-color: var(--color-pine-500); box-shadow: 0 0 0 4px color-mix(in oklch, var(--color-pine-400) 22%, transparent);
+  }
+  :where(input[type="radio"], input[type="checkbox"]) { accent-color: var(--color-pine-700); }
+  :where(input[type="file"])::file-selector-button {
+    margin-right: 0.75rem; border: 1px solid var(--color-gray-300); border-radius: 999px; background: white; padding: 0.35rem 0.9rem; font-size: 0.8rem; cursor: pointer;
+  }
+  :where(button, [role="button"]):not(:disabled) { cursor: pointer; }
+  :where(button, a) { transition: transform 0.25s var(--ease-out-expo), background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.25s; }
+  :where(button):active:not(:disabled) { transform: scale(0.98); }
+  :where(a, button):focus-visible { outline: 2px solid var(--color-pine-500); outline-offset: 2px; border-radius: 0.5rem; }
+  table { font-variant-numeric: tabular-nums; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility btn { @apply inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap active:scale-[0.98] disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-pine-800 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_24px_-12px_var(--color-pine-800)] hover:bg-pine-700; }
+@utility btn-ghost { @apply btn border border-gray-300 bg-white text-ink hover:border-gray-400; }
+@utility field { @apply grid gap-2; }
+@utility label { @apply text-sm font-medium text-gray-800; }
+@utility hint { @apply text-xs text-gray-500; }
+@utility input { @apply h-11 w-full px-3.5 text-[15px]; }
+@utility eyebrow { @apply font-mono text-[11px] tracking-[0.18em] text-gray-500 uppercase; }
+@utility panel { @apply rounded-[1.75rem] border border-gray-200/80 bg-white shadow-[0_24px_48px_-28px_oklch(30%_0.03_60/0.28)]; }
+@utility chip { @apply inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3.5 py-1.5 text-sm text-gray-700 hover:border-pine-600 hover:text-pine-800; }
+@utility notice { @apply rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900; }
+@utility shell { @apply mx-auto w-full max-w-7xl px-4 md:px-8; }
+
+/* Motion: transform/opacity only, cascaded with --i, all off for reduced-motion users */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes drift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-3%); } }
+@keyframes pulse-ring { 0% { transform: scale(1); opacity: 0.5; } 100% { transform: scale(3.2); opacity: 0; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.rise { animation: rise 0.8s var(--ease-out-expo) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.drift { animation: drift 18s ease-in-out infinite; }
+.pulse-ring { transform-box: fill-box; transform-origin: center; animation: pulse-ring 2.6s var(--ease-out-expo) infinite; animation-delay: calc(var(--i, 0) * 400ms); }
+.draw { stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: draw 2.8s var(--ease-out-expo) 0.4s forwards; }
+.breathe { animation: breathe 2.4s ease-in-out infinite; }
+.lift { transition: transform 0.4s var(--ease-out-expo), box-shadow 0.4s var(--ease-out-expo); }
+.lift:hover { transform: translateY(-3px); box-shadow: 0 28px 50px -30px oklch(30% 0.04 60 / 0.4); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition-duration: 0s !important; }
+  .draw { stroke-dashoffset: 0; }
+}
+
+@media print {
+  header, footer { display: none !important; }
+  body { background: white; }
 }

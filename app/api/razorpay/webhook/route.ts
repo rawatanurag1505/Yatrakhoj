@@ -1,0 +1,19 @@
+import { db } from "@/lib/db";
+import { activate, verifyWebhook } from "@/lib/payments";
+
+// PAY-03: signature-verified, idempotent. Razorpay retries on non-2xx, so anything we've already handled returns 200.
+export async function POST(req: Request) {
+  const raw = await req.text(); // the signature covers the exact bytes, so verify before parsing
+  if (!verifyWebhook(raw, req.headers.get("x-razorpay-signature"))) return new Response("bad signature", { status: 400 });
+
+  const ev = JSON.parse(raw) as { event: string; payload?: { payment?: { entity?: { id: string; order_id: string; error_description?: string } } } };
+  const pay = ev.payload?.payment?.entity;
+  if (!pay?.order_id) return Response.json({ ignored: ev.event });
+  const p = await db.payment.findUnique({ where: { razorpayOrderId: pay.order_id } });
+  if (!p) return Response.json({ ignored: "unknown order" });
+
+  if (ev.event === "payment.captured" || ev.event === "order.paid") await activate(p.id, { razorpayPaymentId: pay.id });
+  // PAY-10: keep the reason; a later successful retry on the same order still activates (failed -> paid is allowed)
+  if (ev.event === "payment.failed") await db.payment.updateMany({ where: { id: p.id, status: "created" }, data: { status: "failed", failureReason: pay.error_description ?? "Payment failed" } });
+  return Response.json({ ok: true });
+}

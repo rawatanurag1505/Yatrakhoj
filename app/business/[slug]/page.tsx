@@ -1,0 +1,229 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { Camera, MapPin, NavigationArrow, Phone, SealCheck, Star } from "@phosphor-icons/react/dist/ssr";
+import { Stars } from "@/components/BusinessCard";
+import EnquiryForm from "@/components/EnquiryForm";
+import JsonLd, { breadcrumbs } from "@/components/JsonLd";
+import PageHead from "@/components/PageHead";
+import Ridges from "@/components/Ridges";
+import { db } from "@/lib/db";
+import { fieldsFor } from "@/lib/enquiry";
+import { photoUrl } from "@/lib/photos";
+import { aspectsFor, MAX_REVIEW_PHOTOS } from "@/lib/reviews";
+import { currentUser, permsFor } from "@/lib/session";
+import { replyToReview, reportReview, submitReview } from "./actions";
+export const dynamic = "force-dynamic";
+
+const load = cache((slug: string) => db.business.findFirst({
+  where: { slug, status: "approved" },
+  include: {
+    category: true, destination: true, photos: { orderBy: { position: "asc" } },
+    reviews: { where: { status: "published" }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
+  },
+}));
+
+// schema.org type by category group; everything else is a plain LocalBusiness
+const LD_TYPE: Record<string, string> = { Stay: "LodgingBusiness", Food: "Restaurant", Travel: "TravelAgency" };
+
+type P = { params: Promise<{ slug: string }>; searchParams: Promise<{ msg?: string }> };
+
+export async function generateMetadata({ params }: P) {
+  const b = await load((await params).slug);
+  if (!b) return {};
+  return {
+    title: `${b.name} - ${b.category.name} in ${b.destination.name}`,
+    description: b.description.slice(0, 160),
+    alternates: { canonical: `/business/${b.slug}` },
+    openGraph: { title: b.name, description: b.description.slice(0, 160), images: b.photos[0] ? [photoUrl(b.photos[0].file)] : [] },
+  };
+}
+
+const StarRow = ({ n, size = 14 }: { n: number; size?: number }) => (
+  <span className="flex gap-0.5" aria-label={`${n} out of 5`}>{[1, 2, 3, 4, 5].map((s) => <Star key={s} size={size} weight="fill" className={s <= n ? "text-amber-500" : "text-gray-200"} />)}</span>
+);
+
+export default async function Profile({ params, searchParams }: P) {
+  const [b, user, sp] = await Promise.all([params.then((p) => load(p.slug)), currentUser(), searchParams]);
+  if (!b) notFound();
+  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.name + " " + b.destination.name)}`;
+  const mine = user && (await db.review.findUnique({ where: { businessId_userId: { businessId: b.id, userId: user.id } } }));
+  const can = user ? await permsFor(user, b) : new Set();
+  const isOwner = can.has("reviews"); // owner, admin, or staff allowed to reply
+  const isTeam = can.size > 0; // owner, admin or any staff: can't review this business
+  const aspectNames = aspectsFor(b.category.groupName);
+  const myAspects: Record<string, number> = mine ? JSON.parse(mine.aspects) : {};
+  // average per sub-rating over published reviews that rated it
+  const aspectAvg = aspectNames.map((a) => {
+    const v = b.reviews.map((r) => (JSON.parse(r.aspects) as Record<string, number>)[a]).filter(Boolean);
+    return [a, v.length ? v.reduce((x, y) => x + y, 0) / v.length : 0, v.length] as const;
+  }).filter(([, , n]) => n > 0);
+  const dist = [5, 4, 3, 2, 1].map((s) => [s, b.reviews.filter((r) => r.rating === s).length] as const);
+  const [cover, ...gallery] = b.photos;
+  const side = gallery.slice(0, 2), more = gallery.slice(2);
+  const crumbs: [string, string][] = [["Home", "/"], [b.destination.name, `/${b.destination.slug}`], [b.category.name, `/${b.destination.slug}/${b.category.slug}`], [b.name, `/business/${b.slug}`]];
+
+  return (
+    <main className="shell pb-28 lg:pb-0">
+      <JsonLd data={{
+        "@type": LD_TYPE[b.category.groupName] ?? "LocalBusiness", name: b.name, description: b.description, telephone: b.phone,
+        url: new URL(`/business/${b.slug}`, process.env.SITE_URL ?? "http://localhost:3000").href,
+        address: { "@type": "PostalAddress", streetAddress: b.address, addressLocality: b.destination.name, addressRegion: "Uttarakhand", addressCountry: "IN" },
+        ...(b.photos.length && { image: b.photos.map((p) => new URL(photoUrl(p.file), process.env.SITE_URL ?? "http://localhost:3000").href) }),
+        ...(b.priceFrom && { priceRange: `from ₹${b.priceFrom}` }),
+        // REV-13: only real, published reviews; omitted entirely when there are none
+        ...(b.reviewCount && { aggregateRating: { "@type": "AggregateRating", ratingValue: b.rating.toFixed(1), reviewCount: b.reviewCount } }),
+      }} />
+      <JsonLd data={breadcrumbs(crumbs)} />
+
+      <PageHead crumbs={crumbs} eyebrow={`${b.category.name} · ${b.destination.name}`} title={b.name}>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
+          <Stars b={b} />
+          <span className="flex items-center gap-1.5"><MapPin size={16} />{b.address}</span>
+          {b.priceFrom ? <span>from <b className="font-mono text-ink">₹{b.priceFrom.toLocaleString("en-IN")}</b></span> : null}
+        </div>
+      </PageHead>
+
+      {/* Gallery: cover + two stacked, the rest below */}
+      <div className={`rise grid gap-3 ${side.length ? "md:grid-cols-[2fr_1fr]" : ""}`} style={{ "--i": 3 } as React.CSSProperties}>
+        <div className={`relative overflow-hidden rounded-[1.75rem] border border-gray-200/80 bg-gray-100 ${cover ? "aspect-[16/10]" : "aspect-[3/1] md:aspect-[5/1]"}`}>
+          {cover ? <img src={photoUrl(cover.file)} alt={cover.alt} className="size-full object-cover" /> : <Ridges seed={b.slug} animate className="size-full" />}
+          {b.photos.length > 0 && <span className="absolute bottom-4 left-4 flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 text-xs font-medium backdrop-blur"><Camera size={14} />{b.photos.length} photo{b.photos.length > 1 ? "s" : ""}</span>}
+        </div>
+        {!!side.length && <div className="hidden gap-3 md:grid md:grid-rows-2">
+          {side.map((p) => <a key={p.id} href={photoUrl(p.file)} className="overflow-hidden rounded-[1.5rem] border border-gray-200/80"><img src={photoUrl(p.file, true)} alt={p.alt} loading="lazy" className="size-full object-cover transition-transform duration-700 hover:scale-105" /></a>)}
+        </div>}
+      </div>
+      {!!(more.length || side.length) && (
+        <div className={`mt-3 flex gap-3 overflow-x-auto pb-1 ${side.length ? "md:[&>a:nth-child(-n+2)]:hidden" : ""}`}>
+          {[...side, ...more].map((p) => <a key={p.id} href={photoUrl(p.file)} className="shrink-0 overflow-hidden rounded-2xl border border-gray-200/80"><img src={photoUrl(p.file, true)} alt={p.alt} loading="lazy" className="h-24 w-32 object-cover" /></a>)}
+        </div>
+      )}
+
+      <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_380px]">
+        <div className="min-w-0 space-y-14">
+          <section className="space-y-3">
+            <h2 className="eyebrow">About</h2>
+            <p className="max-w-[65ch] text-base leading-relaxed text-gray-700 md:text-lg">{b.description}</p>
+          </section>
+
+          <section id="reviews" className="scroll-mt-24 space-y-8">
+            <div className="flex items-end justify-between gap-4">
+              <h2 className="text-2xl font-semibold tracking-tight">Reviews</h2>
+              {!!b.reviewCount && <span className="font-mono text-sm text-gray-500">{b.reviewCount} published</span>}
+            </div>
+            {sp.msg && <p className="notice">{sp.msg}</p>}
+
+            {!!b.reviewCount && (
+              <div className="grid gap-8 rounded-[1.75rem] border border-gray-200/80 bg-white p-6 md:grid-cols-[auto_1fr_1fr] md:p-8">
+                <div className="space-y-1">
+                  <p className="font-mono text-5xl font-semibold tracking-tighter">{b.rating.toFixed(1)}</p>
+                  <StarRow n={Math.round(b.rating)} />
+                  <p className="text-xs text-gray-500">from {b.reviewCount} review{b.reviewCount > 1 ? "s" : ""}</p>
+                </div>
+                <div className="space-y-1.5 text-sm">
+                  {dist.map(([s, n]) => (
+                    <div key={s} className="flex items-center gap-3"><span className="w-3 font-mono text-gray-500">{s}</span>
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-amber-400" style={{ width: `${(n / b.reviewCount) * 100}%` }} /></div>
+                      <span className="w-5 text-right font-mono text-gray-500">{n}</span></div>
+                  ))}
+                </div>
+                {!!aspectAvg.length && <dl className="space-y-2.5 text-sm">
+                  {aspectAvg.map(([a, avg]) => (
+                    <div key={a}><div className="flex justify-between"><dt className="text-gray-600">{a}</dt><dd className="font-mono">{avg.toFixed(1)}</dd></div>
+                      <div className="mt-1 h-1 rounded-full bg-gray-100"><div className="h-full rounded-full bg-pine-600" style={{ width: `${(avg / 5) * 100}%` }} /></div></div>
+                  ))}
+                </dl>}
+              </div>
+            )}
+
+            <div className="divide-y divide-gray-200">
+              {b.reviews.map((r) => (
+                <article key={r.id} className="space-y-3 py-6 first:pt-0">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <span className="grid size-9 place-items-center rounded-full bg-pine-100 font-semibold text-pine-800">{(r.user.name ?? "T").slice(0, 1).toUpperCase()}</span>
+                    <span className="font-medium">{r.user.name ?? "Traveller"}</span>
+                    <StarRow n={r.rating} size={13} />
+                    <span className="font-mono text-xs text-gray-500">{r.createdAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
+                    {r.verified && <span className="flex items-center gap-1 rounded-full bg-pine-50 px-2 py-0.5 text-xs font-medium text-pine-700"><SealCheck size={13} weight="fill" />Verified enquiry</span>}
+                  </div>
+                  <p className="max-w-[65ch] leading-relaxed text-gray-700">{r.text}</p>
+                  {r.photos && <div className="flex gap-2">{r.photos.split(",").map((f) => <a key={f} href={photoUrl(f)} className="overflow-hidden rounded-xl"><img src={photoUrl(f, true)} alt={`Photo from ${r.user.name ?? "a traveller"}'s review of ${b.name}`} loading="lazy" className="h-20 w-24 object-cover" /></a>)}</div>}
+                  {r.reply && <div className="ml-1 max-w-[60ch] rounded-2xl border-l-2 border-pine-600 bg-pine-50/60 px-4 py-3 text-sm text-gray-700"><p className="mb-1 text-xs font-semibold text-pine-800">Reply from the owner</p>{r.reply}</div>}
+                  {isOwner ? (
+                    <form action={replyToReview} className="flex max-w-xl gap-2"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="slug" value={b.slug} />
+                      <label htmlFor={`reply-${r.id}`} className="sr-only">Public reply</label>
+                      <input id={`reply-${r.id}`} name="reply" defaultValue={r.reply ?? ""} maxLength={1000} placeholder="Reply publicly" className="h-10 flex-1 px-3 text-sm" /><button className="btn-ghost h-10">Save reply</button></form>
+                  ) : r.userId !== user?.id && (
+                    <form action={reportReview}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="slug" value={b.slug} /><button className="text-xs text-gray-400 hover:text-gray-700">Report this review</button></form>
+                  )}
+                </article>
+              ))}
+            </div>
+            {!b.reviews.length && <div className="rounded-[1.75rem] border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">No reviews yet. Stayed or travelled with {b.name}? Be the first to say how it went.</div>}
+
+            {!isTeam && (
+              <form action={submitReview} className="space-y-6 rounded-[1.75rem] border border-gray-200/80 bg-white p-6 md:p-8">
+                <div className="space-y-1">
+                  <h3 className="text-lg font-semibold tracking-tight">{mine ? "Edit your review" : "Write a review"}</h3>
+                  {mine?.status === "pending" && <p className="text-sm text-amber-700">Your review is waiting for a quick check.</p>}
+                </div>
+                <input type="hidden" name="slug" value={b.slug} />
+                <fieldset className="space-y-2"><legend className="label">Overall rating</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <label key={s} className="chip cursor-pointer has-[:checked]:border-pine-800 has-[:checked]:bg-pine-800 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-pine-400">
+                        <input type="radio" name="rating" value={s} required defaultChecked={mine?.rating === s} className="sr-only" />{s}<Star size={13} weight="fill" />
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                {!!aspectNames.length && <fieldset className="space-y-2"><legend className="label">Rate the details <span className="font-normal text-gray-500">(optional)</span></legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {aspectNames.map((a) => (
+                      <label key={a} className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-2 text-sm">{a}
+                        <select name={`aspect_${a}`} defaultValue={myAspects[a] ?? ""} className="h-8 px-2 text-sm"><option value="">-</option>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} / 5</option>)}</select></label>
+                    ))}
+                  </div>
+                </fieldset>}
+                <div className="field">
+                  <label htmlFor="review-text" className="label">Your experience</label>
+                  <textarea id="review-text" name="text" required minLength={20} maxLength={1500} rows={5} defaultValue={mine?.text} placeholder="What was good, what wasn't, and who would you recommend it to?" className="w-full px-3.5 py-3 text-[15px]" />
+                  <p className="hint">20 to 1,500 characters. No phone numbers, links or personal details.</p>
+                </div>
+                <div className="field">
+                  <label htmlFor="review-photos" className="label">Photos <span className="font-normal text-gray-500">(optional, up to {MAX_REVIEW_PHOTOS})</span></label>
+                  <input id="review-photos" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple className="text-sm text-gray-600" />
+                  <p className="hint">{mine?.photos ? "New photos replace your current ones. " : ""}Reviews with photos are checked before they appear.</p>
+                </div>
+                <button className="btn-primary">{user ? "Submit review" : "Sign in to review"}</button>
+              </form>
+            )}
+          </section>
+        </div>
+
+        {/* Sticky contact column */}
+        <aside id="enquire" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
+          <div className="panel space-y-5 p-6">
+            <div className="flex items-baseline justify-between">
+              <p className="text-sm text-gray-500">{b.priceFrom ? <>from <span className="font-mono text-2xl font-semibold text-ink">₹{b.priceFrom.toLocaleString("en-IN")}</span></> : "Ask for prices"}</p>
+              <Stars b={b} />
+            </div>
+            <EnquiryForm businessId={b.id} fields={fieldsFor(b.category.groupName)} name={user?.name ?? ""} mobile={user?.mobile ?? ""} />
+            <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-5">
+              <a href={`tel:${b.phone}`} className="btn-ghost"><Phone size={16} />Call</a>
+              <a href={map} target="_blank" rel="noopener" className="btn-ghost"><NavigationArrow size={16} />Directions</a>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {/* Mobile action bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-[1fr_1fr_1.4fr] gap-2 border-t border-gray-200 bg-paper/90 p-3 backdrop-blur-xl lg:hidden">
+        <a href={`tel:${b.phone}`} className="btn-ghost px-2"><Phone size={16} />Call</a>
+        <a href={map} target="_blank" rel="noopener" className="btn-ghost px-2"><NavigationArrow size={16} />Map</a>
+        <a href="#enquire" className="btn-primary px-2">Enquire</a>
+      </div>
+    </main>
+  );
+}

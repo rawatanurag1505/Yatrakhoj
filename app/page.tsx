@@ -1,103 +1,107 @@
-import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight, ChatCircleText, CheckCircle, Storefront } from "@phosphor-icons/react/dist/ssr";
+import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
+import DestinationMap, { coords } from "@/components/DestinationMap";
+import Ridges from "@/components/Ridges";
+import SearchBar from "@/components/SearchBar";
+import { db } from "@/lib/db";
+import { score } from "@/lib/enquiry";
+export const dynamic = "force-dynamic";
 
-export default function Home() {
+export default async function Home() {
+  const [dests, cats, listed] = await Promise.all([
+    db.destination.findMany({ include: { _count: { select: { businesses: { where: { status: "approved" } } } } } }),
+    db.category.findMany({ include: { _count: { select: { businesses: { where: { status: "approved" } } } } } }),
+    db.business.findMany({ where: { status: "approved" }, include: cardInclude }),
+  ]);
+  const top = listed.sort((a, b) => score(b) - score(a)).slice(0, 6);
+  const ranked = [...dests].sort((a, b) => b._count.businesses - a._count.businesses);
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <main>
+      {/* Hero: copy left, live map of real destinations right */}
+      <section className="shell grid items-center gap-12 pt-10 pb-20 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
+        <div className="space-y-8">
+          <p className="eyebrow rise">Kedarnath · Tungnath · Madhmaheswar</p>
+          <h1 className="rise text-4xl leading-[1.02] font-semibold tracking-tighter md:text-6xl" style={{ "--i": 1 } as React.CSSProperties}>
+            Your yatra, sorted with the people who live there.
+          </h1>
+          <p className="rise max-w-[52ch] text-base leading-relaxed text-gray-600 md:text-lg" style={{ "--i": 2 } as React.CSSProperties}>
+            Homestays, taxis, trek operators and guides across the Garhwal circuit. Compare them, read real reviews, then message the owner on WhatsApp directly.
+          </p>
+          <div className="rise space-y-4" style={{ "--i": 3 } as React.CSSProperties}>
+            <SearchBar big />
+            <div className="flex flex-wrap gap-2">
+              {cats.filter((c) => c._count.businesses).map((c) => <Link key={c.id} href={`/search?q=${encodeURIComponent(c.name)}`} className="chip">{c.name}</Link>)}
+            </div>
+          </div>
+          <dl className="rise grid max-w-md grid-cols-3 gap-6 border-t border-gray-200 pt-6" style={{ "--i": 4 } as React.CSSProperties}>
+            {[[listed.length, "listings"], [dests.length, "destinations"], [cats.length, "categories"]].map(([n, l]) => (
+              <div key={l}><dt className="sr-only">{l}</dt><dd className="font-mono text-2xl font-semibold tracking-tight">{n}</dd><p className="text-xs text-gray-500">{l}</p></div>
+            ))}
+          </dl>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+        <div className="rise" style={{ "--i": 2 } as React.CSSProperties}>
+          <DestinationMap dests={dests.map((d) => ({ ...d, count: d._count.businesses }))} />
+        </div>
+      </section>
+
+      {/* Destinations: asymmetric bento, busiest first */}
+      <section id="destinations" className="shell scroll-mt-24 space-y-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2"><p className="eyebrow">Destinations</p><h2 className="text-3xl font-semibold tracking-tight md:text-4xl">Where are you headed?</h2></div>
+          <p className="max-w-sm text-sm text-gray-500">Each guide lists what&apos;s open there, from the last motorable road to the temple.</p>
+        </div>
+        <div className="grid auto-rows-[220px] gap-4 md:grid-cols-4">
+          {ranked.map((d, i) => (
+            <Link key={d.id} href={`/${d.slug}`} style={{ "--i": i } as React.CSSProperties}
+              className={`group rise lift relative overflow-hidden rounded-[1.75rem] border border-gray-200/80 ${i === 0 ? "md:col-span-2 md:row-span-2" : ""} ${i === ranked.length - 1 && ranked.length % 4 === 2 ? "md:col-span-2" : ""}`}>
+              <Ridges seed={d.slug} className="absolute inset-0 size-full transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.05]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-pine-950/70 via-pine-950/10 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-6 text-white">
+                <div>
+                  <p className="font-mono text-[10px] tracking-widest text-white/70 uppercase">{coords(d.lat, d.lng)}</p>
+                  <h3 className={`font-semibold tracking-tight ${i === 0 ? "text-3xl md:text-4xl" : "text-2xl"}`}>{d.name}</h3>
+                  <p className="text-sm text-white/75">{d._count.businesses ? `${d._count.businesses} local listing${d._count.businesses > 1 ? "s" : ""}` : "Listings coming soon"}</p>
+                </div>
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur transition-transform group-hover:rotate-45"><ArrowUpRight size={18} /></span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Top rated */}
+      <section className="shell mt-24 space-y-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2"><p className="eyebrow">Well rated</p><h2 className="text-3xl font-semibold tracking-tight md:text-4xl">Travellers keep coming back to these</h2></div>
+          <Link href="/search" className="flex items-center gap-1.5 text-sm font-medium text-pine-800 hover:gap-2.5">See every listing <ArrowRight size={16} /></Link>
+        </div>
+        {top.length
+          ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{top.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div>
+          : <NoListings title="No listings yet">The first approved businesses will show up here.</NoListings>}
+      </section>
+
+      {/* For owners: zig-zag split */}
+      <section className="shell mt-24">
+        <div className="grid overflow-hidden rounded-[2rem] bg-pine-900 text-white md:grid-cols-[1fr_1.1fr]">
+          <div className="relative min-h-[260px]">
+            <Ridges seed="owners-panel" animate className="absolute inset-0 size-full opacity-90" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent to-pine-900 max-md:bg-gradient-to-b" />
+          </div>
+          <div className="space-y-7 p-8 md:p-12">
+            <p className="font-mono text-[11px] tracking-[0.18em] text-pine-200 uppercase">For homestays, taxis and guides</p>
+            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">Get enquiries straight to your WhatsApp.</h2>
+            <ol className="space-y-4 text-pine-100">
+              {[[Storefront, "List your business free. Add photos, prices and what you offer."], [CheckCircle, "We check every listing before it goes live, so travellers trust it."], [ChatCircleText, "Travellers message you directly. No commission, no middleman."]].map(([Icon, t], i) => {
+                const I = Icon as typeof Storefront;
+                return <li key={i} className="flex gap-3"><I size={22} className="mt-0.5 shrink-0 text-pine-300" /><span className="leading-relaxed">{t as string}</span></li>;
+              })}
+            </ol>
+            <Link href="/register" className="btn h-12 bg-white px-6 text-pine-900 hover:bg-pine-50">List your business <ArrowRight size={16} /></Link>
+          </div>
+        </div>
+      </section>
+    </main>
   );
 }
