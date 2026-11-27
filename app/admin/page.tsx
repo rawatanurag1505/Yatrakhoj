@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
+import { range } from "@/lib/analytics";
 import { rupees } from "@/lib/payments";
 export const dynamic = "force-dynamic";
 const PERIODS = [7, 30, 90];
@@ -15,7 +16,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const days = PERIODS.includes(asked) ? asked : 30;
   const since = new Date(Date.now() - days * 86400_000), recent = { createdAt: { gt: since } };
 
-  const [total, active, pending, newBiz, paid, enquiries, reviews, users, newUsers, queue, perBiz, plans, money, toApprove] = await Promise.all([
+  const [total, active, pending, newBiz, paid, enquiries, reviews, users, newUsers, queue, perBiz, plans, money, toApprove, ev] = await Promise.all([
     db.business.count(),
     db.business.count({ where: { status: "approved" } }),
     db.business.count({ where: { status: "pending" } }),
@@ -31,7 +32,9 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     // collected = paid minus refunds, by payment date, GST included
     db.payment.aggregate({ where: { status: { in: ["paid", "partially_refunded", "refunded"] }, paidAt: { gt: since } }, _sum: { totalPaise: true, refundedPaise: true } }),
     db.payment.count({ where: { status: "pending_approval" } }),
+    db.event.groupBy({ by: ["type"], where: { day: { gte: range(days).from } }, _count: true }),
   ]);
+  const e = Object.fromEntries(ev.map((x) => [x.type, x._count])) as Record<string, number>;
   const price = new Map(plans.map((p) => [p.key, p.pricePaise]));
   const planValue = paid.reduce((s, b) => s + (price.get(b.plan) ?? 0), 0);
   const dests = top(perBiz.map((b) => ({ key: b.destination.name, n: b._count.enquiries })));
@@ -44,6 +47,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     ["Offline payments to approve", toApprove, "/admin/payments?status=pending_approval"],
     [`WhatsApp enquiries (${days}d)`, enquiries], [`Reviews published (${days}d)`, reviews], ["Reviews to check", queue, "/admin/approvals"],
     ["Users", users], [`New users (${days}d)`, newUsers],
+    [`Profile views (${days}d)`, e.profile_view ?? 0], [`Searches (${days}d)`, e.search_performed ?? 0], [`Phone clicks (${days}d)`, e.call_click ?? 0], [`Direction clicks (${days}d)`, e.directions_click ?? 0],
   ];
   return (
     <main className="space-y-6">
@@ -57,7 +61,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           return href ? <Link key={label} href={href} className="rounded-2xl border border-gray-200/80 bg-white p-4 hover:shadow">{body}</Link> : <div key={label} className="rounded-2xl border border-gray-200/80 bg-white p-4">{body}</div>;
         })}
       </div>
-      <p className="text-xs text-gray-500">Call and directions clicks aren&apos;t tracked yet; WhatsApp enquiries are.</p>
+      <p className="text-xs text-gray-500">Views and clicks are unique per visitor per day, excluding bots, admins and each business&apos;s own team.</p>
       <div className="grid gap-6 sm:grid-cols-2">
         {([["Popular destinations", dests], ["Popular categories", cats]] as const).map(([title, rows]) => (
           <section key={title}><h2 className="mb-2 font-semibold">{title} <span className="text-sm font-normal text-gray-500">by enquiries, {days}d</span></h2>

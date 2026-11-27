@@ -7,6 +7,7 @@ import EnquiryForm from "@/components/EnquiryForm";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
 import Ridges from "@/components/Ridges";
+import Track from "@/components/Track";
 import { db } from "@/lib/db";
 import { fieldsFor } from "@/lib/enquiry";
 import { photoUrl } from "@/lib/photos";
@@ -75,6 +76,7 @@ export default async function Profile({ params, searchParams }: P) {
         ...(b.reviewCount && { aggregateRating: { "@type": "AggregateRating", ratingValue: b.rating.toFixed(1), reviewCount: b.reviewCount } }),
       }} />
       <JsonLd data={breadcrumbs(crumbs)} />
+      <Track events={[{ type: "profile_view", businessId: b.id }]} />
 
       <PageHead crumbs={crumbs} eyebrow={`${b.category.name} · ${b.destination.name}`} title={b.name}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
@@ -211,8 +213,8 @@ export default async function Profile({ params, searchParams }: P) {
             </div>
             <EnquiryForm businessId={b.id} fields={fieldsFor(b.category.groupName)} name={user?.name ?? ""} mobile={user?.mobile ?? ""} />
             <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-5">
-              <a href={`tel:${b.phone}`} className="btn-ghost"><Phone size={16} />Call</a>
-              <a href={map} target="_blank" rel="noopener" className="btn-ghost"><NavigationArrow size={16} />Directions</a>
+              <a href={`tel:${b.phone}`} data-track="call_click" data-bid={b.id} className="btn-ghost"><Phone size={16} />Call</a>
+              <a href={map} target="_blank" rel="noopener" data-track="directions_click" data-bid={b.id} className="btn-ghost"><NavigationArrow size={16} />Directions</a>
             </div>
           </div>
         </aside>
@@ -220,8 +222,8 @@ export default async function Profile({ params, searchParams }: P) {
 
       {/* Mobile action bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-[1fr_1fr_1.4fr] gap-2 border-t border-gray-200 bg-paper/90 p-3 backdrop-blur-xl lg:hidden">
-        <a href={`tel:${b.phone}`} className="btn-ghost px-2"><Phone size={16} />Call</a>
-        <a href={map} target="_blank" rel="noopener" className="btn-ghost px-2"><NavigationArrow size={16} />Map</a>
+        <a href={`tel:${b.phone}`} data-track="call_click" data-bid={b.id} className="btn-ghost px-2"><Phone size={16} />Call</a>
+        <a href={map} target="_blank" rel="noopener" data-track="directions_click" data-bid={b.id} className="btn-ghost px-2"><NavigationArrow size={16} />Map</a>
         <a href="#enquire" className="btn-primary px-2">Enquire</a>
       </div>
     </main>

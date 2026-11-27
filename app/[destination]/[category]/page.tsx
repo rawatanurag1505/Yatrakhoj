@@ -4,6 +4,7 @@ import { cache } from "react";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
+import Track from "@/components/Track";
 import { db } from "@/lib/db";
 import { MIN_INDEXABLE, score } from "@/lib/enquiry";
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export default async function DestinationCategory({ params }: P) {
   return (
     <main className="shell">
       <JsonLd data={breadcrumbs(crumbs)} />
+      <Track events={[{ type: "destination_view", destinationId: r.d.id, props: { category: r.c.slug } }, { type: "search_impression", businessIds: r.list.map((b) => b.id), props: { page: "category" } }]} />
       <PageHead crumbs={crumbs} eyebrow={`${r.list.length} listing${r.list.length === 1 ? "" : "s"}`} title={`${r.c.name} in ${r.d.name}`}>
         <p className="max-w-[60ch] text-gray-600">Sorted by rating. Message any of them on WhatsApp to check dates and prices.</p>
       </PageHead>

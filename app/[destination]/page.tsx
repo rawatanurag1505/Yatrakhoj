@@ -6,6 +6,7 @@ import { coords } from "@/components/DestinationMap";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
 import Ridges from "@/components/Ridges";
+import Track from "@/components/Track";
 import { db } from "@/lib/db";
 import { score } from "@/lib/enquiry";
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export default async function Destination({ params }: { params: Promise<{ destin
     <main className="shell">
       <JsonLd data={{ "@type": "TouristDestination", name: d.name, description: d.overview, geo: { "@type": "GeoCoordinates", latitude: d.lat, longitude: d.lng } }} />
       <JsonLd data={breadcrumbs([["Home", "/"], [d.name, `/${d.slug}`]])} />
+      <Track events={[{ type: "destination_view", destinationId: d.id }, { type: "search_impression", businessIds: list.map((b) => b.id), props: { page: "destination" } }]} />
       <div className="grid items-end gap-8 lg:grid-cols-[1.3fr_1fr]">
         <PageHead crumbs={[["Home", "/"], [d.name, `/${d.slug}`]]} eyebrow={coords(d.lat, d.lng)} title={`${d.name} travel guide`}>
           <p className="max-w-[60ch] text-base leading-relaxed text-gray-600 md:text-lg">{d.overview}</p>

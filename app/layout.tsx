@@ -6,6 +6,7 @@ import { CaretDown, SignOut, Storefront } from "@phosphor-icons/react/dist/ssr";
 import { db } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import Logo from "@/components/Logo";
+import Track from "@/components/Track";
 import { logout } from "./login/actions";
 import "./globals.css";
 
@@ -98,6 +99,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <Script id="ga4" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${GA_ID}');`}</Script>
         </>}
         <Header />
+        <Track />
         <div className="flex-1">{children}</div>
         <Footer />
       </body>

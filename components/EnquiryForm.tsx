@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { WhatsappLogo } from "@phosphor-icons/react";
 import type { Field } from "@/lib/enquiry";
+import { track, trafficSource } from "./Track";
 export default function EnquiryForm({ businessId, fields, name, mobile }: { businessId: number; fields: Field[]; name: string; mobile: string }) {
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -9,9 +10,10 @@ export default function EnquiryForm({ businessId, fields, name, mobile }: { busi
     setBusy(true); setErr("");
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     const { name, mobile, ...details } = f;
-    const r = await fetch("/api/enquiries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ businessId, name, mobile, details, source: document.referrer ? "referral" : "direct" }) });
+    const r = await fetch("/api/enquiries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ businessId, name, mobile, details, source: trafficSource() }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setBusy(false); return setErr(j.error ?? "Something went wrong. Try again."); }
+    track([{ type: "whatsapp_click", businessId, props: { page: "business" } }]);
     // GA4 conversion, if analytics is on. No name or mobile is sent to Google.
     (window as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "generate_lead", { business_id: businessId });
     window.location.href = j.url; // enquiry already saved server-side (ENQ-04)

@@ -6,7 +6,7 @@
 - Login is mobile OTP over MSG91. Without `MSG91_AUTH_KEY` the code is printed in the server console as `[dev SMS]` (plan reminders too). The two DLT template texts are in `.env.example`.
 - Demo owners: 9999999999 and 8888888888 (each owns 4 businesses).
 - Admin: /admin, sign in with ADMIN_MOBILE + OTP + ADMIN_PASSWORD.
-- Self-checks: `npx tsx --env-file=.env scripts/auth-check.ts` (OTP) and `scripts/content-check.ts` (review auto-hold, photo pipeline), `scripts/payments-check.ts` (GST, pro-rating, activation, refunds, reminders)
+- Self-checks: `npx tsx --env-file=.env scripts/auth-check.ts` (OTP) and `scripts/content-check.ts` (review auto-hold, photo pipeline), `scripts/payments-check.ts` (GST, pro-rating, activation, refunds, reminders), `scripts/analytics-check.ts` (dedupe windows, IST days, bot/admin/team exclusion)
 - Daily job (reminders, expiry after 7-day grace, Razorpay reconciliation): `npx tsx --env-file=.env scripts/daily.ts`, schedule it once a day
 - Payments: owners pay at `/dashboard/<id>/billing`; sales record offline payments on `/sales`; admins approve, refund and set prices at `/admin/payments`
 - Uploaded photos live in `uploads/` (gitignored), served at `/media/<id>.webp`.

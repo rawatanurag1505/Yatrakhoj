@@ -1,6 +1,7 @@
 import Link from "next/link";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
 import SearchBar from "@/components/SearchBar";
+import Track from "@/components/Track";
 import { db } from "@/lib/db";
 import { score } from "@/lib/enquiry";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
   list.sort((a, b) => score(b) - score(a));
   return (
     <main className="shell space-y-8 pt-8 md:pt-12">
+      <Track events={[{ type: "search_performed", props: { q: q.slice(0, 100), results: list.length } }, { type: "search_impression", businessIds: list.map((b) => b.id), props: { page: "search" } }]} />
       <div className="max-w-2xl space-y-4">
         <SearchBar q={q} />
         <p className="text-sm text-gray-500" aria-live="polite">

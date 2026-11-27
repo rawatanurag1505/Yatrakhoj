@@ -4,6 +4,7 @@ import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard
 import DestinationMap, { coords } from "@/components/DestinationMap";
 import Ridges from "@/components/Ridges";
 import SearchBar from "@/components/SearchBar";
+import Track from "@/components/Track";
 import { db } from "@/lib/db";
 import { score } from "@/lib/enquiry";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function Home() {
 
   return (
     <main>
+      <Track events={[{ type: "search_impression", businessIds: top.map((b) => b.id), props: { page: "home" } }]} />
       {/* Hero: copy left, live map of real destinations right */}
       <section className="shell grid items-center gap-12 pt-10 pb-20 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
         <div className="space-y-8">

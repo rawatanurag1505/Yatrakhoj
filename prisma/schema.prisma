@@ -206,3 +206,24 @@ model Invoice {
   data      String   // JSON: seller, buyer, line, tax split
   issuedAt  DateTime @default(now())
 }
+
+// Section 14 events. Enquiries, reviews and payments are already rows of their own, so they are counted from those
+// tables, not duplicated here. `dedupe` enforces the counting rules: one view per session per business per IST day,
+// one click per 30 s per session. ponytail: dashboards count raw rows; add hourly/daily rollups when this grows past ~1M rows.
+model Event {
+  id            Int      @id @default(autoincrement())
+  type          String   // search_performed|search_impression|profile_view|destination_view|call_click|whatsapp_click|directions_click
+  businessId    Int?
+  destinationId Int?
+  day           String   // IST yyyy-mm-dd
+  sessionId     String
+  userId        Int?
+  device        String   // mobile|tablet|desktop
+  source        String?  // utm_source or referrer class: search|destination|internal|external|direct
+  props         String   @default("{}")
+  dedupe        String   @unique
+  createdAt     DateTime @default(now())
+
+  @@index([businessId, day, type])
+  @@index([day, type])
+}
