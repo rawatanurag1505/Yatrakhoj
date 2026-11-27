@@ -53,6 +53,7 @@ model Business {
   owner         User?       @relation(fields: [ownerId], references: [id])
   ownerId       Int?        // null = seeded by sales, not yet claimed
   staff         BusinessStaff[]
+  campaigns     Campaign[]
   createdById   Int?        // sales executive who created it (RBAC-05)
   claimToken    String?     @unique // BIZ-08: secret claim link for sales-created listings; cleared once claimed
   createdAt     DateTime    @default(now())
@@ -103,6 +104,7 @@ model Enquiry {
   mobile      String
   details     String   // JSON of category-specific fields
   source      String   @default("direct")
+  campaignId  Int?     // TRK-03: campaign link clicked within 30 days before the enquiry
   status      String   @default("new") // new|contacted|interested|follow-up|booked|lost|closed
   createdAt   DateTime @default(now())
 }
@@ -221,9 +223,24 @@ model Event {
   device        String   // mobile|tablet|desktop
   source        String?  // utm_source or referrer class: search|destination|internal|external|direct
   props         String   @default("{}")
+  campaignId    Int?
   dedupe        String   @unique
   createdAt     DateTime @default(now())
 
   @@index([businessId, day, type])
   @@index([day, type])
+  @@index([campaignId, day, type])
+}
+
+// TRK-01: one short link per campaign, /go/<code>
+model Campaign {
+  id         Int       @id @default(autoincrement())
+  code       String    @unique
+  business   Business  @relation(fields: [businessId], references: [id])
+  businessId Int
+  name       String
+  target     String    @default("profile") // profile|destination
+  status     String    @default("active")  // active|paused|archived
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
 }

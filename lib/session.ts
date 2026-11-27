@@ -58,3 +58,16 @@ export async function permsFor(u: User, b: { id: number; ownerId: number | null 
 
 // Only same-site relative paths, so ?next= can't be used as an open redirect
 export const safeNext = (n: unknown) => (typeof n === "string" && /^\/(?!\/)/.test(n) && !n.includes("\\") ? n : "/");
+
+// The anonymous visitor behind an analytics event: a 30-day yk_sid cookie, plus who to exclude (Section 14)
+export async function visitor(req: Request) {
+  const jar = await cookies();
+  let sid = jar.get("yk_sid")?.value;
+  if (!sid || !/^[\w-]{16,40}$/.test(sid)) {
+    sid = randomBytes(16).toString("base64url");
+    jar.set("yk_sid", sid, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 30 * 86400 });
+  }
+  const user = await currentUser();
+  const teamOf = new Set(user ? (await db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, select: { id: true } })).map((b) => b.id) : []);
+  return { jar, sid, ua: req.headers.get("user-agent") ?? "", userId: user?.id ?? null, isAdmin: !!user?.isAdmin, teamOf };
+}

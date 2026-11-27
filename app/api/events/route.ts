@@ -1,9 +1,6 @@
-import { randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
 import { z } from "zod";
-import { record } from "@/lib/analytics";
-import { db } from "@/lib/db";
-import { currentUser } from "@/lib/session";
+import { attributed, CMP_COOKIE, record } from "@/lib/analytics";
+import { visitor } from "@/lib/session";
 
 const Ev = z.object({
   type: z.string().max(40), businessId: z.number().int().optional(), businessIds: z.array(z.number().int()).max(60).optional(),
@@ -16,14 +13,8 @@ const Body = z.object({ events: z.array(Ev).max(10) });
 export async function POST(req: Request) {
   const p = Body.safeParse(await req.json().catch(() => null));
   if (!p.success) return new Response(null, { status: 204 });
-  const jar = await cookies();
-  let sid = jar.get("yk_sid")?.value;
-  if (!sid || !/^[\w-]{16,40}$/.test(sid)) {
-    sid = randomBytes(16).toString("base64url");
-    jar.set("yk_sid", sid, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 30 * 86400 });
-  }
-  const user = await currentUser();
-  const teamOf = new Set(user ? (await db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, select: { id: true } })).map((b) => b.id) : []);
-  await record(p.data.events, { sid, ua: req.headers.get("user-agent") ?? "", userId: user?.id ?? null, isAdmin: !!user?.isAdmin, teamOf });
+  const who = await visitor(req);
+  // link_click only ever comes from the /go redirect, never from the browser
+  await record(p.data.events.filter((e) => e.type !== "link_click"), { ...who, cmp: await attributed(who.jar.get(CMP_COOKIE)?.value) });
   return new Response(null, { status: 204 });
 }

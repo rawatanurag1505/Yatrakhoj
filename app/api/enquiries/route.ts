@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { z } from "zod";
+import { attributed, CMP_COOKIE } from "@/lib/analytics";
 import { db } from "@/lib/db";
 import { waUrl } from "@/lib/enquiry";
 
@@ -22,8 +24,10 @@ export async function POST(req: Request) {
   // ENQ-09 repeat enquiries to the same business within 24h share one lead
   const dayAgo = new Date(Date.now() - 86400_000);
   const existing = await db.enquiry.findFirst({ where: { businessId, mobile, createdAt: { gt: dayAgo } } });
+  const cmp = await attributed((await cookies()).get(CMP_COOKIE)?.value);
   const e = existing ?? (await db.enquiry.create({
-    data: { ref: "YK" + Date.now().toString(36).toUpperCase(), businessId, name, mobile, details: JSON.stringify(details), source },
+    data: { ref: "YK" + Date.now().toString(36).toUpperCase(), businessId, name, mobile, details: JSON.stringify(details), source,
+      campaignId: cmp?.businessId === businessId ? cmp.id : null },
   }));
   return Response.json({ ref: e.ref, url: waUrl(biz, { name, ref: e.ref, details }) });
 }

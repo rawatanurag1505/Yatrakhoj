@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { currentUser, ownBusinesses, permsFor, requireUser } from "@/lib/session";
 import { PERIODS, type Period } from "@/lib/analytics";
 import Analytics from "./Analytics";
+import Campaigns from "./Campaigns";
 import Photos from "./Photos";
 import Staff from "./Staff";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ async function setStatus(fd: FormData) {
 export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string }> }) {
   const id = Number((await params).id);
   const user = await requireUser(`/dashboard/${id}`);
-  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") } });
+  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true } } } });
   if (!b) notFound(); // same response for "not yours" and "doesn't exist"
   const can = await permsFor(user, b);
   // traveller contact details are only loaded for people allowed to see leads
@@ -49,6 +50,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         </div>
         <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200 text-sm">
           <a href="#analytics" className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Performance</a>
+          {can.has("staff") && <a href="#campaigns" className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Campaigns</a>}
           {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
             <a key={h} href={h} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">{l}</a>
           ))}
@@ -57,6 +59,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       </div>
       {msg && <p className="notice">{msg}</p>}
       <Analytics b={b} period={period} advanced={b.plan === "premium" || user.isAdmin} />
+      {can.has("staff") && <Campaigns b={b} period={period} isAdmin={user.isAdmin} />}
       {can.has("enquiries") && (
         <section id="leads" className="scroll-mt-24 space-y-4">
           <div className="flex items-end justify-between"><h2 className="text-xl font-semibold tracking-tight">Lead inbox</h2>

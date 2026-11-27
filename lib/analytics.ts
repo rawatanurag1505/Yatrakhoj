@@ -2,7 +2,7 @@ import { db } from "./db";
 
 // Section 14: only these come from the browser. Enquiry, review and revenue events are written server-side as rows.
 export const VIEW_TYPES = ["search_impression", "profile_view", "destination_view", "search_performed"] as const;
-export const CLICK_TYPES = ["call_click", "whatsapp_click", "directions_click"] as const;
+export const CLICK_TYPES = ["call_click", "whatsapp_click", "directions_click", "link_click"] as const; // link_click: server-side only, from /go/<code>
 const TYPES = new Set<string>([...VIEW_TYPES, ...CLICK_TYPES]);
 
 const IST = 330 * 60_000;
@@ -16,8 +16,9 @@ export function dedupeKey(type: string, sid: string, target: string, now: number
   return CLICK_TYPES.includes(type as never) ? `${type}:${sid}:${target}:${Math.floor(now / 30_000)}` : `${type}:${sid}:${target}:${istDay(now)}`;
 }
 
-export type In = { type: string; businessId?: number; businessIds?: number[]; destinationId?: number; source?: string; props?: Record<string, string | number | boolean> };
-type Who = { sid: string; ua: string; userId: number | null; isAdmin: boolean; teamOf: Set<number> };
+export type In = { type: string; businessId?: number; businessIds?: number[]; destinationId?: number; campaignId?: number; source?: string; props?: Record<string, string | number | boolean> };
+type Who = { sid: string; ua: string; userId: number | null; isAdmin: boolean; teamOf: Set<number>; cmp?: Cmp | null };
+type Cmp = { id: number; businessId: number };
 
 // Returns how many rows were stored. Bots, admins and a business's own team are dropped (Section 14).
 export async function record(events: In[], who: Who, now = Date.now()) {
@@ -29,11 +30,13 @@ export async function record(events: In[], who: Who, now = Date.now()) {
   }).filter((e) => !e.businessId || !who.teamOf.has(e.businessId));
   let n = 0;
   for (const e of rows) {
-    const target = String(e.businessId ?? e.destinationId ?? e.props?.q ?? "-").slice(0, 80);
+    const target = String(e.type === "link_click" ? `c${e.campaignId}` : e.businessId ?? e.destinationId ?? e.props?.q ?? "-").slice(0, 80);
+    // TRK-03: events on the campaign's own business, within 30 days of the link click, carry the campaign
+    const campaignId = e.campaignId ?? (who.cmp && e.businessId === who.cmp.businessId ? who.cmp.id : null);
     try {
       await db.event.create({
         data: {
-          type: e.type, businessId: e.businessId ?? null, destinationId: e.destinationId ?? null, day: istDay(now), sessionId: who.sid, userId: who.userId,
+          type: e.type, businessId: e.businessId ?? null, destinationId: e.destinationId ?? null, campaignId, day: istDay(now), sessionId: who.sid, userId: who.userId,
           device: device(who.ua), source: e.source?.slice(0, 40) ?? null, props: JSON.stringify(e.props ?? {}).slice(0, 500), dedupe: dedupeKey(e.type, who.sid, target, now),
         },
       });
@@ -43,6 +46,15 @@ export async function record(events: In[], who: Who, now = Date.now()) {
     }
   }
   return n;
+}
+
+// --- campaign attribution ------------------------------------------------------------------
+// Cookie yk_cmp = "<campaignId>.<clickedAtMs>", set by /go/<code>. Last click wins.
+export const CMP_COOKIE = "yk_cmp", CMP_DAYS = 30;
+export async function attributed(v: string | undefined, now = Date.now()): Promise<Cmp | null> {
+  const [id, at] = (v ?? "").split(".").map(Number);
+  if (!id || !at || now - at > CMP_DAYS * 86400_000) return null;
+  return db.campaign.findUnique({ where: { id }, select: { id: true, businessId: true } });
 }
 
 // --- reading -----------------------------------------------------------------------------

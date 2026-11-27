@@ -67,7 +67,7 @@ export default async function Analytics({ b, period, advanced }: { b: { id: numb
   );
 }
 
-function Change({ n, before }: { n: number; before: number }) {
+export function Change({ n, before }: { n: number; before: number }) {
   if (!before) return n ? <span className="text-xs text-gray-500">new</span> : null;
   const pct = Math.round(((n - before) / before) * 100);
   if (!pct) return <span className="text-xs text-gray-500">same</span>;
