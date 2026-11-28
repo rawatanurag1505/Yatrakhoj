@@ -17,6 +17,11 @@ export default async function Analytics({ b, period, advanced }: { b: { id: numb
     advanced ? db.enquiry.groupBy({ by: ["source"], where: { businessId: b.id, createdAt: span(cur) }, _count: true, orderBy: { _count: { source: "desc" } } }) : [],
   ]);
   const cards: [string, number, number][] = [...CARDS.map(([k, l]) => [l, c[k] ?? 0, p[k] ?? 0] as [string, number, number]), ["Enquiries", enq, enqPrev], ["Reviews", rev, revPrev]];
+  // ANL-03: enquiry → booking, from the enquiries of this period. Two separate figures: the business's own "booked" status
+  // (the conversion rate) and the travellers' own answers (ENQ-13), never merged into one number.
+  const booked = (r: typeof cur, w: object) => db.enquiry.count({ where: { businessId: b.id, createdAt: span(r), ...w } });
+  const [bk, bkPrev, said, saidPrev] = await Promise.all([booked(cur, { status: "booked" }), booked(prev, { status: "booked" }), booked(cur, { outcome: "booked" }), booked(prev, { outcome: "booked" })]);
+  cards.push([`Bookings you marked${enq ? ` · ${Math.round((bk / enq) * 100)}% of enquiries` : ""}`, bk, bkPrev], ["Bookings travellers confirmed", said, saidPrev]);
   // FEAT-09: shown once the listing has been in a sponsored slot
   if (c.placement_impression || p.placement_impression) cards.push(["Sponsored impressions", c.placement_impression ?? 0, p.placement_impression ?? 0], ["Sponsored clicks", c.placement_click ?? 0, p.placement_click ?? 0]);
 

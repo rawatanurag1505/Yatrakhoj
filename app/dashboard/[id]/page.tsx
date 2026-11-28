@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { currentUser, ownBusinesses, permsFor, requireUser } from "@/lib/session";
 import { PERIODS, type Period } from "@/lib/analytics";
+import { fmtIst, istInput, istLocal } from "@/lib/crm";
+import { attention } from "@/lib/leads";
 import Analytics from "./Analytics";
 import Campaigns from "./Campaigns";
 import Photos from "./Photos";
@@ -23,6 +25,16 @@ async function setStatus(fd: FormData) {
   await db.enquiry.updateMany({ where: { id: Number(fd.get("id")), business: ownBusinesses(user, "enquiries") }, data: { status } });
   revalidatePath(`/dashboard/${fd.get("bid")}`);
 }
+// ENQ-12: private notes and a follow-up date per lead; Done clears the date. Same permission scope as setStatus.
+async function saveNote(fd: FormData) {
+  "use server";
+  const user = await currentUser();
+  if (!user) return;
+  // Done is its own form (a clicked button's name/value doesn't reach server actions here, see admin/Act.tsx): it clears only the date
+  const data = fd.get("clear") ? { followUpAt: null } : { note: String(fd.get("note") ?? "").trim().slice(0, 1000), followUpAt: istInput(String(fd.get("at") ?? "")) };
+  await db.enquiry.updateMany({ where: { id: Number(fd.get("id")), business: ownBusinesses(user, "enquiries") }, data });
+  revalidatePath(`/dashboard/${fd.get("bid")}`);
+}
 export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string }> }) {
   const id = Number((await params).id);
   const user = await requireUser(`/dashboard/${id}`);
@@ -31,6 +43,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   const can = await permsFor(user, b);
   // traveller contact details are only loaded for people allowed to see leads
   const enquiries = can.has("enquiries") ? await db.enquiry.findMany({ where: { businessId: b.id }, orderBy: { createdAt: "desc" } }) : [];
+  const todo = can.has("enquiries") ? await attention(b.id) : { due: [], stale: [] }, now = new Date();
   const { msg, p } = await searchParams;
   // SOC-04: a connected account whose access stopped working is flagged at the top until it is reconnected
   const dead = can.has("staff") ? await db.socialAccount.findMany({ where: { businessId: b.id, status: "expired" }, select: { name: true } }) : [];
@@ -69,10 +82,20 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         <section id="leads" className="scroll-mt-24 space-y-4">
           <div className="flex items-end justify-between"><h2 className="text-xl font-semibold tracking-tight">Lead inbox</h2>
             <span className="font-mono text-xs text-gray-500">{enquiries.filter((e) => e.status === "new").length} new</span></div>
+          {/* ENQ-12/15: follow-ups due today or overdue, and leads still New after 48 hours */}
+          {(todo.due.length > 0 || todo.stale.length > 0) && (
+            <div className="space-y-2 rounded-[1.25rem] border border-amber-200 bg-amber-50 p-4 text-sm">
+              <p className="font-medium">Needs attention today</p>
+              <ul className="space-y-1">
+                {todo.due.map((e) => <li key={`d${e.id}`}><a href={`#lead-${e.id}`} className="underline">{e.name}</a> · <span className={e.followUpAt! < now ? "font-medium text-red-700" : ""}>{e.followUpAt! < now ? "follow-up overdue" : "follow up"} {fmtIst(e.followUpAt!)}</span>{e.note && <span className="text-gray-600">: {e.note.slice(0, 80)}</span>}</li>)}
+                {todo.stale.filter((e) => !todo.due.some((d) => d.id === e.id)).map((e) => <li key={`s${e.id}`}><a href={`#lead-${e.id}`} className="underline">{e.name}</a> · still New since {fmtIst(e.createdAt)}. Reply on WhatsApp and update the status.</li>)}
+              </ul>
+            </div>
+          )}
           {enquiries.length ? (
             <div className="divide-y divide-gray-200 overflow-hidden rounded-[1.5rem] border border-gray-200/80 bg-white">
               {enquiries.map((e) => (
-                <div key={e.id} className="grid gap-3 p-5 md:grid-cols-[1fr_auto] md:items-center">
+                <div key={e.id} id={`lead-${e.id}`} className="grid scroll-mt-24 gap-3 p-5 md:grid-cols-[1fr_auto] md:items-center">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       {e.status === "new" && <span className="breathe size-2 rounded-full bg-pine-600" aria-label="New" />}
@@ -81,6 +104,16 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
                       <span className="font-mono text-xs text-gray-400">{e.ref} · {e.createdAt.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
                     </div>
                     <p className="truncate text-sm text-gray-600">{Object.entries(JSON.parse(e.details)).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ") || "No trip details given"}</p>
+                    <details className="text-sm">
+                      <summary className="cursor-pointer text-xs text-gray-500 hover:text-ink">{e.note || e.followUpAt ? <>{e.followUpAt && <span className={e.followUpAt < now ? "font-medium text-red-700" : ""}>Follow up {fmtIst(e.followUpAt)}</span>}{e.note && <span>{e.followUpAt && " · "}{e.note.slice(0, 60)}</span>}</> : "Add a note or follow-up"}</summary>
+                      <form action={saveNote} className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]"><input type="hidden" name="id" value={e.id} /><input type="hidden" name="bid" value={b.id} />
+                        <textarea name="note" rows={2} maxLength={1000} defaultValue={e.note} aria-label="Note" placeholder="Only your team sees this" className="input h-auto py-2 sm:col-span-2" />
+                        <input name="at" type="datetime-local" aria-label="Follow-up date and time (IST)" defaultValue={e.followUpAt ? istLocal(e.followUpAt) : ""} className="input h-9" />
+                        <button className="btn-ghost h-9 px-4">Save</button>
+                      </form>
+                      {e.followUpAt && <form action={saveNote} className="mt-2"><input type="hidden" name="id" value={e.id} /><input type="hidden" name="bid" value={b.id} /><input type="hidden" name="clear" value="1" />
+                        <button className="btn-ghost h-9 px-4">Follow-up done</button></form>}
+                    </details>
                   </div>
                   <form action={setStatus} className="flex gap-2"><input type="hidden" name="id" value={e.id} /><input type="hidden" name="bid" value={b.id} />
                     <label htmlFor={`st-${e.id}`} className="sr-only">Status</label>

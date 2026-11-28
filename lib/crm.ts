@@ -30,6 +30,7 @@ export async function nextExecutive() {
 
 // Follow-ups are entered and shown in IST whatever the server's zone
 export const istInput = (v: string) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? new Date(`${v}:00+05:30`) : null);
+export const istLocal = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 16); // value for <input type="datetime-local">, in IST
 export const endOfTodayIst = (now = Date.now()) => new Date(`${istDay(now)}T23:59:59.999+05:30`);
 export const fmtIst = (d: Date) => d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 

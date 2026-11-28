@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Phone, WhatsappLogo } from "@phosphor-icons/react/dist/ssr";
 import { requireSales } from "@/lib/admin";
-import { fmtIst, mine, OFFLINE, SOURCES, STAGE_LABEL, STAGES, type Stage } from "@/lib/crm";
+import { fmtIst, istLocal, mine, OFFLINE, SOURCES, STAGE_LABEL, STAGES, type Stage } from "@/lib/crm";
 import { db } from "@/lib/db";
 import { rupees } from "@/lib/payments";
 import { convert, logActivity, moveStageForm, reassign, recordOffline, setFollowUp, updateProspect } from "../../actions";
@@ -10,7 +10,6 @@ export const dynamic = "force-dynamic";
 
 const SITE = process.env.SITE_URL ?? "http://localhost:3000";
 const KIND: Record<string, string> = { call: "Call", demo: "Demo", note: "Note", stage: "Stage", followup: "Follow-up", created: "Created", convert: "Listing", assign: "Assigned" };
-const istLocal = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 16); // value for <input type="datetime-local">, in IST
 
 export default async function ProspectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string }> }) {
   const u = await requireSales(), id = Number((await params).id), { msg } = await searchParams;
@@ -85,9 +84,10 @@ export default async function ProspectPage({ params, searchParams }: { params: P
             <form action={setFollowUp} className="space-y-2"><input type="hidden" name="id" value={p.id} />
               <input name="at" type="datetime-local" aria-label="Follow-up date and time (IST)" defaultValue={p.followUpAt ? istLocal(p.followUpAt) : ""} className="input" />
               <input name="note" maxLength={200} placeholder="What to do, e.g. send price list" aria-label="Follow-up note" defaultValue={p.followUpNote ?? ""} className="input" />
-              <div className="flex gap-2"><button className="btn-ghost h-9 flex-1">Set</button>
-                {p.followUpAt && <button name="clear" value="1" className="btn-ghost h-9 flex-1">Done</button>}</div>
+              <button className="btn-ghost h-9 w-full">Set</button>
             </form>
+            {/* own form: a clicked button's name/value doesn't reach the action alongside the date input (see admin/Act.tsx) */}
+            {p.followUpAt && <form action={setFollowUp}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="clear" value="1" /><button className="btn-ghost h-9 w-full">Done</button></form>}
           </section>
 
           <section className={box}><h2 className={h}>Listing and payment</h2>

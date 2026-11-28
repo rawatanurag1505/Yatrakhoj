@@ -122,6 +122,10 @@ model Enquiry {
   source      String   @default("direct")
   campaignId  Int?     // TRK-03: campaign link clicked within 30 days before the enquiry
   status      String   @default("new") // new|contacted|interested|follow-up|booked|lost|closed
+  note        String   @default("") // ENQ-12: the business's own notes; never shown to the traveller
+  followUpAt  DateTime?
+  outcome     String?  // ENQ-13: the traveller's own answer, booked|not_booked (separate from the business's status)
+  outcomeAt   DateTime?
   createdAt   DateTime @default(now())
 }
 

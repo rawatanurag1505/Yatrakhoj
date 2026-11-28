@@ -27,7 +27,7 @@ async function Header() {
             {u.isAdmin && <Link href="/admin" className={`${link} hidden sm:block`}>Admin</Link>}
             <details className="relative [&[open]>summary_svg]:rotate-180">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full border border-gray-300 bg-white py-1 pr-3 pl-1 hover:border-gray-400 [&::-webkit-details-marker]:hidden">
-                <span className="grid size-7 place-items-center rounded-full bg-pine-100 font-mono text-[11px] font-semibold text-pine-800">{u.name ? u.name.split(/s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : u.mobile.slice(-2)}</span>
+                <span className="grid size-7 place-items-center rounded-full bg-pine-100 font-mono text-[11px] font-semibold text-pine-800">{u.name ? u.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : u.mobile.slice(-2)}</span>
                 <span className="hidden font-mono text-xs text-gray-600 sm:inline">{u.mobile.slice(0, 5)} {u.mobile.slice(5)}</span>
                 <CaretDown size={12} className="text-gray-500 transition-transform" />
               </summary>
@@ -35,6 +35,7 @@ async function Header() {
                 {[["/dashboard", "My businesses"], ...(u.isSales || u.isAdmin ? [["/sales", "Sales"]] : []), ...(u.isAdmin ? [["/admin", "Admin"]] : [])].map(([h, l]) => (
                   <Link key={h} href={h} className="block rounded-xl px-3 py-2 hover:bg-gray-100 sm:hidden">{l}</Link>
                 ))}
+                <Link href="/enquiries" className="block rounded-xl px-3 py-2 hover:bg-gray-100">My enquiries</Link>
                 <form action={logout}><button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-gray-100"><SignOut size={16} />Log out</button></form>
                 <form action={logout}><input type="hidden" name="all" value="1" /><button className="w-full rounded-xl px-3 py-2 text-left text-gray-500 hover:bg-gray-100">Log out on every device</button></form>
               </div>
