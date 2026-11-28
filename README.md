@@ -21,3 +21,5 @@
 **My trips (TRV-07):** signed-in travellers use "Save to a trip" on business and destination pages to group places into named trips; `/trips` lists, renames and deletes them. Trips are private to the traveller.
 
 **Analytics PDF (ANL-07):** Premium owners and admins can download a one-page PDF of the Performance section next to the CSV (`/dashboard/<id>/analytics.pdf?p=30d`). It is written by `lib/pdf.ts` with no dependency (Latin-1 text only).
+
+**Category benchmarks (ANL-06):** Premium dashboards compare three conversion rates with the median of other approved listings in the same category and period (`lib/benchmarks.ts`). Shown only when 5+ peers each have 20+ in the rate's denominator; peers are never named.

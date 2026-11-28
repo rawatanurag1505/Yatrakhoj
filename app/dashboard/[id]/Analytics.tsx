@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, DownloadSimple, LockSimple } from "@phosphor-icons/react/dist/ssr";
 import { PERIODS, range, summary, type Period } from "@/lib/analytics";
+import { benchmarks, MIN_PEERS, type Row } from "@/lib/benchmarks";
 
 
 // DASH-02 counts for every plan; ANL-05/07 (trend, previous-period change, lead sources, CSV) are Premium (ANL-08)
-export default async function Analytics({ b, period, advanced }: { b: { id: number; plan: string; planExpiresAt: Date | null }; period: Period; advanced: boolean }) {
-  const { cur, days, cards, enq, trend, sources } = await summary(b.id, period, advanced);
+export default async function Analytics({ b, period, advanced }: { b: { id: number; categoryId: number; plan: string; planExpiresAt: Date | null }; period: Period; advanced: boolean }) {
+  const [{ cur, days, cards, enq, trend, sources }, bench] = await Promise.all([summary(b.id, period, advanced), advanced ? benchmarks(b, range(PERIODS[period])) : []]);
 
   return (
     <section id="analytics" className="scroll-mt-24 space-y-5">
@@ -35,6 +36,7 @@ export default async function Analytics({ b, period, advanced }: { b: { id: numb
       </dl>
 
       {advanced ? (
+        <>
         <div className="grid gap-3 lg:grid-cols-[2fr_1fr]">
           <Trend rows={trend} from={range(Math.max(days, 7)).from} to={cur.to} />
           <div className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-5">
@@ -49,6 +51,8 @@ export default async function Analytics({ b, period, advanced }: { b: { id: numb
             </div>
           </div>
         </div>
+        <Benchmarks rows={bench} />
+        </>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-dashed border-gray-300 p-5">
           <p className="flex items-center gap-2 text-sm text-gray-600"><LockSimple size={18} className="shrink-0 text-gray-400" />Daily trends, change against the previous period, lead sources and CSV and PDF export come with the Premium plan.</p>
@@ -96,5 +100,25 @@ function Trend({ rows, from, to }: { rows: [string, number][]; from: string; to:
         <table className="mt-2 w-full"><tbody>{daysList.map((d) => <tr key={d} className="border-b border-gray-100"><td className="py-1">{fmt(d)}</td><td className="text-right font-mono">{m.get(d) ?? 0}</td></tr>)}</tbody></table>
       </details>
     </figure>
+  );
+}
+
+// ANL-06: your rates against the median of similar listings. Peers are never named.
+const pc = (n: number) => `${(n * 100).toFixed(n < 0.1 ? 1 : 0)}%`;
+const VERDICT = { above: "text-pine-700", "in line": "text-gray-600", below: "text-amber-700" } as const;
+function Benchmarks({ rows }: { rows: Row[] }) {
+  return (
+    <div className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-5">
+      <div><h3 className="text-sm font-semibold">How you compare with similar listings</h3>
+        <p className="text-xs text-gray-500">Your category, same period. Shown once at least {MIN_PEERS} similar listings have enough traffic; no listing is ever named.</p></div>
+      <table className="w-full text-sm"><thead><tr className="text-left text-xs text-gray-500"><th className="py-1 font-normal">Rate</th><th className="font-normal">You</th><th className="font-normal">Similar (median)</th><th className="font-normal">Result</th></tr></thead>
+        <tbody>{rows.map((r) => (
+          <tr key={r.key} className="border-t border-gray-100">
+            <td className="py-2">{r.label}</td>
+            <td className="font-mono">{r.you === null ? "not enough data" : pc(r.you)}</td>
+            <td className="font-mono">{r.median === null ? "-" : pc(r.median)}</td>
+            <td className={r.verdict ? VERDICT[r.verdict] : "text-gray-400"}>{r.verdict ? `${r.verdict}, ahead of ${r.ahead}%` : r.you === null ? "" : "not enough similar listings yet"}</td>
+          </tr>))}</tbody></table>
+    </div>
   );
 }

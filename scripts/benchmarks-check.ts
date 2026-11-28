@@ -1,0 +1,60 @@
+// Self-check for category benchmarks (ANL-06): the ranking maths, and that peers come only from the same category, approved
+// listings with enough traffic. Uses the dev DB: a throwaway category and businesses, removed at the end.
+// Run: npx tsx --env-file=.env scripts/benchmarks-check.ts
+import assert from "node:assert/strict";
+import { benchmarks, MIN_PEERS, rank } from "../lib/benchmarks";
+import { istDay } from "../lib/analytics";
+import { db } from "../lib/db";
+
+const TAG = Date.now().toString(36), day = istDay(Date.now()), r = { from: day, to: day };
+
+async function main() {
+  // pure ranking
+  assert.deepEqual(rank(0.5, [0.1, 0.2, 0.3, 0.4]), { median: null, ahead: null, verdict: null }, `fewer than ${MIN_PEERS} peers: nothing shown`);
+  assert.deepEqual(rank(null, [1, 2, 3, 4, 5]), { median: null, ahead: null, verdict: null }, "no data of your own");
+  assert.deepEqual(rank(0.2, [0.02, 0.04, 0.06, 0.08, 0.1, 0.12]), { median: 0.07, ahead: 100, verdict: "above" });
+  assert.equal(rank(0.07, [0.02, 0.04, 0.06, 0.08, 0.1, 0.12]).verdict, "in line");
+  assert.equal(rank(0.07, [0.07, 0.07, 0.07, 0.07, 0.07]).verdict, "in line");
+  assert.deepEqual(rank(0.01, [0.02, 0.04, 0.06, 0.08, 0.1]), { median: 0.06, ahead: 0, verdict: "below" });
+  assert.equal(rank(0.065, [0.04, 0.06, 0.06, 0.08, 0.1]).ahead, 60);
+
+  const src = await db.business.findFirstOrThrow();
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { id: _id, slug, claimToken, ...rest } = src;
+  const cat = await db.category.create({ data: { slug: `bench-${TAG}`, name: "Bench", groupName: "Stay" } }), other = await db.category.create({ data: { slug: `bench2-${TAG}`, name: "Bench2", groupName: "Stay" } });
+  const ids: number[] = [];
+  const mk = async (n: number, o: { categoryId?: number; status?: string; views: number; wa: number; search?: number }) => {
+    const b = await db.business.create({ data: { ...rest, slug: `bench-${TAG}-${n}`, categoryId: o.categoryId ?? cat.id, status: o.status ?? "approved", plan: "free", planExpiresAt: null, remindersSent: "" } });
+    ids.push(b.id);
+    const ev = (type: string, k: number) => Array.from({ length: k }, (_, i) => ({ type, businessId: b.id, day, sessionId: `${TAG}${n}${i}`, dedupe: `${TAG}-${b.id}-${type}-${i}`, device: "desktop" }));
+    await db.event.createMany({ data: [...ev("profile_view", o.views), ...ev("whatsapp_click", o.wa), ...ev("search_impression", o.search ?? 0)] });
+    return b;
+  };
+  try {
+    const me = await mk(0, { views: 100, wa: 20, search: 200 });
+    for (const [i, wa] of [2, 4, 6, 8, 10].entries()) await mk(i + 1, { views: 100, wa });
+    // none of these may count: another category, not approved, too little traffic to give a rate
+    await mk(7, { categoryId: other.id, views: 100, wa: 100 }); await mk(8, { status: "pending", views: 100, wa: 100 }); await mk(9, { views: 5, wa: 5 });
+
+    const rows = await benchmarks(me, r), by = Object.fromEntries(rows.map((x) => [x.key, x]));
+    assert.equal(by.view_to_whatsapp.you, 0.2);
+    assert.equal(by.view_to_whatsapp.median, 0.06, "median of the five real peers only");
+    assert.equal(by.view_to_whatsapp.ahead, 100);
+    assert.equal(by.view_to_whatsapp.verdict, "above");
+    assert.equal(by.search_to_view.you, 0.5, "100 views / 200 impressions");
+    assert.equal(by.search_to_view.median, null, "no peer has impressions: nothing to compare with");
+    assert.equal(by.view_to_enquiry.you, 0, "a real zero is shown as 0, not hidden");
+
+    // drop below the peer minimum: the comparison disappears rather than exposing a few listings
+    await db.business.update({ where: { id: ids[5] }, data: { status: "pending" } });
+    assert.equal((await benchmarks(me, r)).find((x) => x.key === "view_to_whatsapp")!.median, null);
+    // a listing with too little traffic gets no rate of its own
+    assert.equal((await benchmarks({ id: ids[8], categoryId: cat.id }, r)).find((x) => x.key === "view_to_whatsapp")!.you, null);
+    console.log("benchmarks-check: all passed");
+  } finally {
+    await db.event.deleteMany({ where: { businessId: { in: ids } } });
+    await db.business.deleteMany({ where: { id: { in: ids } } });
+    await db.category.deleteMany({ where: { id: { in: [cat.id, other.id] } } });
+  }
+}
+main().finally(() => db.$disconnect());
