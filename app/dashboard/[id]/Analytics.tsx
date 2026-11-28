@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, DownloadSimple, LockSimple } from "@phosphor-icons/react/dist/ssr";
 import { PERIODS, range, summary, type Period } from "@/lib/analytics";
-import { benchmarks, fmtRate as pc, MIN_PEERS, type Row } from "@/lib/benchmarks";
+import { benchmarkConfig, benchmarks, fmtRate as pc, gapText, type Row } from "@/lib/benchmarks";
 
 
 // DASH-02 counts for every plan; ANL-05/07 (trend, previous-period change, lead sources, CSV) are Premium (ANL-08)
 export default async function Analytics({ b, period, advanced }: { b: { id: number; categoryId: number; destinationId: number; plan: string; planExpiresAt: Date | null }; period: Period; advanced: boolean }) {
-  const [{ cur, days, cards, enq, trend, sources }, bench] = await Promise.all([summary(b.id, period, advanced), advanced ? benchmarks(b, range(PERIODS[period])) : []]);
+  const cfg = advanced ? await benchmarkConfig() : null;
+  const [{ cur, days, cards, enq, trend, sources }, bench] = await Promise.all([summary(b.id, period, advanced), cfg ? benchmarks(b, range(PERIODS[period]), range(PERIODS[period], PERIODS[period]), cfg) : []]);
 
   return (
     <section id="analytics" className="scroll-mt-24 space-y-5">
@@ -51,7 +52,7 @@ export default async function Analytics({ b, period, advanced }: { b: { id: numb
             </div>
           </div>
         </div>
-        <Benchmarks rows={bench} />
+        <Benchmarks rows={bench} minPeers={cfg!.minPeers} />
         </>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-dashed border-gray-300 p-5">
@@ -105,18 +106,18 @@ function Trend({ rows, from, to }: { rows: [string, number][]; from: string; to:
 
 // ANL-06: your rates against the median of similar listings. Peers are never named.
 const VERDICT = { above: "text-pine-700", "in line": "text-gray-600", below: "text-amber-700" } as const;
-function Benchmarks({ rows }: { rows: Row[] }) {
+function Benchmarks({ rows, minPeers }: { rows: Row[]; minPeers: number }) {
   return (
     <div className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-5">
       <div><h3 className="text-sm font-semibold">How you compare with similar listings</h3>
-        <p className="text-xs text-gray-500">Your category, same period: against your own destination when at least {MIN_PEERS} similar listings there have enough traffic, otherwise against all destinations. No listing is ever named.</p></div>
+        <p className="text-xs text-gray-500">Your category, same period: against your own destination when at least {minPeers} similar listings there have enough traffic, otherwise against all destinations. No listing is ever named.</p></div>
       <table className="w-full text-sm"><thead><tr className="text-left text-xs text-gray-500"><th className="py-1 font-normal">Rate</th><th className="font-normal">You</th><th className="font-normal">Similar (median)</th><th className="font-normal">Result</th></tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={r.key} className="border-t border-gray-100">
             <td className="py-2">{r.label}</td>
             <td className="font-mono">{r.you === null ? "not enough data" : pc(r.you)}</td>
             <td className="font-mono">{r.median === null ? "-" : pc(r.median)}</td>
-            <td className={r.verdict ? VERDICT[r.verdict] : "text-gray-400"}>{r.verdict ? `${r.verdict}, ahead of ${r.ahead}% (${r.where})` : r.you === null ? "" : "not enough similar listings yet"}</td>
+            <td className={r.verdict ? VERDICT[r.verdict] : "text-gray-400"}>{r.verdict ? <>{r.verdict}, ahead of {r.ahead}%<span className="block text-xs text-gray-500">{r.where}, {r.peers} similar listings. {gapText(r)}</span></> : r.you === null ? "" : "not enough similar listings yet"}</td>
           </tr>))}</tbody></table>
     </div>
   );

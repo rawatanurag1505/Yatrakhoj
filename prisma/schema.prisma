@@ -544,3 +544,10 @@ model Referral {
 
   @@index([referrerId, status])
 }
+
+// Admin-tunable values (currently the benchmark thresholds); key like "benchmark.minPeers"
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
