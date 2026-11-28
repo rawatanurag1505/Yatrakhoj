@@ -9,6 +9,7 @@ import { PERIODS, type Period } from "@/lib/analytics";
 import Analytics from "./Analytics";
 import Campaigns from "./Campaigns";
 import Photos from "./Photos";
+import Social from "./Social";
 import Staff from "./Staff";
 export const dynamic = "force-dynamic";
 const STATUSES = ["new", "contacted", "interested", "follow-up", "booked", "lost", "closed"];
@@ -30,6 +31,8 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   // traveller contact details are only loaded for people allowed to see leads
   const enquiries = can.has("enquiries") ? await db.enquiry.findMany({ where: { businessId: b.id }, orderBy: { createdAt: "desc" } }) : [];
   const { msg, p } = await searchParams;
+  // SOC-04: a connected account whose access stopped working is flagged at the top until it is reconnected
+  const dead = can.has("staff") ? await db.socialAccount.findMany({ where: { businessId: b.id, status: "expired" }, select: { name: true } }) : [];
   const period: Period = p && p in PERIODS ? (p as Period) : "30d";
   return (
     <main className="shell max-w-5xl space-y-12 py-10">
@@ -51,13 +54,14 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200 text-sm">
           <a href="#analytics" className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Performance</a>
           {can.has("staff") && <a href="#campaigns" className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Campaigns</a>}
-          {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
+          {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["staff", "#social", "Social"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
             <a key={h} href={h} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">{l}</a>
           ))}
           {can.has("reviews") && <a href={`/business/${b.slug}#reviews`} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Reply to reviews</a>}
         </nav>
       </div>
       {msg && <p className="notice">{msg}</p>}
+      {dead.length > 0 && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{dead.map((d) => d.name).join(", ")} stopped working. <a href="#social" className="font-medium underline">Reconnect</a> to keep posting from YatraKhoj.</p>}
       <Analytics b={b} period={period} advanced={b.plan === "premium" || user.isAdmin} />
       {can.has("staff") && <Campaigns b={b} period={period} isAdmin={user.isAdmin} />}
       {can.has("enquiries") && (
@@ -88,6 +92,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         </section>
       )}
       {can.has("photos") && <Photos id={b.id} />}
+      {can.has("staff") && <Social b={b} />}
       {can.has("staff") && <Staff id={b.id} />}
     </main>
   );

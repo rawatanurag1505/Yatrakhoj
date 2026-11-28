@@ -1,12 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, ArrowsClockwise, DownloadSimple, LockSimple, QrCode, Sparkle } from "@phosphor-icons/react/dist/ssr";
+import { ArrowLeft, ArrowsClockwise, DownloadSimple, LockSimple, QrCode, ShareNetwork, Sparkle } from "@phosphor-icons/react/dist/ssr";
 import CopyButton from "@/components/CopyButton";
 import { availableTemplates, blocked, caption, CREATIVE_QUOTA, CTAS, fromForm, parseInputs, quotaUsed, SIZE_LABEL, SIZES, type Size } from "@/lib/creative";
 import { db } from "@/lib/db";
 import { deletePhotoFiles, photoUrl, processPhoto } from "@/lib/photos";
 import { permsFor, requireUser } from "@/lib/session";
+import { canPublish, expire, imageSig, PLATFORMS, publish, SocialError, type Platform } from "@/lib/social";
+import { audit } from "@/lib/admin";
 import { canPromote, manageable } from "../Campaigns";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Promote my business", robots: { index: false } };
@@ -59,16 +61,40 @@ async function save(fd: FormData) {
   go(b.id, `?c=${c.id}`);
 }
 
-export default async function Promote({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ c?: string; err?: string }> }) {
+// SOC-02: create creative → pick a connected account → publish. Meta fetches the JPEG from a signed one-hour link.
+async function post(fd: FormData) {
+  "use server";
+  const b = await manageable(Number(fd.get("bid"))), cid = Number(fd.get("cid"));
+  if (!b) return;
+  const user = await requireUser("/dashboard"), done = (m: string) => go(b.id, `?c=${cid}&ok=${encodeURIComponent(m)}`);
+  const c = await db.campaign.findFirst({ where: { id: cid, businessId: b.id, status: "active", templateId: { not: null } } });
+  const a = c && (await db.socialAccount.findFirst({ where: { id: Number(fd.get("aid")), businessId: b.id, status: "ok" }, omit: { accessToken: false } }));
+  if (!c || !a || !canPublish(a.platform as Platform)) return go(b.id, `?c=${cid}&err=${encodeURIComponent("That account can't be posted to right now.")}`);
+  const full = await db.business.findUniqueOrThrow({ where: { id: b.id }, include: { destination: true, category: true } });
+  const exp = Math.floor(Date.now() / 1000) + 3600, image = `${SITE}/dashboard/${b.id}/creative/${c.id}?size=feed&fmt=jpg&exp=${exp}&sig=${imageSig(c.id, exp)}`;
+  let msg: string;
+  try {
+    await publish(a, image, caption(full, parseInputs(c.inputs), `${SITE}/go/${c.code}`));
+    await audit(user.id, "social.publish", `campaign:${c.id}`, `${a.platform} · ${a.name}`);
+    msg = `Posted to ${a.name}.`;
+  } catch (e) {
+    if (e instanceof SocialError && e.dead) await expire(a.id);
+    return go(b.id, `?c=${cid}&err=${encodeURIComponent(`${PLATFORMS[a.platform as Platform].label}: ${(e as Error).message}${e instanceof SocialError && e.dead ? " Reconnect it from your dashboard." : ""}`)}`);
+  }
+  done(msg);
+}
+
+export default async function Promote({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ c?: string; err?: string; ok?: string }> }) {
   const id = Number((await params).id), user = await requireUser(`/dashboard/${id}/promote`);
   const b = await db.business.findUnique({ where: { id }, include: { destination: true, category: true, photos: { orderBy: { position: "asc" } } } });
   if (!b || !(await permsFor(user, b)).has("staff")) notFound();
-  const { c: cid, err } = await searchParams;
+  const { c: cid, err, ok } = await searchParams;
   const head = (title: string, sub: string) => (
     <div className="space-y-3">
       <Link href={`/dashboard/${b.id}#campaigns`} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-ink"><ArrowLeft size={14} />{b.name}</Link>
       <h1 className="text-3xl font-semibold tracking-tighter">{title}</h1><p className="text-sm text-gray-600">{sub}</p>
       {err && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+      {ok && <p className="notice">{ok}</p>}
     </div>
   );
   if (!canPromote(b.plan, user.isAdmin)) return (
@@ -177,6 +203,7 @@ export default async function Promote({ params, searchParams }: { params: Promis
 
   // Step 5: downloads, caption and tracking link (PROMO-06, PROMO-08, PROMO-09)
   const url = `${SITE}/go/${c.code}`, cap = caption(b, i, url);
+  const accounts = c.status === "active" ? await db.socialAccount.findMany({ where: { businessId: b.id, platform: { not: "youtube" } } }) : [];
   return (
     <main className="shell max-w-6xl space-y-8 py-10">
       {head(c.name, c.status === "removed" ? "This creative was taken down by YatraKhoj and can't be downloaded." : "Download a size, copy the caption, and post it. Every tap on the link shows up under Campaign links on your dashboard.")}
@@ -200,6 +227,17 @@ export default async function Promote({ params, searchParams }: { params: Promis
               <a href={`/go/${c.code}/qr`} download={`yatrakhoj-${c.code}.svg`} className="btn-ghost h-9 px-4"><QrCode size={16} />QR code</a></div></div>
         </div>
       </>}
+      {c.status === "active" && (
+        <section className="space-y-2"><h2 className="text-sm font-semibold">Post it</h2>
+          {accounts.length ? <div className="flex flex-wrap gap-2">{accounts.map((a) => {
+            const why = a.status !== "ok" ? "stopped working, reconnect it on your dashboard" : !canPublish(a.platform as Platform) ? "direct posting opens once Meta approves it" : null;
+            return (
+              <form key={a.id} action={post}><input type="hidden" name="bid" value={b.id} /><input type="hidden" name="cid" value={c.id} /><input type="hidden" name="aid" value={a.id} />
+                <button disabled={!!why} title={why ?? undefined} className="btn-primary h-10 disabled:opacity-50"><ShareNetwork size={16} />Post feed image to {a.name}</button></form>);
+          })}</div> : <p className="text-sm text-gray-600">Connect Facebook or Instagram under <Link href={`/dashboard/${b.id}#social`} className="underline">Social accounts</Link> to post from here.</p>}
+          {accounts.some((a) => a.status !== "ok" || !canPublish(a.platform as Platform)) && <p className="hint">Until then, download a size above and post it yourself with the caption.</p>}
+        </section>
+      )}
       <form action={start} className="border-t border-gray-200 pt-5"><input type="hidden" name="bid" value={b.id} /><input type="hidden" name="from" value={c.id} />
         <button className="btn-ghost h-10"><ArrowsClockwise size={16} />Make another like this</button></form>
     </main>

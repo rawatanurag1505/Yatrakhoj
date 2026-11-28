@@ -2,7 +2,7 @@ import { db } from "./db";
 
 // Section 14: only these come from the browser. Enquiry, review and revenue events are written server-side as rows.
 export const VIEW_TYPES = ["search_impression", "profile_view", "destination_view", "search_performed", "placement_impression"] as const;
-export const CLICK_TYPES = ["call_click", "whatsapp_click", "directions_click", "link_click", "placement_click"] as const; // link_click: server-side only, from /go/<code>
+export const CLICK_TYPES = ["call_click", "whatsapp_click", "directions_click", "website_click", "link_click", "placement_click"] as const; // link_click: server-side only, from /go/<code>
 const TYPES = new Set<string>([...VIEW_TYPES, ...CLICK_TYPES]);
 
 const IST = 330 * 60_000;

@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, DownloadSimple, LockSimple } from "@phosphor-icons/
 import { counts, PERIODS, range, type Period } from "@/lib/analytics";
 import { db } from "@/lib/db";
 
-const CARDS = [["profile_view", "Profile views"], ["search_impression", "Search impressions"], ["whatsapp_click", "WhatsApp clicks"], ["call_click", "Phone clicks"], ["directions_click", "Direction clicks"]] as const;
+const CARDS = [["profile_view", "Profile views"], ["search_impression", "Search impressions"], ["whatsapp_click", "WhatsApp clicks"], ["call_click", "Phone clicks"], ["directions_click", "Direction clicks"], ["website_click", "Website clicks"]] as const;
 const span = (r: { from: string; to: string }) => ({ gte: new Date(`${r.from}T00:00:00+05:30`), lte: new Date(`${r.to}T23:59:59.999+05:30`) });
 
 // DASH-02 counts for every plan; ANL-05/07 (trend, previous-period change, lead sources, CSV) are Premium (ANL-08)

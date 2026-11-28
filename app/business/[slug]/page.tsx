@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { Camera, MapPin, NavigationArrow, Phone, SealCheck, Star } from "@phosphor-icons/react/dist/ssr";
+import { Camera, Globe, MapPin, NavigationArrow, Phone, SealCheck, Star } from "@phosphor-icons/react/dist/ssr";
 import { Badges, Stars } from "@/components/BusinessCard";
 import EnquiryForm from "@/components/EnquiryForm";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
@@ -218,6 +218,7 @@ export default async function Profile({ params, searchParams }: P) {
             <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-5">
               <a href={`tel:${b.phone}`} data-track="call_click" data-bid={b.id} className="btn-ghost"><Phone size={16} />Call</a>
               <a href={map} target="_blank" rel="noopener" data-track="directions_click" data-bid={b.id} className="btn-ghost"><NavigationArrow size={16} />Directions</a>
+              {b.website && <a href={b.website} target="_blank" rel="nofollow noopener" data-track="website_click" data-bid={b.id} className="btn-ghost col-span-2"><Globe size={16} />Website</a>}
             </div>
           </div>
         </aside>

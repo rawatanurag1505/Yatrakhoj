@@ -39,6 +39,8 @@ model Business {
   address       String
   priceFrom     Int?        // rupees
   logo          String?     // uploads/<logo>.webp, used on promotional creatives (PROMO-05)
+  website       String?     // SOC-01: http(s) only, shown on the profile
+  socials       SocialAccount[]
   recommended   Boolean     @default(false) // FEAT-03: editorial pick, never sold; criteria at /recommended
   placements    Placement[]
   plan          String      @default("free") // free|starter|growth|business|premium; what features read
@@ -332,4 +334,21 @@ model Placement {
   createdAt     DateTime  @default(now())
 
   @@index([slot, endsAt])
+}
+
+// SOC-01/04: one connected account per platform per business. Tokens are AES-GCM sealed (lib/social.ts) and omitted
+// from every query by default (lib/db.ts), so only the publish and health-check code ever reads them.
+model SocialAccount {
+  id           Int       @id @default(autoincrement())
+  business     Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId   Int
+  platform     String    // facebook|instagram|youtube
+  externalId   String    // page id, Instagram user id or YouTube channel id
+  name         String
+  accessToken  String
+  refreshToken String?
+  expiresAt    DateTime?
+  status       String    @default("ok") // ok|expired (token stopped working: owner must reconnect)
+  createdAt    DateTime  @default(now())
+  @@unique([businessId, platform])
 }
