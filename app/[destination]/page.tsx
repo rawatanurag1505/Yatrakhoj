@@ -5,6 +5,7 @@ import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard
 import { coords } from "@/components/DestinationMap";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
+import SaveToTrip from "@/components/SaveToTrip";
 import Ridges from "@/components/Ridges";
 import Track from "@/components/Track";
 import Sponsored from "@/components/Sponsored";
@@ -43,6 +44,7 @@ export default async function Destination({ params }: { params: Promise<{ destin
       <div className="grid items-end gap-8 lg:grid-cols-[1.3fr_1fr]">
         <PageHead crumbs={[[T("Home"), "/"], [dn, `/${d.slug}`]]} eyebrow={coords(d.lat, d.lng)} title={lang === "hi" ? `${dn} यात्रा गाइड` : `${d.name} travel guide`}>
           <p className="max-w-[60ch] text-base leading-relaxed text-gray-600 md:text-lg">{ov(lang, d)}</p>
+          <SaveToTrip kind="destination" refId={d.id} back={`/${d.slug}`} />
         </PageHead>
         <div className="rise relative mb-10 hidden aspect-[16/10] overflow-hidden rounded-[1.75rem] border border-gray-200/80 lg:block" style={{ "--i": 2 } as React.CSSProperties}>
           <Ridges seed={d.slug} animate className="size-full" />

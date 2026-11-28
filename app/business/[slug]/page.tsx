@@ -7,6 +7,7 @@ import { isVerified } from "@/lib/verification";
 import EnquiryForm from "@/components/EnquiryForm";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
+import SaveToTrip from "@/components/SaveToTrip";
 import Ridges from "@/components/Ridges";
 import Track from "@/components/Track";
 import { db } from "@/lib/db";
@@ -222,6 +223,7 @@ export default async function Profile({ params, searchParams }: P) {
               <Stars b={b} lang={lang} />
             </div>
             <EnquiryForm lang={lang} businessId={b.id} fields={fieldsFor(b.category.groupName).map((f) => ({ ...f, label: tr(lang, f.label) }))} name={user?.name ?? ""} mobile={user?.mobile ?? ""} />
+            <SaveToTrip kind="business" refId={b.id} back={`/business/${b.slug}`} />
             <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-5">
               <a href={`tel:${b.phone}`} data-track="call_click" data-bid={b.id} className="btn-ghost"><Phone size={16} />Call</a>
               <a href={map} target="_blank" rel="noopener" data-track="directions_click" data-bid={b.id} className="btn-ghost"><NavigationArrow size={16} />Directions</a>

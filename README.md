@@ -17,3 +17,5 @@
 - Coupons: admins create codes at `/admin/coupons` (percent or flat, total-use limit, valid-from/through dates, optional plan list). Owners enter a code on the billing page; the discount comes off the price before GST and shows on the invoice. One use per business; the price never drops below ₹1.
 
 **Auto-renewal (PAY-15):** opt-in on the billing page, through a Razorpay Subscription (cards, UPI AutoPay). Needs Subscriptions enabled on the Razorpay account, and the webhook must also send the `subscription.*` events. The first charge is on the plan end date; each `subscription.charged` becomes a normal renewal and invoice. Buying a different plan switches the mandate off.
+
+**My trips (TRV-07):** signed-in travellers use "Save to a trip" on business and destination pages to group places into named trips; `/trips` lists, renames and deletes them. Trips are private to the traveller.

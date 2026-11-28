@@ -96,6 +96,7 @@ model User {
   prospects    Prospect[] @relation("ProspectOwner")
   activities   Activity[]
   pushSubs     PushSub[]
+  trips        Trip[]
   createdAt    DateTime   @default(now())
 }
 
@@ -505,4 +506,24 @@ model Coupon {
   enabled   Boolean   @default(true)
   createdBy Int
   createdAt DateTime  @default(now())
+}
+
+// TRV-07: a traveller's named trip, e.g. "Chopta - Dec 2026", holding saved businesses and destinations
+model Trip {
+  id        Int        @id @default(autoincrement())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  name      String
+  items     TripItem[]
+  createdAt DateTime   @default(now())
+}
+
+model TripItem {
+  id        Int      @id @default(autoincrement())
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  tripId    Int
+  kind      String   // business|destination
+  refId     Int      // Business.id or Destination.id; no relation, an item whose listing was removed shows as unavailable
+  createdAt DateTime @default(now())
+  @@unique([tripId, kind, refId])
 }
