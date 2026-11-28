@@ -1,29 +1,11 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, DownloadSimple, LockSimple } from "@phosphor-icons/react/dist/ssr";
-import { counts, PERIODS, range, type Period } from "@/lib/analytics";
-import { db } from "@/lib/db";
+import { PERIODS, range, summary, type Period } from "@/lib/analytics";
 
-const CARDS = [["profile_view", "Profile views"], ["search_impression", "Search impressions"], ["whatsapp_click", "WhatsApp clicks"], ["call_click", "Phone clicks"], ["directions_click", "Direction clicks"], ["website_click", "Website clicks"]] as const;
-const span = (r: { from: string; to: string }) => ({ gte: new Date(`${r.from}T00:00:00+05:30`), lte: new Date(`${r.to}T23:59:59.999+05:30`) });
 
 // DASH-02 counts for every plan; ANL-05/07 (trend, previous-period change, lead sources, CSV) are Premium (ANL-08)
 export default async function Analytics({ b, period, advanced }: { b: { id: number; plan: string; planExpiresAt: Date | null }; period: Period; advanced: boolean }) {
-  const days = PERIODS[period], cur = range(days), prev = range(days, days);
-  const [c, p, enq, enqPrev, rev, revPrev, trend, sources] = await Promise.all([
-    counts(b.id, cur), counts(b.id, prev),
-    db.enquiry.count({ where: { businessId: b.id, createdAt: span(cur) } }), db.enquiry.count({ where: { businessId: b.id, createdAt: span(prev) } }),
-    db.review.count({ where: { businessId: b.id, status: "published", createdAt: span(cur) } }), db.review.count({ where: { businessId: b.id, status: "published", createdAt: span(prev) } }),
-    advanced ? db.event.groupBy({ by: ["day"], where: { businessId: b.id, type: "profile_view", day: { gte: range(Math.max(days, 7)).from, lte: cur.to } }, _count: true }) : [],
-    advanced ? db.enquiry.groupBy({ by: ["source"], where: { businessId: b.id, createdAt: span(cur) }, _count: true, orderBy: { _count: { source: "desc" } } }) : [],
-  ]);
-  const cards: [string, number, number][] = [...CARDS.map(([k, l]) => [l, c[k] ?? 0, p[k] ?? 0] as [string, number, number]), ["Enquiries", enq, enqPrev], ["Reviews", rev, revPrev]];
-  // ANL-03: enquiry → booking, from the enquiries of this period. Two separate figures: the business's own "booked" status
-  // (the conversion rate) and the travellers' own answers (ENQ-13), never merged into one number.
-  const booked = (r: typeof cur, w: object) => db.enquiry.count({ where: { businessId: b.id, createdAt: span(r), ...w } });
-  const [bk, bkPrev, said, saidPrev] = await Promise.all([booked(cur, { status: "booked" }), booked(prev, { status: "booked" }), booked(cur, { outcome: "booked" }), booked(prev, { outcome: "booked" })]);
-  cards.push([`Bookings you marked${enq ? ` · ${Math.round((bk / enq) * 100)}% of enquiries` : ""}`, bk, bkPrev], ["Bookings travellers confirmed", said, saidPrev]);
-  // FEAT-09: shown once the listing has been in a sponsored slot
-  if (c.placement_impression || p.placement_impression) cards.push(["Sponsored impressions", c.placement_impression ?? 0, p.placement_impression ?? 0], ["Sponsored clicks", c.placement_click ?? 0, p.placement_click ?? 0]);
+  const { cur, days, cards, enq, trend, sources } = await summary(b.id, period, advanced);
 
   return (
     <section id="analytics" className="scroll-mt-24 space-y-5">
@@ -54,19 +36,22 @@ export default async function Analytics({ b, period, advanced }: { b: { id: numb
 
       {advanced ? (
         <div className="grid gap-3 lg:grid-cols-[2fr_1fr]">
-          <Trend rows={trend.map((t) => [t.day, t._count])} from={range(Math.max(days, 7)).from} to={cur.to} />
+          <Trend rows={trend} from={range(Math.max(days, 7)).from} to={cur.to} />
           <div className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-5">
             <h3 className="text-sm font-semibold">Where enquiries came from</h3>
             {sources.length ? <ul className="space-y-2 text-sm">{sources.map((s) => (
-              <li key={s.source}><div className="flex justify-between"><span className="capitalize">{s.source}</span><span className="font-mono">{s._count}</span></div>
-                <div className="mt-1 h-1.5 rounded-full bg-gray-100"><div className="h-full rounded-full bg-pine-600" style={{ width: `${(s._count / enq) * 100}%` }} /></div></li>
+              <li key={s[0]}><div className="flex justify-between"><span className="capitalize">{s[0]}</span><span className="font-mono">{s[1]}</span></div>
+                <div className="mt-1 h-1.5 rounded-full bg-gray-100"><div className="h-full rounded-full bg-pine-600" style={{ width: `${(s[1] / enq) * 100}%` }} /></div></li>
             ))}</ul> : <p className="text-sm text-gray-500">No enquiries in this period.</p>}
-            <a href={`/dashboard/${b.id}/analytics.csv?p=${period}`} className="btn-ghost h-9 w-full"><DownloadSimple size={16} />Download CSV</a>
+            <div className="grid grid-cols-2 gap-2">
+              <a href={`/dashboard/${b.id}/analytics.csv?p=${period}`} className="btn-ghost h-9"><DownloadSimple size={16} />CSV</a>
+              <a href={`/dashboard/${b.id}/analytics.pdf?p=${period}`} className="btn-ghost h-9"><DownloadSimple size={16} />PDF</a>
+            </div>
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-dashed border-gray-300 p-5">
-          <p className="flex items-center gap-2 text-sm text-gray-600"><LockSimple size={18} className="shrink-0 text-gray-400" />Daily trends, change against the previous period, lead sources and CSV export come with the Premium plan.</p>
+          <p className="flex items-center gap-2 text-sm text-gray-600"><LockSimple size={18} className="shrink-0 text-gray-400" />Daily trends, change against the previous period, lead sources and CSV and PDF export come with the Premium plan.</p>
           <Link href={`/dashboard/${b.id}/billing`} className="btn-primary h-9">Upgrade</Link>
         </div>
       )}
