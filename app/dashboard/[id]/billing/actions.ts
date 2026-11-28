@@ -1,4 +1,5 @@
 "use server";
+import { startAutoRenew, stopAutoRenew } from "@/lib/autorenew";
 import { db } from "@/lib/db";
 import { activate, createPayment, razorpayKeyId, razorpayReady, rzp, verifyCheckout } from "@/lib/payments";
 import { currentUser, ownBusinesses } from "@/lib/session";
@@ -14,6 +15,7 @@ export async function createOrder(businessId: number, plan: string, gstin: strin
   const o = await ownedBusiness(businessId);
   if (!o) return { error: "Not allowed." };
   if (!razorpayReady()) return { error: "Online payments aren't set up yet. Contact YatraKhoj to pay offline." };
+  if (o.b.autoRenewPlan && o.b.autoRenewPlan !== plan) await stopAutoRenew(businessId).catch(() => {}); // PAY-15: a mandate is for one plan
   const r = await createPayment(businessId, plan, "razorpay", o.user.id, gstin.trim().toUpperCase() || null, { coupon });
   if ("error" in r) return { error: r.error };
   const order = await rzp<{ id: string }>("/orders", { amount: r.payment.totalPaise, currency: "INR", receipt: `pay_${r.payment.id}`, notes: { paymentId: String(r.payment.id), businessId: String(businessId) } });
@@ -36,4 +38,22 @@ export async function confirmPayment(orderId: string, paymentId: string, signatu
 
 export async function markFailed(orderId: string, reason: string) {
   await db.payment.updateMany({ where: { razorpayOrderId: orderId, status: "created" }, data: { status: "failed", failureReason: reason.slice(0, 200) || "Payment failed" } });
+}
+
+// PAY-15
+export async function enableAutoRenew(businessId: number) {
+  const o = await ownedBusiness(businessId);
+  if (!o) return { error: "Not allowed." };
+  if (!razorpayReady()) return { error: "Online payments aren't set up yet." };
+  try { const r = await startAutoRenew(businessId); return "error" in r ? { error: r.error } : { ...r, mobile: o.user.mobile }; } catch (e) { return { error: (e as Error).message }; }
+}
+export async function confirmAutoRenew(subscriptionId: string, paymentId: string, signature: string) {
+  // checkout signs "paymentId|subscriptionId" (the reverse of an order)
+  if (!verifyCheckout(paymentId, subscriptionId, signature)) return { error: "Could not verify the authorisation." };
+  await db.business.updateMany({ where: { autoRenewSubId: subscriptionId, autoRenewStatus: "created" }, data: { autoRenewStatus: "authenticated" } });
+  return { ok: true };
+}
+export async function disableAutoRenew(businessId: number) {
+  if (!(await ownedBusiness(businessId))) return { error: "Not allowed." };
+  try { await stopAutoRenew(businessId); return { ok: true }; } catch (e) { return { error: (e as Error).message }; }
 }

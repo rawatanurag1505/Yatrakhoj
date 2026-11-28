@@ -9,6 +9,7 @@ import { verificationJob } from "./verification";
 
 export const GST_RATE = 18; // percent, added on top of the plan price (open question Q1 default)
 export const GRACE_DAYS = 7; // PAY-06
+export const MANDATE_LIVE = ["created", "authenticated", "active"]; // PAY-15: an auto-renewal mandate that will (or may) still charge
 const DAY = 86400_000, MONTH = 30.44 * DAY;
 const REMINDER_DAYS = [30, 15, 7, 1]; // PAY-05
 
@@ -151,7 +152,8 @@ export async function dailyJob(now = new Date()) {
     // one message per run: the nearest threshold reached; skipped thresholds (job didn't run) are marked sent too
     const sent = b.remindersSent.split(",").filter(Boolean).map(Number);
     const due = REMINDER_DAYS.filter((d) => daysLeft <= d && !sent.includes(d));
-    if (daysLeft > 0 && due.length) {
+    // PAY-15: while a mandate will charge on the expiry date, "renew now" reminders would only confuse; a halted one falls back to them
+    if (daysLeft > 0 && due.length && !MANDATE_LIVE.includes(b.autoRenewStatus)) {
       try {
         await sendSms(b.whatsapp.slice(2), "renewal", b.plan, b.name, daysLeft, b.id);
         await alertOwner(b.id, "renewal", `${b.id}:${b.planExpiresAt!.getTime()}:${daysLeft}`, { template: "yk_renewal", vars: [b.plan, b.name, daysLeft, b.id] }, { title: "Plan ending soon", body: `${b.name}: ${daysLeft} day(s) left`, url: `/dashboard/${b.id}/billing` });

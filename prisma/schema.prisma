@@ -55,6 +55,9 @@ model Business {
   plan          String      @default("free") // free|starter|growth|business|premium; what features read
   planExpiresAt DateTime?   // PAY-04/06: features stay through a 7-day grace period, then the daily job sets plan = free
   remindersSent String      @default("") // PAY-05: e.g. "30,15" for the current term
+  autoRenewSubId  String?   @unique // PAY-15: Razorpay subscription
+  autoRenewPlan   String?
+  autoRenewStatus String    @default("") // created|authenticated|active|halted|cancelled|completed
   payments      Payment[]
   status        String      @default("pending") // pending|approved|rejected|suspended
   rating        Float       @default(0)

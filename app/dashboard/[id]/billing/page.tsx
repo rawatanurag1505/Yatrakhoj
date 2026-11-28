@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { buyerState, GRACE_DAYS, gstSplit, quote, razorpayReady, rupees } from "@/lib/payments";
+import { buyerState, GRACE_DAYS, gstSplit, MANDATE_LIVE, quote, razorpayReady, rupees } from "@/lib/payments";
 import { applyCoupon, describe, normalize } from "@/lib/coupons";
 import { ownBusinesses, requireUser } from "@/lib/session";
+import AutoRenew from "./AutoRenew";
 import PayButton from "./PayButton";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Billing", robots: { index: false, follow: false } };
@@ -40,6 +41,14 @@ export default async function Billing({ params, searchParams }: { params: Promis
         {/* PAY-06 */}
         {inGrace && <p className="text-sm text-red-700">Your plan ended on {exp!.toLocaleDateString("en-IN")}. Features stay on for a {GRACE_DAYS}-day grace period; after that the listing moves to Free. Renew below.</p>}
       </div>
+
+      {/* PAY-15 */}
+      {razorpayReady() && b.plan !== "free" && (
+        <section className="space-y-2">
+          <h2 className="text-xl font-semibold tracking-tight">Auto-renewal</h2>
+          <AutoRenew businessId={b.id} on={MANDATE_LIVE.includes(b.autoRenewStatus) && b.autoRenewPlan === b.plan} halted={b.autoRenewStatus === "halted"} />
+        </section>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">Choose a plan</h2>

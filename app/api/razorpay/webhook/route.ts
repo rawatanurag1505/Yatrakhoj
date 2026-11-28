@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { handleSubscriptionEvent } from "@/lib/autorenew";
 import { activate, verifyWebhook } from "@/lib/payments";
 
 // PAY-03: signature-verified, idempotent. Razorpay retries on non-2xx, so anything we've already handled returns 200.
@@ -6,7 +7,8 @@ export async function POST(req: Request) {
   const raw = await req.text(); // the signature covers the exact bytes, so verify before parsing
   if (!verifyWebhook(raw, req.headers.get("x-razorpay-signature"))) return new Response("bad signature", { status: 400 });
 
-  const ev = JSON.parse(raw) as { event: string; payload?: { payment?: { entity?: { id: string; order_id: string; error_description?: string } } } };
+  const ev = JSON.parse(raw) as { event: string; payload?: { subscription?: { entity?: { id: string } }; payment?: { entity?: { id: string; order_id: string; error_description?: string } } } };
+  if (ev.event.startsWith("subscription.")) return Response.json(await handleSubscriptionEvent(ev as never)); // PAY-15
   const pay = ev.payload?.payment?.entity;
   if (!pay?.order_id) return Response.json({ ignored: ev.event });
   const p = await db.payment.findUnique({ where: { razorpayOrderId: pay.order_id } });
