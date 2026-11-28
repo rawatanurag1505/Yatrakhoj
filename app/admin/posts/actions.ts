@@ -1,0 +1,44 @@
+"use server";
+import { redirect } from "next/navigation";
+import { audit, reason, requireAdmin } from "@/lib/admin";
+import { restoreRevision, savePost, startHindi } from "@/lib/blog";
+import { db } from "@/lib/db";
+
+const day = (v: FormDataEntryValue | null) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? new Date(`${v}T00:00:00+05:30`) : null);
+
+// create (no id) or edit; returns to the editor so the admin sees what was saved
+export async function save(f: FormData) {
+  const admin = await requireAdmin(), id = Number(f.get("id")) || null, s = (k: string) => String(f.get(k) ?? "");
+  const post = await savePost(id, {
+    title: s("title"), slug: s("slug") || s("title"), excerpt: s("excerpt"), body: s("body"),
+    destinationId: Number(f.get("destinationId")) || null, status: s("status") === "published" ? "published" : "draft", publishedAt: day(f.get("publishedAt")),
+  }, admin.id);
+  if (!post) redirect(id ? `/admin/posts/${id}?err=Needs+a+title,+text+and+a+slug+nobody+else+uses` : "/admin/posts?err=Needs+a+title,+text+and+a+slug+nobody+else+uses");
+  await audit(admin.id, id ? "post.edit" : "post.create", `post:${post.id}`, `${post.title} · ${post.status}`);
+  redirect(`/admin/posts/${post.id}`);
+}
+
+export async function hindi(f: FormData) {
+  const admin = await requireAdmin(), p = await startHindi(Number(f.get("id")), admin.id);
+  if (!p) redirect(`/admin/posts/${Number(f.get("id"))}?err=Already+has+a+Hindi+version`);
+  await audit(admin.id, "post.hindi", `post:${p.id}`, p.title);
+  redirect(`/admin/posts/${p.id}`);
+}
+
+export async function restore(f: FormData) {
+  const admin = await requireAdmin(), p = await restoreRevision(Number(f.get("revisionId")), admin.id);
+  if (!p) redirect("/admin/posts");
+  await audit(admin.id, "post.restore", `post:${p.id}`, `revision ${f.get("revisionId")}`);
+  redirect(`/admin/posts/${p.id}`);
+}
+
+export async function remove(f: FormData) {
+  const admin = await requireAdmin(), id = Number(f.get("id"));
+  const p = await db.post.findUnique({ where: { id }, include: { translation: true } });
+  if (!p) redirect("/admin/posts");
+  if (!reason(f)) redirect(`/admin/posts/${id}?err=Say+why`);
+  if (p.translation) redirect(`/admin/posts/${id}?err=Delete+the+Hindi+version+first`);
+  await db.post.delete({ where: { id } });
+  await audit(admin.id, "post.delete", `post:${id}`, `${p.title} · ${reason(f)}`);
+  redirect("/admin/posts");
+}

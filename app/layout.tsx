@@ -73,6 +73,7 @@ async function Footer({ lang }: { lang: Lang }) {
         <div className="space-y-3 text-sm">
           <p className="eyebrow">{T("For businesses")}</p>
           <ul className="space-y-2">
+            <li><Link href="/blog" className="text-gray-700 hover:text-pine-700">{T("Travel guides")}</Link></li>
             <li><Link href="/register" className="text-gray-700 hover:text-pine-700">{T("List your business")}</Link></li>
             <li><Link href="/dashboard" className="text-gray-700 hover:text-pine-700">{T("Owner dashboard")}</Link></li>
           </ul>

@@ -13,6 +13,7 @@ model Destination {
   slug       String     @unique
   name       String
   overview   String
+  posts      Post[]
   nameHi     String?    // DEST-12: Hindi text; falls back to English when empty (lib/i18n.ts)
   overviewHi String?
   lat        Float
@@ -449,4 +450,39 @@ model Broadcast {
   message   String
   createdBy Int
   createdAt DateTime @default(now())
+}
+
+// 6.15 CMS-01/07: one row per language. A Hindi post points at its English original (translationOfId, one per original).
+model Post {
+  id            Int            @id @default(autoincrement())
+  slug          String         @unique
+  lang          String         @default("en") // en|hi
+  title         String
+  excerpt       String         @default("") // also the meta description
+  body          String         // see lib/blog.ts for the format
+  status        String         @default("draft") // draft|published; published with a future publishedAt = scheduled
+  publishedAt   DateTime?
+  destination   Destination?   @relation(fields: [destinationId], references: [id])
+  destinationId Int?
+  translationOf Post?          @relation("Translation", fields: [translationOfId], references: [id])
+  translationOfId Int?         @unique
+  translation   Post?          @relation("Translation")
+  authorId      Int
+  revisions     PostRevision[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+// CMS-06: the text as it was before an edit
+model PostRevision {
+  id      Int      @id @default(autoincrement())
+  post    Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId  Int
+  title   String
+  excerpt String
+  body    String
+  editedBy Int
+  at      DateTime @default(now())
+
+  @@index([postId, at])
 }

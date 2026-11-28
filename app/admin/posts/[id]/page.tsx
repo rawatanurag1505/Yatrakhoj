@@ -1,0 +1,59 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireAdmin } from "@/lib/admin";
+import { db } from "@/lib/db";
+import Act from "../../Act";
+import { hindi, remove, restore, save } from "../actions";
+export const dynamic = "force-dynamic";
+
+const ist = (d: Date | null) => (d ? new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10) : "");
+
+export default async function Editor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
+  await requireAdmin();
+  const [{ id }, sp, dests] = await Promise.all([params, searchParams, db.destination.findMany({ orderBy: { name: "asc" } })]);
+  const p = id === "new" ? null : await db.post.findUnique({ where: { id: Number(id) || 0 }, include: { translation: true, translationOf: true, revisions: { orderBy: { at: "desc" }, take: 20 } } });
+  if (id !== "new" && !p) notFound();
+  const hi = p?.lang === "hi";
+  return (
+    <div className="max-w-3xl space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">{p ? (hi ? "Edit Hindi post" : "Edit post") : "New post"}</h1>
+        {p && p.status === "published" && <Link href={`/blog/${p.slug}`} className="text-sm underline">View live</Link>}
+      </div>
+      {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}
+      {p?.translationOf && <p className="text-sm text-gray-600">Hindi version of <Link className="underline" href={`/admin/posts/${p.translationOf.id}`}>{p.translationOf.title}</Link>.</p>}
+      <form action={save} className="panel grid gap-4 p-6">
+        {p && <input type="hidden" name="id" value={p.id} />}
+        <div className="field"><label className="label" htmlFor="t">Title</label><input id="t" name="title" required maxLength={120} defaultValue={p?.title} lang={hi ? "hi" : "en"} className="input" /></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="field"><label className="label" htmlFor="s">Slug</label><input id="s" name="slug" defaultValue={p?.slug} placeholder="how-to-reach-tungnath (letters, digits, dashes)" className="input font-mono" /></div>
+          <div className="field"><label className="label" htmlFor="d">Related destination</label>
+            <select id="d" name="destinationId" defaultValue={p?.destinationId ?? ""} className="input"><option value="">None</option>{dests.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
+        </div>
+        <div className="field"><label className="label" htmlFor="e">Summary (search result text, 300 characters)</label><textarea id="e" name="excerpt" rows={2} maxLength={300} defaultValue={p?.excerpt} lang={hi ? "hi" : "en"} className="input" /></div>
+        <div className="field"><label className="label" htmlFor="b">Text</label><textarea id="b" name="body" required rows={16} defaultValue={p?.body} lang={hi ? "hi" : "en"} className="input" />
+          <p className="hint">Leave a blank line between paragraphs. Start a line with ## for a heading.</p></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="field"><label className="label" htmlFor="st">Status</label>
+            <select id="st" name="status" defaultValue={p?.status ?? "draft"} className="input"><option value="draft">Draft (hidden)</option><option value="published">Published</option></select></div>
+          <div className="field"><label className="label" htmlFor="pa">Publish date (IST; a future date schedules it)</label><input id="pa" type="date" name="publishedAt" defaultValue={ist(p?.publishedAt ?? null)} className="input" /></div>
+        </div>
+        <button className="btn-primary h-10 w-fit">Save</button>
+      </form>
+
+      {p && p.lang === "en" && (p.translation
+        ? <p className="text-sm">Hindi version: <Link className="underline" href={`/admin/posts/${p.translation.id}`}>{p.translation.title}</Link></p>
+        : <div className="space-y-1"><Act action={hindi} fields={{ id: p.id }} className="bg-pine-700">Start Hindi version</Act><p className="hint">Creates a linked Hindi draft with this text for you to translate. It stays hidden until you publish it.</p></div>)}
+
+      {!!p?.revisions.length && (
+        <section className="space-y-3">
+          <h2 className="font-semibold">History</h2>
+          <ul className="divide-y divide-gray-200 text-sm">{p.revisions.map((r) => (
+            <li key={r.id} className="flex items-center justify-between gap-3 py-2"><span><span className="font-mono text-xs text-gray-500">{r.at.toISOString().slice(0, 16).replace("T", " ")} UTC</span> · {r.title}</span><Act action={restore} fields={{ revisionId: r.id }}>Restore</Act></li>
+          ))}</ul>
+        </section>
+      )}
+      {p && !p.translation && <Act action={remove} fields={{ id: p.id }} ask="Why delete? (cannot be undone)" className="bg-red-700">Delete post</Act>}
+    </div>
+  );
+}
