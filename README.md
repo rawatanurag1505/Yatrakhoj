@@ -22,7 +22,7 @@
 
 **Analytics PDF (ANL-07):** Premium owners and admins can download a one-page PDF of the Performance section next to the CSV (`/dashboard/<id>/analytics.pdf?p=30d`). It is written by `lib/pdf.ts` with no dependency (Latin-1 text only).
 
-**Category benchmarks (ANL-06):** Premium dashboards compare three conversion rates with the median of other approved listings in the same category and period (`lib/benchmarks.ts`). Shown only when 5+ peers each have 20+ in the rate's denominator; peers are never named.
+**Category benchmarks (ANL-06):** Premium dashboards compare three conversion rates with the median of other approved listings in the same category and period (`lib/benchmarks.ts`). Peers in the same destination are used when 5+ of them each have 20+ in the rate's denominator; otherwise the whole category, and the dashboard, PDF and email say which. Peers are never named.
 
 **Weekly email summary (ANL-07):** owners add and confirm an email on `/dashboard/notifications` and tick the weekly summary. The daily job sends it on Mondays (IST) for each Premium listing they own (`lib/summary.ts`). Email goes through Resend: set `RESEND_API_KEY` and `EMAIL_FROM` (a verified domain). Without a key it is logged in dev and errors in production.
 

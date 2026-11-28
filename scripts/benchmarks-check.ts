@@ -48,20 +48,33 @@ async function main() {
     assert.equal(by.view_to_enquiry.you, 0, "a real zero is shown as 0, not hidden");
 
     // the same comparison reaches the weekly email and the PDF
-    const mail = (await summaryText({ id: me.id, categoryId: me.categoryId, name: "Me" })).text;
-    assert.ok(mail.includes("Profile view to WhatsApp click: 20% against 6.0% for similar listings (above)"), mail);
+    const mail = (await summaryText({ id: me.id, categoryId: me.categoryId, destinationId: me.destinationId, name: "Me" })).text;
+    assert.ok(mail.includes("Profile view to WhatsApp click: 20% against 6.0% for similar listings in your destination (above)"), mail);
     const doc = (await analyticsPdf({ ...me, destination: { name: "X" } }, "7d")).toString("latin1");
-    assert.ok(doc.includes("median 6.0%") && doc.includes("above, ahead of 100%"));
+    assert.ok(doc.includes("median 6.0%") && doc.includes("above, ahead of 100%") && doc.includes("your destination"));
+
+    // too few peers in my destination: the same rate is compared across the whole category instead, and says so
+    const dest2 = (await db.destination.findFirst({ where: { id: { not: me.destinationId } } })) ?? (await db.destination.create({ data: { slug: `bench-${TAG}`, name: "Bench dest", overview: "x", lat: 0, lng: 0 } }));
+    const moved = ids.slice(1, 4); // 3 of the 5 real peers
+    await db.business.updateMany({ where: { id: { in: moved } }, data: { destinationId: dest2.id } });
+    const wide = (await benchmarks(me, r)).find((x) => x.key === "view_to_whatsapp")!;
+    assert.deepEqual([wide.scope, wide.median, wide.verdict], ["category", 0.06, "above"]);
+    // 5 peers in the other destination, nobody in mine: still compared, from the viewpoint of a listing there
+    await db.business.updateMany({ where: { id: { in: ids.slice(1, 6) } }, data: { destinationId: dest2.id } });
+    const there = (await benchmarks({ id: me.id, categoryId: me.categoryId, destinationId: dest2.id }, r)).find((x) => x.key === "view_to_whatsapp")!;
+    assert.deepEqual([there.scope, there.median], ["destination", 0.06]);
+    await db.business.updateMany({ where: { id: { in: ids.slice(1, 6) } }, data: { destinationId: me.destinationId } });
 
     // drop below the peer minimum: the comparison disappears rather than exposing a few listings
     await db.business.update({ where: { id: ids[5] }, data: { status: "pending" } });
     assert.equal((await benchmarks(me, r)).find((x) => x.key === "view_to_whatsapp")!.median, null);
     // a listing with too little traffic gets no rate of its own
-    assert.equal((await benchmarks({ id: ids[8], categoryId: cat.id }, r)).find((x) => x.key === "view_to_whatsapp")!.you, null);
+    assert.equal((await benchmarks({ id: ids[8], categoryId: cat.id, destinationId: me.destinationId }, r)).find((x) => x.key === "view_to_whatsapp")!.you, null);
     console.log("benchmarks-check: all passed");
   } finally {
     await db.event.deleteMany({ where: { businessId: { in: ids } } });
     await db.business.deleteMany({ where: { id: { in: ids } } });
+    await db.destination.deleteMany({ where: { slug: `bench-${TAG}` } });
     await db.category.deleteMany({ where: { id: { in: [cat.id, other.id] } } });
   }
 }

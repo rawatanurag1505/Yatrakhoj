@@ -14,7 +14,10 @@ const RATES = [
 export const fmtRate = (n: number) => `${(n * 100).toFixed(n < 0.1 ? 1 : 0)}%`;
 
 export type Verdict = "above" | "in line" | "below";
-export type Row = { key: string; label: string; you: number | null; median: number | null; ahead: number | null; verdict: Verdict | null };
+// destination = peers in the same destination; category = the whole category, used when too few local peers have traffic
+export type Scope = "destination" | "category";
+export const SCOPE_LABEL: Record<Scope, string> = { destination: "your destination", category: "all destinations" };
+export type Row = { key: string; label: string; you: number | null; median: number | null; ahead: number | null; verdict: Verdict | null; scope: Scope | null };
 
 const rate = (t: Record<string, number> | undefined, over: string, of: string) => ((t?.[over] ?? 0) >= MIN_BASE ? (t![of] ?? 0) / t![over] : null);
 
@@ -26,9 +29,9 @@ export function rank(you: number | null, peers: number[]): Pick<Row, "median" | 
   return { median, ahead: Math.round((peers.filter((p) => p < you).length / peers.length) * 100), verdict };
 }
 
-export async function benchmarks(b: { id: number; categoryId: number }, r: { from: string; to: string }): Promise<Row[]> {
-  const ids = (await db.business.findMany({ where: { categoryId: b.categoryId, status: "approved" }, select: { id: true } })).map((x) => x.id);
-  if (!ids.includes(b.id)) ids.push(b.id);
+export async function benchmarks(b: { id: number; categoryId: number; destinationId: number }, r: { from: string; to: string }): Promise<Row[]> {
+  const peers = await db.business.findMany({ where: { categoryId: b.categoryId, status: "approved", id: { not: b.id } }, select: { id: true, destinationId: true } });
+  const ids = [b.id, ...peers.map((x) => x.id)], local = new Set(peers.filter((x) => x.destinationId === b.destinationId).map((x) => x.id));
   const [ev, enq] = await Promise.all([
     db.event.groupBy({ by: ["businessId", "type"], where: { businessId: { in: ids }, day: { gte: r.from, lte: r.to }, type: { in: ["search_impression", "profile_view", "whatsapp_click"] } }, _count: true }),
     db.enquiry.groupBy({ by: ["businessId"], where: { businessId: { in: ids }, createdAt: { gte: new Date(`${r.from}T00:00:00+05:30`), lte: new Date(`${r.to}T23:59:59.999+05:30`) } }, _count: true }),
@@ -36,8 +39,12 @@ export async function benchmarks(b: { id: number; categoryId: number }, r: { fro
   const t = new Map<number, Record<string, number>>(ids.map((i) => [i, {}]));
   for (const e of ev) t.get(e.businessId!)![e.type] = e._count;
   for (const e of enq) t.get(e.businessId)!.enquiry = e._count;
-  return RATES.map(([key, label, over, of]) => ({
-    key, label, you: rate(t.get(b.id), over, of),
-    ...rank(rate(t.get(b.id), over, of), ids.filter((i) => i !== b.id).flatMap((i) => rate(t.get(i), over, of) ?? [])),
-  }));
+  // the local comparison when enough local peers have traffic, otherwise the whole category; never both for one rate
+  return RATES.map(([key, label, over, of]) => {
+    const you = rate(t.get(b.id), over, of), rates = (keep: (i: number) => boolean) => ids.filter((i) => i !== b.id && keep(i)).flatMap((i) => rate(t.get(i), over, of) ?? []);
+    const here = rank(you, rates((i) => local.has(i)));
+    if (here.verdict) return { key, label, you, ...here, scope: "destination" as const };
+    const all = rank(you, rates(() => true));
+    return { key, label, you, ...all, scope: all.verdict ? ("category" as const) : null };
+  });
 }

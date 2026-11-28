@@ -49,7 +49,7 @@ async function main() {
     assert.ok(!(await weeklySummary(new Date(monday.getTime() + 7 * 86400_000))).length);
 
     // the text carries the numbers and the two links
-    const e = await summaryText({ id: b.id, categoryId: b.categoryId, name: "Test Stay" });
+    const e = await summaryText({ id: b.id, categoryId: b.categoryId, destinationId: b.destinationId, name: "Test Stay" });
     assert.match(e.subject, /Test Stay/);
     assert.match(e.text, /Profile views: \d+ \(/);
     assert.ok(!e.text.includes("How you compare"), "no qualifying peers: no comparison is shown");
