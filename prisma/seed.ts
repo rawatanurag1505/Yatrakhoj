@@ -40,6 +40,23 @@ async function main() {
   for (const [i, [key, name, pricePaise]] of plans.entries())
     await db.plan.upsert({ where: { key }, update: {}, create: { key, name, pricePaise, sort: i } });
 
+  // PROMO-02 starter templates (admin can add, duplicate, schedule and switch them off later)
+  const templates: [string, string | null, string, string, string][] = [
+    ["Hotel Promotion", "hotels", "HOTEL OFFER", "Comfortable stays on the yatra route", "#1f4e46"],
+    ["Homestay Promotion", "homestays", "HOMESTAY OFFER", "Stay with a local family in the hills", "#7a4b2a"],
+    ["Taxi Promotion", "taxi", "TAXI SERVICE", "Safe hill drivers, on time every time", "#24476b"],
+    ["Trek Promotion", "trek-operators", "TREK", "Guided treks with experienced locals", "#2f5d3a"],
+    ["Tour Package", null, "TOUR PACKAGE", "All-inclusive package for your yatra", "#4b3a6b"],
+    ["Restaurant Offer", "restaurants", "FOOD OFFER", "Hot meals after a long day on the trail", "#8a3b25"],
+    ["Festival Offer", null, "FESTIVAL OFFER", "Special festive prices this season", "#9a2f4c"],
+    ["Kedarnath Yatra", null, "KEDARNATH YATRA", "Plan your Kedarnath yatra with us", "#3a4a63"],
+    ["Tungnath Trek", null, "TUNGNATH TREK", "Trek to the highest Shiva temple", "#2e5a55"],
+    ["Chopta Trip", null, "CHOPTA TRIP", "Meadows, sunrise and snow peaks at Chopta", "#35603f"],
+    ["Madhmaheswar Yatra", null, "MADHMAHESWAR YATRA", "The quiet trail to Madhmaheswar", "#5a4630"],
+  ];
+  if (!(await db.template.count()))
+    await db.template.createMany({ data: templates.map(([name, category, eyebrow, headline, accent]) => ({ name, category, eyebrow, headline, accent })) });
+
   const { ADMIN_MOBILE = "9000000000", ADMIN_PASSWORD } = process.env;
   if (!ADMIN_PASSWORD) return console.warn("ADMIN_PASSWORD not set, skipping admin user");
   const passwordHash = hashPassword(ADMIN_PASSWORD);

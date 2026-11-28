@@ -16,6 +16,7 @@ model Destination {
   lat        Float
   lng        Float
   businesses Business[]
+  prospects  Prospect[]
 }
 
 model Category {
@@ -24,6 +25,7 @@ model Category {
   name       String
   groupName  String
   businesses Business[]
+  prospects  Prospect[]
 }
 
 model Business {
@@ -36,6 +38,7 @@ model Business {
   phone         String
   address       String
   priceFrom     Int?        // rupees
+  logo          String?     // uploads/<logo>.webp, used on promotional creatives (PROMO-05)
   plan          String      @default("free") // free|starter|growth|business|premium; what features read
   planExpiresAt DateTime?   // PAY-04/06: features stay through a 7-day grace period, then the daily job sets plan = free
   remindersSent String      @default("") // PAY-05: e.g. "30,15" for the current term
@@ -54,7 +57,8 @@ model Business {
   ownerId       Int?        // null = seeded by sales, not yet claimed
   staff         BusinessStaff[]
   campaigns     Campaign[]
-  createdById   Int?        // sales executive who created it (RBAC-05)
+  createdById   Int?        // account owner in sales: the executive who created it or was assigned it (RBAC-05, CRM-07)
+  prospect      Prospect?
   claimToken    String?     @unique // BIZ-08: secret claim link for sales-created listings; cleared once claimed
   createdAt     DateTime    @default(now())
 }
@@ -72,6 +76,8 @@ model User {
   businesses   Business[]
   sessions     Session[]
   reviews      Review[]
+  prospects    Prospect[] @relation("ProspectOwner")
+  activities   Activity[]
   createdAt    DateTime   @default(now())
 }
 
@@ -240,7 +246,70 @@ model Campaign {
   businessId Int
   name       String
   target     String    @default("profile") // profile|destination
-  status     String    @default("active")  // active|paused|archived
+  status     String    @default("active")  // draft|active|paused|archived|removed (removed = admin takedown, PROMO-11)
+  template   Template? @relation(fields: [templateId], references: [id])
+  templateId Int?      // set = this campaign is a promotional creative (PROMO-09)
+  inputs     String?   // creative inputs JSON, see lib/creative.ts
   expiresAt  DateTime?
   createdAt  DateTime  @default(now())
+}
+
+// PROMO-02/03: admin-managed creative templates. Layout is code (lib/creative.ts); a template picks colours and wording.
+model Template {
+  id        Int        @id @default(autoincrement())
+  name      String
+  category  String?    // category slug it is offered to; null = every category
+  eyebrow   String     // small line above the headline, e.g. "HOMESTAY OFFER"
+  headline  String     // default offer headline
+  accent    String     // hex colour
+  minPlan   String     @default("business") // business|premium
+  enabled   Boolean    @default(true)
+  startsAt  DateTime?  // festival templates show only inside their window
+  endsAt    DateTime?
+  createdAt DateTime   @default(now())
+  campaigns Campaign[]
+}
+
+// CRM-01/02: a business the sales team is working, from first contact to payment
+model Prospect {
+  id            Int         @id @default(autoincrement())
+  name          String
+  contact       String      // person we talk to
+  mobile        String      // 10 digits
+  category      Category    @relation(fields: [categoryId], references: [id])
+  categoryId    Int
+  destination   Destination @relation(fields: [destinationId], references: [id])
+  destinationId Int
+  source        String      @default("field") // field|referral|inbound|walk-in|import
+  assignedTo    User?       @relation("ProspectOwner", fields: [assignedToId], references: [id])
+  assignedToId  Int?
+  stage         String      @default("lead") // lead|contacted|demo|interested|payment_pending|paid|lost
+  lostReason    String?
+  planOffered   String?
+  notes         String      @default("")
+  followUpAt    DateTime?   // CRM-04: next task; shows in the executive's Today list from this time on
+  followUpNote  String?
+  business      Business?   @relation(fields: [businessId], references: [id])
+  businessId    Int?        @unique // set once converted (CRM-05); payment status and renewal date come from it
+  activities    Activity[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([assignedToId, stage])
+}
+
+// CRM-03: timestamped log. kind = call|demo|note|stage|followup|created|convert|assign; stage = the stage entered, for the funnel
+model Activity {
+  id         Int      @id @default(autoincrement())
+  prospect   Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  prospectId Int
+  user       User     @relation(fields: [userId], references: [id])
+  userId     Int
+  kind       String
+  stage      String?
+  text       String
+  createdAt  DateTime @default(now())
+
+  @@index([prospectId])
+  @@index([kind, stage])
 }

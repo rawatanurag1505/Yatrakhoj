@@ -76,6 +76,7 @@ export async function activate(paymentId: number, set: { razorpayPaymentId?: str
     const plan = await tx.plan.findUniqueOrThrow({ where: { key: p.plan } });
     const b = p.business, now = new Date();
     await tx.business.update({ where: { id: b.id }, data: { plan: p.plan, planExpiresAt: newExpiry(b, p.kind, plan.months, now), remindersSent: "" } });
+    await tx.prospect.updateMany({ where: { businessId: b.id, stage: { not: "paid" } }, data: { stage: "paid", followUpAt: null } }); // CRM-02: Paid is set here, never by hand
 
     const state = buyerState(p.customerGstin), split = gstSplit(p.amountPaise, state);
     const inv = await tx.invoice.create({ data: { number: `tmp-${p.id}`, paymentId: p.id, data: "{}" } });

@@ -5,7 +5,7 @@ export const metadata = { title: "Admin", robots: { index: false, follow: false 
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
-  const nav = [["Dashboard", "/admin"], ["Approvals", "/admin/approvals"], ["Businesses", "/admin/businesses"], ["Payments", "/admin/payments"], ["Users", "/admin/users"], ["Audit log", "/admin/audit"]];
+  const nav = [["Dashboard", "/admin"], ["Approvals", "/admin/approvals"], ["Businesses", "/admin/businesses"], ["Payments", "/admin/payments"], ["Templates", "/admin/templates"], ["Users", "/admin/users"], ["Audit log", "/admin/audit"]];
   return (
     <div className="shell max-w-6xl py-8">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 pb-4">

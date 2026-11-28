@@ -1,9 +1,9 @@
 // A mountain silhouette generated from a seed string: every listing and destination without a photo gets its own
 // recognisable skyline instead of a grey box. Pure SVG, server-rendered.
-const hash = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
-const rng = (seed: number) => () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 2 ** 32;
+export const hash = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
+export const rng = (seed: number) => () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 2 ** 32;
 
-function ridge(r: () => number, base: number, amp: number, w: number, h: number) {
+export function ridge(r: () => number, base: number, amp: number, w: number, h: number) {
   let d = `M0 ${h} L0 ${base}`;
   for (let x = 0, y = base; x <= w; x += 22 + r() * 30) {
     y = Math.min(h - 6, Math.max(base - amp, y + (r() - 0.52) * amp * 0.9));
