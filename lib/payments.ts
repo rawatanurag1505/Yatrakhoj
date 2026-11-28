@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Business, Plan } from "@prisma/client";
 import { db } from "./db";
 import { sendSms } from "./notify";
+import { alertOwner } from "./notifications";
 import { checkSocial } from "./social";
 import { verificationJob } from "./verification";
 
@@ -144,6 +145,7 @@ export async function dailyJob(now = new Date()) {
     if (daysLeft > 0 && due.length) {
       try {
         await sendSms(b.whatsapp.slice(2), "renewal", b.plan, b.name, daysLeft, b.id);
+        await alertOwner(b.id, "renewal", `${b.id}:${b.planExpiresAt!.getTime()}:${daysLeft}`, { template: "yk_renewal", vars: [b.plan, b.name, daysLeft, b.id] }, { title: "Plan ending soon", body: `${b.name}: ${daysLeft} day(s) left`, url: `/dashboard/${b.id}/billing` });
         await db.business.update({ where: { id: b.id }, data: { remindersSent: [...sent, ...due].join(",") } });
         log.push(`reminded business:${b.id} (${daysLeft}d)`);
       } catch (e) { log.push(`reminder failed business:${b.id}: ${(e as Error).message}`); } // not marked sent, retried tomorrow

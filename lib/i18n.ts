@@ -2,7 +2,7 @@ export type Lang = "en" | "hi";
 
 // Hindi text, keyed by the English text. A missing key shows English, so nothing breaks while translations catch up.
 const hi: Record<string, string> = {
-  "My businesses": "मेरे व्यवसाय", "Sales": "सेल्स", "Admin": "एडमिन", "My enquiries": "मेरी पूछताछ", "Log out": "लॉग आउट",
+  "My businesses": "मेरे व्यवसाय", "Sales": "सेल्स", "Admin": "एडमिन", "My enquiries": "मेरी पूछताछ", "Notifications": "सूचनाएँ", "Log out": "लॉग आउट",
   "Log out on every device": "सभी डिवाइस से लॉग आउट", "List your business": "अपना व्यवसाय जोड़ें", "Sign in": "साइन इन",
   "Local stays, taxis, treks and guides on the Garhwal yatra circuit. You talk to the people who run them, on WhatsApp, with no middleman.": "गढ़वाल यात्रा मार्ग पर स्थानीय ठहरने की जगहें, टैक्सी, ट्रेक और गाइड। आप सीधे व्हाट्सऐप पर उन्हीं से बात करते हैं जो इन्हें चलाते हैं, बीच में कोई नहीं।",
   "Destinations": "गंतव्य", "For businesses": "व्यवसायों के लिए", "Owner dashboard": "मालिक डैशबोर्ड",

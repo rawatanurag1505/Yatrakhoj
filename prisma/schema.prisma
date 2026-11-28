@@ -91,6 +91,7 @@ model User {
   reviews      Review[]
   prospects    Prospect[] @relation("ProspectOwner")
   activities   Activity[]
+  pushSubs     PushSub[]
   createdAt    DateTime   @default(now())
 }
 
@@ -397,4 +398,55 @@ model Verification {
   expiresAt  DateTime
   endedAt    DateTime?
   endReason  String?
+}
+
+// NOT-03/05: recorded consent per mobile, channel and purpose. Deleting the row is the opt-out; no row, no message.
+model OptIn {
+  id      Int      @id @default(autoincrement())
+  mobile  String
+  channel String   // whatsapp|push
+  purpose String   // alerts|marketing
+  source  String   // dashboard|admin
+  at      DateTime @default(now())
+
+  @@unique([mobile, channel, purpose])
+}
+
+// NOT-04: one row per browser the user allowed push in
+model PushSub {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}
+
+// NOT-01: delivery log. dedupe is unique, so the same message is never sent twice (NOT-06).
+model Notification {
+  id          Int      @id @default(autoincrement())
+  mobile      String
+  channel     String
+  purpose     String
+  event       String   // new_enquiry|renewal|broadcast
+  dedupe      String   @unique
+  status      String   // sent|failed|skipped (ponytail: no "delivered" until a status webhook exists)
+  error       String?  // failure reason, or why it was skipped
+  externalId  String?
+  broadcastId Int?
+  createdAt   DateTime @default(now())
+
+  @@index([mobile, channel, purpose, createdAt])
+  @@index([broadcastId])
+}
+
+// NOT-09
+model Broadcast {
+  id        Int      @id @default(autoincrement())
+  segment   String
+  channel   String
+  message   String
+  createdBy Int
+  createdAt DateTime @default(now())
 }
