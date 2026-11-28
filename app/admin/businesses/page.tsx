@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { audit, reason, requireAdmin } from "@/lib/admin";
+import { endVerification } from "@/lib/verification";
 import { db } from "@/lib/db";
 import { newExpiry } from "@/lib/payments";
 import Act from "../Act";
@@ -15,6 +16,7 @@ async function setStatus(fd: FormData) {
   const admin = await requireAdmin(), id = Number(fd.get("id")), status = String(fd.get("status")), why = reason(fd);
   if (!["approved", "suspended"].includes(status) || !why) return;
   const b = await db.business.update({ where: { id }, data: { status } });
+  if (status === "suspended") await endVerification(id, `Suspended: ${why}`); // VER-09; reinstating doesn't bring the badge back
   await audit(admin.id, status === "suspended" ? "business.suspend" : "business.reinstate", `business:${id}`, why);
   revalidatePath("/admin/businesses");
   revalidatePath(`/business/${b.slug}`);

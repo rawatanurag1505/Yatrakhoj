@@ -5,3 +5,4 @@ prisma/dev.db*
 uploads/
 tsconfig.tsbuildinfo
 next-env.d.ts
+private/

@@ -3,6 +3,7 @@ import type { Business, Plan } from "@prisma/client";
 import { db } from "./db";
 import { sendSms } from "./notify";
 import { checkSocial } from "./social";
+import { verificationJob } from "./verification";
 
 export const GST_RATE = 18; // percent, added on top of the plan price (open question Q1 default)
 export const GRACE_DAYS = 7; // PAY-06
@@ -128,7 +129,7 @@ export async function refund(paymentId: number, amountPaise: number) {
 
 // --- daily job: reminders, expiry after grace, reconciliation (PAY-05, PAY-06, PAY-10) ---------
 export async function dailyJob(now = new Date()) {
-  const log: string[] = await checkSocial(); // SOC-04
+  const log: string[] = [...(await checkSocial()), ...(await verificationJob(now))]; // SOC-04, VER-09/10
   const paid = await db.business.findMany({ where: { plan: { not: "free" }, planExpiresAt: { not: null } } });
   for (const b of paid) {
     const exp = b.planExpiresAt!, daysLeft = Math.ceil((exp.getTime() - now.getTime()) / DAY);

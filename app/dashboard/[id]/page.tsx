@@ -10,6 +10,7 @@ import Analytics from "./Analytics";
 import Campaigns from "./Campaigns";
 import Photos from "./Photos";
 import Social from "./Social";
+import Verification from "./Verification";
 import Staff from "./Staff";
 export const dynamic = "force-dynamic";
 const STATUSES = ["new", "contacted", "interested", "follow-up", "booked", "lost", "closed"];
@@ -25,7 +26,7 @@ async function setStatus(fd: FormData) {
 export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string }> }) {
   const id = Number((await params).id);
   const user = await requireUser(`/dashboard/${id}`);
-  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true } } } });
+  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true } }, category: true } });
   if (!b) notFound(); // same response for "not yours" and "doesn't exist"
   const can = await permsFor(user, b);
   // traveller contact details are only loaded for people allowed to see leads
@@ -54,7 +55,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200 text-sm">
           <a href="#analytics" className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Performance</a>
           {can.has("staff") && <a href="#campaigns" className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Campaigns</a>}
-          {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["staff", "#social", "Social"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
+          {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["staff", "#verification", "Verification"], ["staff", "#social", "Social"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
             <a key={h} href={h} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">{l}</a>
           ))}
           {can.has("reviews") && <a href={`/business/${b.slug}#reviews`} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Reply to reviews</a>}
@@ -92,6 +93,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         </section>
       )}
       {can.has("photos") && <Photos id={b.id} />}
+      {can.has("staff") && <Verification b={b} />}
       {can.has("staff") && <Social b={b} />}
       {can.has("staff") && <Staff id={b.id} />}
     </main>

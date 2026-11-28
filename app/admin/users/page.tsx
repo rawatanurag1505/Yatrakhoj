@@ -29,6 +29,16 @@ async function setSales(fd: FormData) {
   revalidatePath("/admin/users");
 }
 
+// VER-10: verification reviewers see uploaded documents, so the role is granted with a reason and audited
+async function setVerifier(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin(), id = Number(fd.get("id")), on = fd.get("on") === "1", why = reason(fd);
+  if (!why) return;
+  await db.user.update({ where: { id }, data: { isVerifier: on } });
+  await audit(admin.id, on ? "user.verifier.grant" : "user.verifier.revoke", `user:${id}`, why);
+  revalidatePath("/admin/users");
+}
+
 export default async function Users({ searchParams }: { searchParams: Promise<{ q?: string; role?: string }> }) {
   await requireAdmin();
   const sp = await searchParams, q = (sp.q ?? "").trim();
@@ -54,12 +64,15 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
           {users.map((u) => (
             <tr key={u.id} className="border-b align-middle">
               <td className="py-2 tabular-nums">{u.mobile}</td><td>{u.name ?? "—"}</td>
-              <td>{u.isAdmin ? "Admin" : u._count.businesses ? "Owner" : "Traveller"}{u.isSales && <span className="ml-1 rounded bg-blue-100 px-1 text-blue-700">sales</span>}{u.blocked && <span className="ml-1 rounded bg-red-100 px-1 text-red-700">blocked</span>}</td>
+              <td>{u.isAdmin ? "Admin" : u._count.businesses ? "Owner" : "Traveller"}{u.isSales && <span className="ml-1 rounded bg-blue-100 px-1 text-blue-700">sales</span>}{u.isVerifier && <span className="ml-1 rounded bg-pine-50 px-1 text-pine-700">verifier</span>}{u.blocked && <span className="ml-1 rounded bg-red-100 px-1 text-red-700">blocked</span>}</td>
               <td className="tabular-nums">{u._count.businesses}</td><td className="tabular-nums">{u._count.reviews}</td>
               <td>{u.createdAt.toLocaleDateString("en-IN")}</td>
               <td className="space-y-1 py-1">{!u.isAdmin && (u.isSales
                 ? <Act action={setSales} fields={{ id: u.id, sales: 0 }} ask="Reason to remove sales" className="bg-gray-600">Remove sales</Act>
                 : <Act action={setSales} fields={{ id: u.id, sales: 1 }} ask="Reason to make sales" className="bg-blue-700">Make sales</Act>)}
+                {!u.isAdmin && (u.isVerifier
+                ? <Act action={setVerifier} fields={{ id: u.id, on: 0 }} ask="Reason to remove verifier" className="bg-gray-600">Remove verifier</Act>
+                : <Act action={setVerifier} fields={{ id: u.id, on: 1 }} ask="Reason to make verifier" className="bg-pine-700">Make verifier</Act>)}
                 {!u.isAdmin && (u.blocked
                 ? <Act action={setBlocked} fields={{ id: u.id, blocked: 0 }} ask="Reason to unblock" className="bg-green-700">Unblock</Act>
                 : <Act action={setBlocked} fields={{ id: u.id, blocked: 1 }} ask="Reason to block" className="bg-red-600">Block</Act>)}</td>

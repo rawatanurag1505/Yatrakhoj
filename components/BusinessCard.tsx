@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isVerified } from "@/lib/verification";
 import { MapPin, Star } from "@phosphor-icons/react/dist/ssr";
 import { photoUrl } from "@/lib/photos";
 import Ridges from "./Ridges";
@@ -6,7 +7,7 @@ import Ridges from "./Ridges";
 // every list that renders cards uses this include, so the cover photo is always there
 export const cardInclude = { category: true, destination: true, photos: { orderBy: { position: "asc" }, take: 1 } } as const;
 
-type B = { id: number; slug: string; name: string; recommended: boolean; rating: number; reviewCount: number; priceFrom: number | null; plan: string; category: { name: string }; destination: { name: string }; photos: { file: string; alt: string }[] };
+type B = { id: number; slug: string; name: string; recommended: boolean; verifiedUntil: Date | null; rating: number; reviewCount: number; priceFrom: number | null; plan: string; category: { name: string }; destination: { name: string }; photos: { file: string; alt: string }[] };
 // `slot` = shown in a paid placement: it always carries the Sponsored label (FEAT-02, no switch) and its clicks are counted
 export default function BusinessCard({ b, i = 0, slot }: { b: B; i?: number; slot?: string }) {
   const cover = b.photos[0];
@@ -34,10 +35,12 @@ export default function BusinessCard({ b, i = 0, slot }: { b: B; i?: number; slo
   );
 }
 
-// FEAT-01/PROF-06 badges. Sponsored = paid placement; Premium = Business or Premium plan; Recommended = editorial, never sold
-export const Badges = ({ b, sponsored = false }: { b: { plan: string; recommended: boolean }; sponsored?: boolean }) => {
+// FEAT-01/PROF-06 badges. Sponsored = paid placement; Premium = Business or Premium plan; Recommended = editorial, never sold;
+// Verified = documents and location checked by YatraKhoj (VER-08), shown while the yearly verification is current
+export const Badges = ({ b, sponsored = false }: { b: { plan: string; recommended: boolean; verifiedUntil: Date | null }; sponsored?: boolean }) => {
   const pill = "rounded-full px-2.5 py-1 font-mono text-[10px] tracking-widest uppercase";
   return <>
+    {isVerified(b) && <span className={`${pill} bg-pine-50 text-pine-800 ring-1 ring-pine-700/20`} title="Documents and location checked by YatraKhoj">✓ YatraKhoj Verified</span>}
     {sponsored && <span className={`${pill} bg-amber-100 text-amber-900`}>Sponsored</span>}
     {b.recommended && <span className={`${pill} bg-pine-700 text-white`} title="Picked by the YatraKhoj team. Never paid for.">Recommended</span>}
     {(b.plan === "premium" || b.plan === "business") && <span className={`${pill} bg-ink/85 text-white`}>Premium</span>}

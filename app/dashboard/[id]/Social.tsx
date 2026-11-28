@@ -9,7 +9,7 @@ import { authUrl, canConnect, canPublish, disconnect, isPlatform, newState, PLAT
 const ICON = { facebook: FacebookLogo, instagram: InstagramLogo, youtube: YoutubeLogo };
 const back = (bid: number, msg: string): never => redirect(`/dashboard/${bid}?msg=${encodeURIComponent(msg)}#social`);
 // owner or admin only (no staff permission covers social accounts)
-const owned = async (bid: number) => { const u = await currentUser(); return u && (await db.business.findFirst({ where: { id: bid, ...ownBusinesses(u) } })) ? u : null; };
+export const owned = async (bid: number) => { const u = await currentUser(); return u && (await db.business.findFirst({ where: { id: bid, ...ownBusinesses(u) } })) ? u : null; };
 
 async function connect(fd: FormData) {
   "use server";

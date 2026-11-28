@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Camera, Globe, MapPin, NavigationArrow, Phone, SealCheck, Star } from "@phosphor-icons/react/dist/ssr";
 import { Badges, Stars } from "@/components/BusinessCard";
+import { isVerified } from "@/lib/verification";
 import EnquiryForm from "@/components/EnquiryForm";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
@@ -72,6 +73,8 @@ export default async function Profile({ params, searchParams }: P) {
         address: { "@type": "PostalAddress", streetAddress: b.address, addressLocality: b.destination.name, addressRegion: "Uttarakhand", addressCountry: "IN" },
         ...(b.photos.length && { image: b.photos.map((p) => new URL(photoUrl(p.file), process.env.SITE_URL ?? "http://localhost:3000").href) }),
         ...(b.priceFrom && { priceRange: `from ₹${b.priceFrom}` }),
+        // VER-08: the verification as a credential awarded by YatraKhoj, with its dates
+        ...(isVerified(b) && { hasCredential: { "@type": "EducationalOccupationalCredential", credentialCategory: "YatraKhoj Verified", recognizedBy: { "@type": "Organization", name: "YatraKhoj" }, dateCreated: b.verifiedAt!.toISOString().slice(0, 10), expires: b.verifiedUntil!.toISOString().slice(0, 10) } }),
         // REV-13: only real, published reviews; omitted entirely when there are none
         ...(b.reviewCount && { aggregateRating: { "@type": "AggregateRating", ratingValue: b.rating.toFixed(1), reviewCount: b.reviewCount } }),
       }} />
@@ -84,6 +87,7 @@ export default async function Profile({ params, searchParams }: P) {
           {/* FEAT-02: a listing in a paid slot right now is labelled on its profile too */}
           <span className="flex gap-1.5"><Badges b={b} sponsored={!!(await db.placement.findFirst({ where: { businessId: b.id, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } } }))} /></span>
           {b.recommended && <Link href="/recommended" className="text-xs text-pine-700 underline">Why recommended?</Link>}
+          {isVerified(b) && <span className="text-xs text-gray-500">Verified {b.verifiedAt!.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}</span>}
           <span className="flex items-center gap-1.5"><MapPin size={16} />{b.address}</span>
           {b.priceFrom ? <span>from <b className="font-mono text-ink">₹{b.priceFrom.toLocaleString("en-IN")}</b></span> : null}
         </div>

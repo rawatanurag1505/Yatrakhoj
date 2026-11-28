@@ -24,6 +24,7 @@ model Category {
   slug       String     @unique
   name       String
   groupName  String
+  docs       String     @default("") // VER-05: required verification documents, one per line; empty = default for groupName (lib/verification.ts)
   businesses Business[]
   prospects  Prospect[]
 }
@@ -41,6 +42,10 @@ model Business {
   logo          String?     // uploads/<logo>.webp, used on promotional creatives (PROMO-05)
   website       String?     // SOC-01: http(s) only, shown on the profile
   socials       SocialAccount[]
+  verifiedAt    DateTime?   // VER-08: date of the current verification
+  verifiedUntil DateTime?   // badge shows while this is in the future (VER-09: one year, cleared on suspension or document expiry)
+  verifyDocs    VerificationDoc[]
+  verifications Verification[]
   recommended   Boolean     @default(false) // FEAT-03: editorial pick, never sold; criteria at /recommended
   placements    Placement[]
   plan          String      @default("free") // free|starter|growth|business|premium; what features read
@@ -75,6 +80,7 @@ model User {
   isAdmin      Boolean    @default(false)
   passwordHash String?    // admins only: second factor on top of OTP
   blocked      Boolean    @default(false) // ADM-05: can't sign in, existing sessions stop working
+  isVerifier   Boolean    @default(false) // VER-10: may view and accept/reject verification documents (granting the badge stays admin-only)
   isSales      Boolean    @default(false) // sales executive: assisted registration, sees only listings they created
   staffOf      BusinessStaff[]
   businesses   Business[]
@@ -351,4 +357,37 @@ model SocialAccount {
   status       String    @default("ok") // ok|expired (token stopped working: owner must reconnect)
   createdAt    DateTime  @default(now())
   @@unique([businessId, platform])
+}
+
+// VER-05/06/10: a document or premises photo uploaded for verification. The file is AES-GCM encrypted under
+// private/verification (never served by /media); file = null once deleted under the retention rule, metadata stays.
+model VerificationDoc {
+  id           Int       @id @default(autoincrement())
+  business     Business  @relation(fields: [businessId], references: [id])
+  businessId   Int
+  kind         String    // one of the category's required documents, or "Premises photo"
+  file         String?
+  mime         String
+  status       String    @default("pending") // pending|accepted|rejected
+  note         String?   // reason when rejected
+  expiresAt    DateTime? // set by the reviewer from the document; an expired accepted document ends the verification
+  reviewedById Int?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  @@index([status])
+}
+
+// VER-07/09: one row per grant, never deleted, so suspension or expiry doesn't erase verification history
+model Verification {
+  id         Int       @id @default(autoincrement())
+  business   Business  @relation(fields: [businessId], references: [id])
+  businessId Int
+  reviewerId Int
+  location   String    // VER-06 method: maps|photo|video
+  docs       String    // accepted documents at grant time, for the record
+  notes      String
+  grantedAt  DateTime  @default(now())
+  expiresAt  DateTime
+  endedAt    DateTime?
+  endReason  String?
 }

@@ -1,5 +1,6 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
+import { decrypt, encrypt, keyFrom } from "./seal";
 
 // 7.3 Social media integration. Business rule: tokens never reach the page, staff or logs. They are sealed here,
 // omitted from queries by default (lib/db.ts), and provider errors are reported from the response body only
@@ -22,7 +23,7 @@ export const isPlatform = (p: unknown): p is Platform => typeof p === "string" &
 const app = (p: Platform) => PLATFORMS[p].via === "meta"
   ? { id: process.env.META_APP_ID, secret: process.env.META_APP_SECRET }
   : { id: process.env.GOOGLE_CLIENT_ID, secret: process.env.GOOGLE_CLIENT_SECRET };
-const key = () => { const k = Buffer.from(process.env.SOCIAL_TOKEN_KEY ?? "", "base64"); return k.length === 32 ? k : null; };
+const key = () => keyFrom("SOCIAL_TOKEN_KEY");
 
 // Fails closed: no app keys or no token key = no Connect button
 export const canConnect = (p: Platform) => !!(key() && app(p).id && app(p).secret);
@@ -32,14 +33,11 @@ export const canPublish = (p: Platform) => p !== "youtube" && canConnect(p) && (
 export function seal(s: string) {
   const k = key();
   if (!k) throw new Error("SOCIAL_TOKEN_KEY is not set");
-  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", k, iv), ct = Buffer.concat([c.update(s, "utf8"), c.final()]);
-  return [iv, c.getAuthTag(), ct].map((b) => b.toString("base64url")).join(".");
+  return encrypt(Buffer.from(s, "utf8"), k).toString("base64url");
 }
 export function unseal(s: string) {
   try {
-    const [iv, tag, ct] = s.split(".").map((x) => Buffer.from(x, "base64url")), d = createDecipheriv("aes-256-gcm", key()!, iv);
-    d.setAuthTag(tag);
-    return Buffer.concat([d.update(ct), d.final()]).toString("utf8");
+    return decrypt(Buffer.from(s, "base64url"), key()!).toString("utf8");
   } catch { throw new SocialError("stored access can't be read (token key changed?)", true); } // owner reconnects
 }
 
