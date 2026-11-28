@@ -16,8 +16,7 @@ export const fmtRate = (n: number) => `${(n * 100).toFixed(n < 0.1 ? 1 : 0)}%`;
 export type Verdict = "above" | "in line" | "below";
 // destination = peers in the same destination; category = the whole category, used when too few local peers have traffic
 export type Scope = "destination" | "category";
-export const SCOPE_LABEL: Record<Scope, string> = { destination: "your destination", category: "all destinations" };
-export type Row = { key: string; label: string; you: number | null; median: number | null; ahead: number | null; verdict: Verdict | null; scope: Scope | null };
+export type Row = { key: string; label: string; you: number | null; median: number | null; ahead: number | null; verdict: Verdict | null; scope: Scope | null; where: string | null }; // where: the destination's name, or "all destinations"
 
 const rate = (t: Record<string, number> | undefined, over: string, of: string) => ((t?.[over] ?? 0) >= MIN_BASE ? (t![of] ?? 0) / t![over] : null);
 
@@ -30,6 +29,7 @@ export function rank(you: number | null, peers: number[]): Pick<Row, "median" | 
 }
 
 export async function benchmarks(b: { id: number; categoryId: number; destinationId: number }, r: { from: string; to: string }): Promise<Row[]> {
+  const here_ = await db.destination.findUnique({ where: { id: b.destinationId }, select: { name: true } });
   const peers = await db.business.findMany({ where: { categoryId: b.categoryId, status: "approved", id: { not: b.id } }, select: { id: true, destinationId: true } });
   const ids = [b.id, ...peers.map((x) => x.id)], local = new Set(peers.filter((x) => x.destinationId === b.destinationId).map((x) => x.id));
   const [ev, enq] = await Promise.all([
@@ -43,8 +43,8 @@ export async function benchmarks(b: { id: number; categoryId: number; destinatio
   return RATES.map(([key, label, over, of]) => {
     const you = rate(t.get(b.id), over, of), rates = (keep: (i: number) => boolean) => ids.filter((i) => i !== b.id && keep(i)).flatMap((i) => rate(t.get(i), over, of) ?? []);
     const here = rank(you, rates((i) => local.has(i)));
-    if (here.verdict) return { key, label, you, ...here, scope: "destination" as const };
+    if (here.verdict) return { key, label, you, ...here, scope: "destination" as const, where: here_?.name ?? "your destination" };
     const all = rank(you, rates(() => true));
-    return { key, label, you, ...all, scope: all.verdict ? ("category" as const) : null };
+    return { key, label, you, ...all, scope: all.verdict ? ("category" as const) : null, where: all.verdict ? "all destinations" : null };
   });
 }

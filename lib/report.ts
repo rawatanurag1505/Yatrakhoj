@@ -1,6 +1,6 @@
 // ANL-07: one-page PDF of the Performance section, from the same summary() the dashboard and CSV use.
 import { PERIODS, range, summary, type Period } from "./analytics";
-import { benchmarks, fmtRate, SCOPE_LABEL } from "./benchmarks";
+import { benchmarks, fmtRate } from "./benchmarks";
 import { A4, pdf, type Op } from "./pdf";
 
 const M = 50, pct = (n: number, before: number) => (before ? `${n >= before ? "+" : "-"}${Math.abs(Math.round(((n - before) / before) * 100))}%` : n ? "new" : "-");
@@ -24,7 +24,7 @@ export async function analyticsPdf(b: { id: number; categoryId: number; destinat
   // ANL-06: against the median of similar listings; only rows with enough peers are shown, so nothing is traceable to one business
   y -= 14; text(M, y, "How you compare with similar listings", 11, true); y -= 16;
   const shown = bench.filter((r) => r.verdict);
-  if (shown.length) for (const r of shown) { text(M, y, r.label, 10); text(228, y, `(${SCOPE_LABEL[r.scope!]})`, 8, false, 0.4); text(310, y, fmtRate(r.you!), 10, true); text(365, y, `median ${fmtRate(r.median!)}`, 10); text(440, y, `${r.verdict}, ahead of ${r.ahead}%`, 10); y -= 15; }
+  if (shown.length) for (const r of shown) { text(M, y, r.label, 10); text(228, y, `(${r.where})`, 8, false, 0.4); text(310, y, fmtRate(r.you!), 10, true); text(365, y, `median ${fmtRate(r.median!)}`, 10); text(440, y, `${r.verdict}, ahead of ${r.ahead}%`, 10); y -= 15; }
   else { text(M, y, "Not enough similar listings with traffic yet.", 10, false, 0.35); y -= 15; }
 
   // profile views per day: one bar a day, scaled to the busiest day
