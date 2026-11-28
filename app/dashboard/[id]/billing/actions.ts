@@ -10,11 +10,11 @@ async function ownedBusiness(id: number) {
   return b ? { user: user!, b } : null;
 }
 
-export async function createOrder(businessId: number, plan: string, gstin: string) {
+export async function createOrder(businessId: number, plan: string, gstin: string, coupon = "") {
   const o = await ownedBusiness(businessId);
   if (!o) return { error: "Not allowed." };
   if (!razorpayReady()) return { error: "Online payments aren't set up yet. Contact YatraKhoj to pay offline." };
-  const r = await createPayment(businessId, plan, "razorpay", o.user.id, gstin.trim().toUpperCase() || null);
+  const r = await createPayment(businessId, plan, "razorpay", o.user.id, gstin.trim().toUpperCase() || null, { coupon });
   if ("error" in r) return { error: r.error };
   const order = await rzp<{ id: string }>("/orders", { amount: r.payment.totalPaise, currency: "INR", receipt: `pay_${r.payment.id}`, notes: { paymentId: String(r.payment.id), businessId: String(businessId) } });
   await db.payment.update({ where: { id: r.payment.id }, data: { razorpayOrderId: order.id } });

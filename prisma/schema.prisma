@@ -217,6 +217,8 @@ model Payment {
   proof             String?   // offline: uploaded proof image id
   failureReason     String?
   refundedPaise     Int       @default(0)
+  couponId          Int?      // PAY-14: amountPaise is already net of discountPaise (list price = amountPaise + discountPaise)
+  discountPaise     Int       @default(0)
   createdById       Int       // who started it: owner, or sales for offline
   approvedById      Int?      // offline: admin who approved
   createdAt         DateTime  @default(now())
@@ -485,4 +487,19 @@ model PostRevision {
   at      DateTime @default(now())
 
   @@index([postId, at])
+}
+
+// PAY-14
+model Coupon {
+  id        Int       @id @default(autoincrement())
+  code      String    @unique // upper case, no spaces
+  kind      String    // percent|flat
+  value     Int       // percent (1-100) or paise
+  maxUses   Int?      // null = unlimited
+  startsAt  DateTime?
+  endsAt    DateTime? // valid through this moment
+  plans     String    @default("") // comma-separated plan keys; empty = every plan
+  enabled   Boolean   @default(true)
+  createdBy Int
+  createdAt DateTime  @default(now())
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { buyerState, GRACE_DAYS, gstSplit, quote, razorpayReady, rupees } from "@/lib/payments";
+import { applyCoupon, describe, normalize } from "@/lib/coupons";
 import { ownBusinesses, requireUser } from "@/lib/session";
 import PayButton from "./PayButton";
 export const dynamic = "force-dynamic";
@@ -9,13 +10,18 @@ export const metadata = { title: "Billing", robots: { index: false, follow: fals
 
 const STATUS_LABEL: Record<string, string> = { created: "not completed", pending_approval: "awaiting approval", partially_refunded: "partly refunded" };
 
-export default async function Billing({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string }> }) {
+export default async function Billing({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; coupon?: string }> }) {
   const id = Number((await params).id);
   const user = await requireUser(`/dashboard/${id}/billing`);
   const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user) }, include: { payments: { include: { invoice: true }, orderBy: { createdAt: "desc" } } } });
   if (!b) notFound(); // staff and strangers alike
-  const [plans, { msg }] = await Promise.all([db.plan.findMany({ orderBy: { sort: "asc" } }), searchParams]);
-  const current = plans.find((p) => p.key === b.plan) ?? null;
+  const [plans, { msg, coupon: couponIn }] = await Promise.all([db.plan.findMany({ orderBy: { sort: "asc" } }), searchParams]);
+  const current = plans.find((p) => p.key === b.plan) ?? null, code = normalize(couponIn ?? "");
+  // PAY-14: shown per plan, and again from scratch on the server when the order is created
+  const applied = new Map<string, Awaited<ReturnType<typeof applyCoupon>>>();
+  if (code) for (const p of plans) { const q = quote(b, p, current); if (!("error" in q)) applied.set(p.key, await applyCoupon(code, { businessId: b.id, planKey: p.key, amountPaise: q.amountPaise })); }
+  const good = [...applied.values()].find((a) => "couponId" in a), bad = [...applied.values()].find((a) => "error" in a);
+  const couponRow = code ? await db.coupon.findUnique({ where: { code } }) : null;
   const exp = b.planExpiresAt, now = Date.now();
   const inGrace = exp && exp.getTime() < now;
   const daysLeft = exp ? Math.ceil((exp.getTime() - now) / 86400_000) : 0;
@@ -39,11 +45,15 @@ export default async function Billing({ params, searchParams }: { params: Promis
         <h2 className="text-xl font-semibold tracking-tight">Choose a plan</h2>
         <div className="field max-w-xs"><label htmlFor="gstin" className="label">GSTIN for the invoice <span className="font-normal text-gray-500">(optional)</span></label>
           <input id="gstin" maxLength={15} placeholder="05ABCDE1234F1Z5" className="input font-mono uppercase" /></div>
+        <form className="field max-w-xs"><label htmlFor="coupon" className="label">Coupon code <span className="font-normal text-gray-500">(optional)</span></label>
+          <div className="flex gap-2"><input id="coupon" name="coupon" defaultValue={code} maxLength={30} className="input font-mono uppercase" /><button className="btn h-10 border border-gray-300 bg-white px-4">Apply</button></div>
+          {code && (good && couponRow ? <p className="hint text-pine-700">{code} applied: {describe(couponRow)}.</p> : <p role="alert" className="hint text-red-600">{bad && "error" in bad ? bad.error : "That code isn't valid."}</p>)}</form>
         {!razorpayReady() && <p className="notice">Online payment isn&apos;t switched on yet. Our team can take payment offline and activate your plan.</p>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {plans.filter((p) => p.pricePaise > 0).map((p) => {
             const q = quote(b, p, current);
-            const tax = "error" in q ? 0 : gstSplit(q.amountPaise, buyerState(null)).tax;
+            const a = applied.get(p.key), disc = a && "couponId" in a ? a.discountPaise : 0, net = "error" in q ? 0 : q.amountPaise - disc;
+            const tax = "error" in q ? 0 : gstSplit(net, buyerState(null)).tax;
             return (
               <div key={p.key} className={`flex flex-col gap-4 rounded-[1.5rem] border bg-white p-6 ${p.key === b.plan ? "border-pine-600 ring-4 ring-pine-100" : "border-gray-200/80"}`}>
                 <div className="flex items-center justify-between"><h3 className="font-semibold tracking-tight">{p.name}</h3>{p.key === b.plan && <span className="rounded-full bg-pine-50 px-2 py-0.5 text-xs font-medium text-pine-800">Current</span>}</div>
@@ -51,8 +61,8 @@ export default async function Billing({ params, searchParams }: { params: Promis
                 {"error" in q ? <p className="text-xs text-gray-500">{q.error}</p> : (
                   <>
                     <p className="flex-1 text-xs leading-relaxed text-gray-600">{q.kind === "upgrade" ? "Upgrade, pro-rated for your remaining term" : q.kind === "renewal" ? "Renewal: adds a full term after your current expiry" : "Starts today"}
-                      <br /><span className="font-mono">{rupees(q.amountPaise)} + {rupees(tax)} GST</span><br />Pay today <b className="font-mono text-ink">{rupees(q.amountPaise + tax)}</b></p>
-                    {razorpayReady() && <PayButton businessId={b.id} plan={p.key} label={q.kind === "renewal" ? "Renew" : q.kind === "upgrade" ? "Upgrade" : "Buy"} />}
+                      <br />{disc > 0 && <><span className="font-mono text-gray-500 line-through">{rupees(q.amountPaise)}</span> <span className="font-mono">-{rupees(disc)} ({code})</span><br /></>}<span className="font-mono">{rupees(net)} + {rupees(tax)} GST</span><br />Pay today <b className="font-mono text-ink">{rupees(net + tax)}</b></p>
+                    {razorpayReady() && <PayButton businessId={b.id} plan={p.key} coupon={disc > 0 ? code : ""} label={q.kind === "renewal" ? "Renew" : q.kind === "upgrade" ? "Upgrade" : "Buy"} />}
                   </>
                 )}
               </div>

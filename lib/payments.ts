@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Business, Plan } from "@prisma/client";
 import { db } from "./db";
+import { applyCoupon } from "./coupons";
 import { sendSms } from "./notify";
 import { alertOwner } from "./notifications";
 import { checkSocial } from "./social";
@@ -53,16 +54,23 @@ export function newExpiry(b: Term, kind: string, months: number, now = new Date(
 }
 
 // Builds a payment row from a fresh quote; the amount is always computed here, never taken from the browser
-export async function createPayment(businessId: number, planKey: string, method: string, createdById: number, gstin: string | null, extra: { reference?: string; proof?: string } = {}) {
+export async function createPayment(businessId: number, planKey: string, method: string, createdById: number, gstin: string | null, extra: { reference?: string; proof?: string; coupon?: string } = {}) {
   const b = await db.business.findUniqueOrThrow({ where: { id: businessId } });
   const [target, current] = await Promise.all([db.plan.findUnique({ where: { key: planKey } }), db.plan.findUnique({ where: { key: b.plan } })]);
   if (!target) return { error: "Unknown plan." } as const;
   if (gstin && !GSTIN.test(gstin)) return { error: "That GSTIN doesn't look right." } as const;
   const q = quote(b, target, current);
   if ("error" in q) return q;
-  const { tax } = gstSplit(q.amountPaise, buyerState(gstin));
+  // PAY-14: the discount is worked out here from the code, never taken from the browser; GST applies to the discounted amount
+  let amountPaise = q.amountPaise, couponId: number | null = null, discountPaise = 0;
+  if (extra.coupon?.trim()) {
+    const c = await applyCoupon(extra.coupon, { businessId, planKey, amountPaise });
+    if ("error" in c) return c;
+    ({ couponId, discountPaise } = c); amountPaise -= discountPaise;
+  }
+  const { tax } = gstSplit(amountPaise, buyerState(gstin));
   const payment = await db.payment.create({
-    data: { businessId, plan: planKey, kind: q.kind, amountPaise: q.amountPaise, taxPaise: tax, totalPaise: q.amountPaise + tax, customerGstin: gstin, method, createdById, status: method === "razorpay" ? "created" : "pending_approval", ...extra },
+    data: { businessId, plan: planKey, kind: q.kind, amountPaise, couponId, discountPaise, taxPaise: tax, totalPaise: amountPaise + tax, customerGstin: gstin, method, createdById, status: method === "razorpay" ? "created" : "pending_approval", reference: extra.reference, proof: extra.proof },
   });
   return { payment } as const;
 }
@@ -87,6 +95,7 @@ export async function activate(paymentId: number, set: { razorpayPaymentId?: str
     const data = {
       seller: seller(), buyer: { name: b.name, owner: b.ownerName, address: b.address, gstin: p.customerGstin, stateCode: state },
       line: { description: `${plan.name} listing plan, ${p.kind === "upgrade" ? "upgrade for the rest of the current term" : `${plan.months} months`}`, sac: seller().sac, taxable: p.amountPaise },
+      ...(p.couponId ? { discount: { code: (await tx.coupon.findUnique({ where: { id: p.couponId } }))?.code ?? "", paise: p.discountPaise } } : {}),
       ...split, total: p.totalPaise, method: p.method, reference: set.razorpayPaymentId ?? p.razorpayPaymentId ?? p.reference,
     };
     return tx.invoice.update({ where: { id: inv.id }, data: { number, data: JSON.stringify(data) } });

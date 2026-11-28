@@ -10,6 +10,7 @@ type Data = {
   seller: { name: string; gstin: string; address: string; stateCode: string };
   buyer: { name: string; owner: string; address: string; gstin: string | null; stateCode: string };
   line: { description: string; sac: string; taxable: number };
+  discount?: { code: string; paise: number };
   cgst: number; sgst: number; igst: number; tax: number; total: number; method: string; reference: string | null;
 };
 
@@ -33,7 +34,11 @@ export default async function Invoice({ params }: { params: Promise<{ number: st
           <p>{d.buyer.gstin ? `GSTIN ${d.buyer.gstin}` : "Unregistered"} · State code {d.buyer.stateCode}</p></div>
       </div>
       <div>
-        <div className={`${row} font-semibold`}><span>{d.line.description} (SAC {d.line.sac})</span><span>{rupees(d.line.taxable)}</span></div>
+        {d.discount ? <>
+          <div className={`${row} font-semibold`}><span>{d.line.description} (SAC {d.line.sac})</span><span>{rupees(d.line.taxable + d.discount.paise)}</span></div>
+          <div className={row}><span>Discount, code {d.discount.code}</span><span>-{rupees(d.discount.paise)}</span></div>
+          <div className={row}><span>Taxable value</span><span>{rupees(d.line.taxable)}</span></div></>
+          : <div className={`${row} font-semibold`}><span>{d.line.description} (SAC {d.line.sac})</span><span>{rupees(d.line.taxable)}</span></div>}
         {d.igst ? <div className={row}><span>IGST 18%</span><span>{rupees(d.igst)}</span></div> : <>
           <div className={row}><span>CGST 9%</span><span>{rupees(d.cgst)}</span></div>
           <div className={row}><span>SGST 9%</span><span>{rupees(d.sgst)}</span></div></>}

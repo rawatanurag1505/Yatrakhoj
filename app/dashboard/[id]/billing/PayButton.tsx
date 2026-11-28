@@ -11,12 +11,12 @@ const loadCheckout = () => new Promise<void>((ok, fail) => {
   document.body.appendChild(s);
 });
 
-export default function PayButton({ businessId, plan, label }: { businessId: number; plan: string; label: string }) {
+export default function PayButton({ businessId, plan, label, coupon = "" }: { businessId: number; plan: string; label: string; coupon?: string }) {
   const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   async function pay() {
     setBusy(true); setMsg("");
     const gstin = (document.getElementById("gstin") as HTMLInputElement | null)?.value ?? "";
-    const o = await createOrder(businessId, plan, gstin);
+    const o = await createOrder(businessId, plan, gstin, coupon);
     if ("error" in o) { setBusy(false); return setMsg(o.error ?? ""); }
     try { await loadCheckout(); } catch (e) { setBusy(false); return setMsg((e as Error).message); }
     const rzp = new window.Razorpay!({
