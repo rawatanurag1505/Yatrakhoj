@@ -4,6 +4,7 @@ import { db } from "./db";
 import { applyCoupon } from "./coupons";
 import { sendSms } from "./notify";
 import { alertOwner } from "./notifications";
+import { weeklySummary } from "./summary";
 import { checkSocial } from "./social";
 import { verificationJob } from "./verification";
 
@@ -140,7 +141,7 @@ export async function refund(paymentId: number, amountPaise: number) {
 
 // --- daily job: reminders, expiry after grace, reconciliation (PAY-05, PAY-06, PAY-10) ---------
 export async function dailyJob(now = new Date()) {
-  const log: string[] = [...(await checkSocial()), ...(await verificationJob(now))]; // SOC-04, VER-09/10
+  const log: string[] = [...(await checkSocial()), ...(await verificationJob(now)), ...(await weeklySummary(now))]; // SOC-04, VER-09/10, ANL-07
   const paid = await db.business.findMany({ where: { plan: { not: "free" }, planExpiresAt: { not: null } } });
   for (const b of paid) {
     const exp = b.planExpiresAt!, daysLeft = Math.ceil((exp.getTime() - now.getTime()) / DAY);

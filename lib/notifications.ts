@@ -1,11 +1,13 @@
 // NOT-01/03/04/05/06/08/09: one place that decides whether a message may go, sends it, and logs it.
 import { db } from "./db";
+import { sendEmail } from "./email";
 import { sendPush, type PushMsg } from "./push";
 import { sendWhatsApp, type WaTemplate } from "./whatsapp";
 
-export type Channel = "whatsapp" | "push";
+export type Channel = "whatsapp" | "push" | "email";
 // alerts = messages about your own business (new enquiry, renewal); marketing = offers and broadcasts
-export type Purpose = "alerts" | "marketing";
+// summary = the weekly performance email (ANL-07)
+export type Purpose = "alerts" | "marketing" | "summary";
 
 const DAY = 86400_000, IST = 5.5 * 3600_000;
 export const MARKETING_CAP_PER_WEEK = 1; // NOT-06
@@ -15,7 +17,7 @@ export const hasOptIn = async (mobile: string, channel: Channel, purpose: Purpos
   !!(await db.optIn.findUnique({ where: { mobile_channel_purpose: { mobile, channel, purpose } } }));
 
 export type Msg = { mobile: string; channel: Channel; purpose: Purpose; event: string; dedupe: string; broadcastId?: number;
-  wa?: { template: WaTemplate; vars: (string | number)[] }; push?: PushMsg };
+  wa?: { template: WaTemplate; vars: (string | number)[] }; push?: PushMsg; email?: { subject: string; text: string } };
 
 // "skipped" = not allowed or already sent; "failed" = tried and the provider refused. Never throws.
 export async function notify(m: Msg, now = new Date()): Promise<"sent" | "skipped" | "failed"> {
@@ -34,6 +36,10 @@ export async function notify(m: Msg, now = new Date()): Promise<"sent" | "skippe
     if (m.channel === "whatsapp") {
       if (!m.wa) return skip("no whatsapp content");
       id = await sendWhatsApp(m.mobile, m.wa.template, ...m.wa.vars);
+    } else if (m.channel === "email") {
+      const u = await db.user.findUnique({ where: { mobile: m.mobile } });
+      if (!u?.email || !u.emailVerifiedAt || !m.email) return skip("no verified email");
+      id = await sendEmail(u.email, m.email.subject, m.email.text);
     } else {
       const u = await db.user.findUnique({ where: { mobile: m.mobile } });
       if (!u || !m.push) return skip("no push target");

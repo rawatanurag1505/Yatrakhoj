@@ -38,7 +38,7 @@ async function main() {
     assert.equal(await notify(wa("t:m2", "marketing"), noon), "sent");
     assert.equal(await notify(wa("t:m3", "marketing"), noon), "skipped");
     assert.equal((await rows("t:m3"))[0].error, "weekly cap");
-    assert.equal(await notify(wa("t:m4", "marketing"), new Date(Date.now() + 8 * DAY)), "sent"); // a week later
+    assert.equal(await notify(wa("t:m4", "marketing"), new Date(noon.getTime() + 8 * DAY)), "sent"); // a week later, at noon IST (Date.now() made this fail in the evening: quiet hours)
 
     // provider refusal is logged as failed, then a retry with the same key sends and fixes the row
     process.env.WA_ACCESS_TOKEN = "x"; process.env.WA_PHONE_NUMBER_ID = "1";
