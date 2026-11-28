@@ -1,8 +1,8 @@
 import { db } from "./db";
 
 // Section 14: only these come from the browser. Enquiry, review and revenue events are written server-side as rows.
-export const VIEW_TYPES = ["search_impression", "profile_view", "destination_view", "search_performed"] as const;
-export const CLICK_TYPES = ["call_click", "whatsapp_click", "directions_click", "link_click"] as const; // link_click: server-side only, from /go/<code>
+export const VIEW_TYPES = ["search_impression", "profile_view", "destination_view", "search_performed", "placement_impression"] as const;
+export const CLICK_TYPES = ["call_click", "whatsapp_click", "directions_click", "link_click", "placement_click"] as const; // link_click: server-side only, from /go/<code>
 const TYPES = new Set<string>([...VIEW_TYPES, ...CLICK_TYPES]);
 
 const IST = 330 * 60_000;
@@ -30,7 +30,8 @@ export async function record(events: In[], who: Who, now = Date.now()) {
   }).filter((e) => !e.businessId || !who.teamOf.has(e.businessId));
   let n = 0;
   for (const e of rows) {
-    const target = String(e.type === "link_click" ? `c${e.campaignId}` : e.businessId ?? e.destinationId ?? e.props?.q ?? "-").slice(0, 80);
+    // placements dedupe per slot, so a listing sponsored on two pages counts once on each (FEAT-09)
+    const target = String(e.type === "link_click" ? `c${e.campaignId}` : `${e.businessId ?? e.destinationId ?? e.props?.q ?? "-"}${e.props?.slot ? `:${e.props.slot}` : ""}`).slice(0, 80);
     // TRK-03: events on the campaign's own business, within 30 days of the link click, carry the campaign
     const campaignId = e.campaignId ?? (who.cmp && e.businessId === who.cmp.businessId ? who.cmp.id : null);
     try {

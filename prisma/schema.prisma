@@ -39,6 +39,8 @@ model Business {
   address       String
   priceFrom     Int?        // rupees
   logo          String?     // uploads/<logo>.webp, used on promotional creatives (PROMO-05)
+  recommended   Boolean     @default(false) // FEAT-03: editorial pick, never sold; criteria at /recommended
+  placements    Placement[]
   plan          String      @default("free") // free|starter|growth|business|premium; what features read
   planExpiresAt DateTime?   // PAY-04/06: features stay through a 7-day grace period, then the daily job sets plan = free
   remindersSent String      @default("") // PAY-05: e.g. "30,15" for the current term
@@ -312,4 +314,22 @@ model Activity {
 
   @@index([prospectId])
   @@index([kind, stage])
+}
+
+// FEAT-05/06: a paid or admin-granted top slot for a date range. Always shown with a "Sponsored" label (FEAT-02).
+// Premium-plan entitlements (FEAT-08) are not rows: lib/placements.ts adds them live.
+model Placement {
+  id            Int       @id @default(autoincrement())
+  business      Business  @relation(fields: [businessId], references: [id])
+  businessId    Int
+  slot          String    // home|destination|category|search
+  destinationId Int?      // destination and category slots
+  categoryId    Int?      // category slot
+  startsAt      DateTime
+  endsAt        DateTime
+  note          String    // why / what was paid, for the audit trail
+  createdById   Int
+  createdAt     DateTime  @default(now())
+
+  @@index([slot, endsAt])
 }

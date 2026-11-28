@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Camera, MapPin, NavigationArrow, Phone, SealCheck, Star } from "@phosphor-icons/react/dist/ssr";
-import { Stars } from "@/components/BusinessCard";
+import { Badges, Stars } from "@/components/BusinessCard";
 import EnquiryForm from "@/components/EnquiryForm";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
@@ -81,6 +81,9 @@ export default async function Profile({ params, searchParams }: P) {
       <PageHead crumbs={crumbs} eyebrow={`${b.category.name} · ${b.destination.name}`} title={b.name}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
           <Stars b={b} />
+          {/* FEAT-02: a listing in a paid slot right now is labelled on its profile too */}
+          <span className="flex gap-1.5"><Badges b={b} sponsored={!!(await db.placement.findFirst({ where: { businessId: b.id, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } } }))} /></span>
+          {b.recommended && <Link href="/recommended" className="text-xs text-pine-700 underline">Why recommended?</Link>}
           <span className="flex items-center gap-1.5"><MapPin size={16} />{b.address}</span>
           {b.priceFrom ? <span>from <b className="font-mono text-ink">₹{b.priceFrom.toLocaleString("en-IN")}</b></span> : null}
         </div>

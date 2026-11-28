@@ -33,6 +33,17 @@ async function setPlan(fd: FormData) {
   revalidatePath("/admin/businesses");
 }
 
+// FEAT-01/03/04: Recommended is an editorial flag, set with a reason that goes to the audit log
+async function setRecommended(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin(), id = Number(fd.get("id")), on = fd.get("on") === "1", why = reason(fd);
+  if (!why) return;
+  const b = await db.business.update({ where: { id }, data: { recommended: on } });
+  await audit(admin.id, on ? "business.recommend" : "business.unrecommend", `business:${id}`, why);
+  revalidatePath("/admin/businesses");
+  revalidatePath(`/business/${b.slug}`);
+}
+
 export default async function Businesses({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   await requireAdmin();
   const sp = await searchParams, q = (sp.q ?? "").trim(), status = STATUSES.includes(sp.status ?? "") ? sp.status : undefined;
@@ -61,6 +72,7 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
           <div className="flex flex-wrap gap-3">
             {b.status === "approved" && <Act action={setStatus} fields={{ id: b.id, status: "suspended" }} ask="Reason to suspend" className="bg-red-600">Suspend</Act>}
             {b.status === "suspended" && <Act action={setStatus} fields={{ id: b.id, status: "approved" }} ask="Reason to reinstate" className="bg-green-700">Reinstate</Act>}
+            <Act action={setRecommended} fields={{ id: b.id, on: b.recommended ? "0" : "1" }} ask={b.recommended ? "Reason to remove" : "Why recommend?"} className={b.recommended ? "bg-gray-600" : "bg-pine-700"}>{b.recommended ? "Unrecommend" : "Recommend"}</Act>
             <form action={setPlan} className="flex gap-1">
               <input type="hidden" name="id" value={b.id} />
               <select name="plan" defaultValue={b.plan} className={i}>{PLANS.map((p) => <option key={p}>{p}</option>)}</select>

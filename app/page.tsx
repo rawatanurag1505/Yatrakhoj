@@ -7,15 +7,18 @@ import SearchBar from "@/components/SearchBar";
 import Track from "@/components/Track";
 import { db } from "@/lib/db";
 import { score } from "@/lib/enquiry";
+import { placed } from "@/lib/placements";
+import Sponsored from "@/components/Sponsored";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [dests, cats, listed] = await Promise.all([
+  const [dests, cats, listed, sponsored] = await Promise.all([
     db.destination.findMany({ include: { _count: { select: { businesses: { where: { status: "approved" } } } } } }),
     db.category.findMany({ include: { _count: { select: { businesses: { where: { status: "approved" } } } } } }),
     db.business.findMany({ where: { status: "approved" }, include: cardInclude }),
+    placed("home"),
   ]);
-  const top = listed.sort((a, b) => score(b) - score(a)).slice(0, 6);
+  const top = listed.filter((b) => !sponsored.some((s) => s.id === b.id)).sort((a, b) => score(b) - score(a)).slice(0, 6);
   const ranked = [...dests].sort((a, b) => b._count.businesses - a._count.businesses);
 
   return (
@@ -72,6 +75,8 @@ export default async function Home() {
           ))}
         </div>
       </section>
+
+      <Sponsored list={sponsored} slot="home" className="shell mt-24" />
 
       {/* Top rated */}
       <section className="shell mt-24 space-y-8">

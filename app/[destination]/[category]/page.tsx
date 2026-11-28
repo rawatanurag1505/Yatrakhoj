@@ -5,6 +5,8 @@ import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
 import Track from "@/components/Track";
+import Sponsored from "@/components/Sponsored";
+import { placed } from "@/lib/placements";
 import { db } from "@/lib/db";
 import { MIN_INDEXABLE, score } from "@/lib/enquiry";
 export const dynamic = "force-dynamic";
@@ -33,15 +35,17 @@ export default async function DestinationCategory({ params }: P) {
   const p = await params, r = await load(p.destination, p.category);
   if (!r) notFound();
   const crumbs: [string, string][] = [["Home", "/"], [r.d.name, `/${r.d.slug}`], [r.c.name, `/${r.d.slug}/${r.c.slug}`]];
+  const sponsored = await placed("category", { destinationId: r.d.id, categoryId: r.c.id }), list = r.list.filter((b) => !sponsored.some((s) => s.id === b.id));
   return (
     <main className="shell">
       <JsonLd data={breadcrumbs(crumbs)} />
-      <Track events={[{ type: "destination_view", destinationId: r.d.id, props: { category: r.c.slug } }, { type: "search_impression", businessIds: r.list.map((b) => b.id), props: { page: "category" } }]} />
+      <Track events={[{ type: "destination_view", destinationId: r.d.id, props: { category: r.c.slug } }, { type: "search_impression", businessIds: list.map((b) => b.id), props: { page: "category" } }]} />
       <PageHead crumbs={crumbs} eyebrow={`${r.list.length} listing${r.list.length === 1 ? "" : "s"}`} title={`${r.c.name} in ${r.d.name}`}>
         <p className="max-w-[60ch] text-gray-600">Sorted by rating. Message any of them on WhatsApp to check dates and prices.</p>
       </PageHead>
+      <Sponsored list={sponsored} slot="category" className="mb-10" />
       {r.list.length
-        ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{r.list.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div>
+        ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{list.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div>
         : <NoListings title={`No ${r.c.name.toLowerCase()} in ${r.d.name} yet`}><Link href={`/${r.d.slug}`} className="font-medium text-pine-700 underline">See everything in {r.d.name}</Link> or <Link href="/register" className="font-medium text-pine-700 underline">list yours</Link>.</NoListings>}
     </main>
   );

@@ -6,17 +6,19 @@ import Ridges from "./Ridges";
 // every list that renders cards uses this include, so the cover photo is always there
 export const cardInclude = { category: true, destination: true, photos: { orderBy: { position: "asc" }, take: 1 } } as const;
 
-type B = { slug: string; name: string; rating: number; reviewCount: number; priceFrom: number | null; plan: string; category: { name: string }; destination: { name: string }; photos: { file: string; alt: string }[] };
-export default function BusinessCard({ b, i = 0 }: { b: B; i?: number }) {
+type B = { id: number; slug: string; name: string; recommended: boolean; rating: number; reviewCount: number; priceFrom: number | null; plan: string; category: { name: string }; destination: { name: string }; photos: { file: string; alt: string }[] };
+// `slot` = shown in a paid placement: it always carries the Sponsored label (FEAT-02, no switch) and its clicks are counted
+export default function BusinessCard({ b, i = 0, slot }: { b: B; i?: number; slot?: string }) {
   const cover = b.photos[0];
   return (
-    <Link href={`/business/${b.slug}`} className="group rise lift block overflow-hidden rounded-[1.5rem] border border-gray-200/80 bg-white" style={{ "--i": i } as React.CSSProperties}>
+    <Link href={`/business/${b.slug}`} {...(slot && { "data-track": "placement_click", "data-bid": b.id, "data-slot": slot })}
+      className={`group rise lift block overflow-hidden rounded-[1.5rem] border bg-white ${slot ? "border-amber-300/80" : "border-gray-200/80"}`} style={{ "--i": i } as React.CSSProperties}>
       <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
         {cover
           ? <img src={photoUrl(cover.file, true)} alt={cover.alt} loading="lazy" className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]" />
           : <Ridges seed={b.slug} className="size-full transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]" />}
         <span className="absolute top-3 left-3 rounded-full border border-white/50 bg-white/80 px-2.5 py-1 text-xs font-medium text-gray-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur">{b.category.name}</span>
-        {b.plan === "premium" && <span className="absolute top-3 right-3 rounded-full bg-ink/85 px-2.5 py-1 font-mono text-[10px] tracking-widest text-white uppercase">Featured</span>}
+        <span className="absolute top-3 right-3 flex gap-1.5"><Badges b={b} sponsored={!!slot} /></span>
       </div>
       <div className="space-y-2 p-5">
         <div className="flex items-start justify-between gap-3">
@@ -31,6 +33,16 @@ export default function BusinessCard({ b, i = 0 }: { b: B; i?: number }) {
     </Link>
   );
 }
+
+// FEAT-01/PROF-06 badges. Sponsored = paid placement; Premium = Business or Premium plan; Recommended = editorial, never sold
+export const Badges = ({ b, sponsored = false }: { b: { plan: string; recommended: boolean }; sponsored?: boolean }) => {
+  const pill = "rounded-full px-2.5 py-1 font-mono text-[10px] tracking-widest uppercase";
+  return <>
+    {sponsored && <span className={`${pill} bg-amber-100 text-amber-900`}>Sponsored</span>}
+    {b.recommended && <span className={`${pill} bg-pine-700 text-white`} title="Picked by the YatraKhoj team. Never paid for.">Recommended</span>}
+    {(b.plan === "premium" || b.plan === "business") && <span className={`${pill} bg-ink/85 text-white`}>Premium</span>}
+  </>;
+};
 
 export const Stars = ({ b }: { b: { rating: number; reviewCount: number } }) =>
   b.reviewCount

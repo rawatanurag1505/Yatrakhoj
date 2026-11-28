@@ -24,7 +24,7 @@ export default function Track({ events }: { events?: In[] }) {
     if (events) return;
     const onClick = (ev: MouseEvent) => {
       const el = (ev.target as HTMLElement).closest<HTMLElement>("[data-track]");
-      if (el) track([{ type: el.dataset.track!, businessId: Number(el.dataset.bid) || undefined, props: { page: location.pathname.split("/")[1] || "home" } }]);
+      if (el) track([{ type: el.dataset.track!, businessId: Number(el.dataset.bid) || undefined, props: { page: location.pathname.split("/")[1] || "home", ...(el.dataset.slot && { slot: el.dataset.slot }) } }]);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
