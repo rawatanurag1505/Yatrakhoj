@@ -27,7 +27,9 @@ async function main() {
   const status = (referredId: number) => db.referral.findUniqueOrThrow({ where: { referredId } }).then((r) => r.status);
   try {
     const owner = await db.user.create({ data: { mobile: `73${TAG.padEnd(8, "0").slice(0, 8)}` } }); users.push(owner.id);
-    const a = await mk("a", { plan: "starter", expires: new Date(Date.now() + 100 * DAY) }), b = await mk("b"), same = await mk("same", { ownerId: owner.id }), mine = await mk("mine", { ownerId: owner.id });
+    const refOwner = await db.user.create({ data: { mobile: `74${TAG.padEnd(8, "0").slice(0, 8)}` } }); users.push(refOwner.id);
+    await db.optIn.create({ data: { mobile: refOwner.mobile, channel: "whatsapp", purpose: "alerts", source: "admin" } });
+    const a = await mk("a", { ownerId: refOwner.id, plan: "starter", expires: new Date(Date.now() + 100 * DAY) }), b = await mk("b"), same = await mk("same", { ownerId: owner.id }), mine = await mk("mine", { ownerId: owner.id });
 
     // a code is made once and stays
     const code = await ensureCode(a.id);
@@ -49,6 +51,9 @@ async function main() {
     assert.equal(await status(b.id), "earned");
     await pay(b.id, "starter");
     assert.equal(await db.referral.count({ where: { referrerId: a.id } }), 1);
+    // the referrer is told once (fire-and-forget after the payment, so give it a moment)
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(await db.notification.count({ where: { mobile: refOwner.mobile, event: "referral", status: "sent" } }), 1, "one message, not one per payment");
     // a business that has already paid can't take a code any more
     assert.equal(err(await applyReferralCode(b.id, code)), "A referral code is already applied.");
     assert.equal(err(await applyReferralCode((await mk("late")).id, code)), null);
@@ -97,6 +102,8 @@ async function main() {
     await db.invoice.deleteMany({ where: { payment: { businessId: { in: ids } } } });
     await db.payment.deleteMany({ where: { businessId: { in: ids } } });
     await db.business.deleteMany({ where: { id: { in: ids } } });
+    await db.notification.deleteMany({ where: { event: "referral", mobile: { startsWith: "74" }, dedupe: { startsWith: "referral:" } } });
+    await db.optIn.deleteMany({ where: { mobile: { in: (await db.user.findMany({ where: { id: { in: users } }, select: { mobile: true } })).map((u) => u.mobile) } } });
     await db.user.deleteMany({ where: { id: { in: users } } });
     await db.coupon.deleteMany({ where: { code: `RC${TAG}`.toUpperCase() } });
   }

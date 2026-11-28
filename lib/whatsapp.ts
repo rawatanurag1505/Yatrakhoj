@@ -7,6 +7,7 @@ const SITE = () => process.env.SITE_URL ?? "http://localhost:3000";
 export const WA_TEMPLATES = {
   yk_new_enquiry: { category: "UTILITY", text: (v: string[]) => `YatraKhoj: new enquiry from ${v[0]} for ${v[1]}. Open: ${SITE()}/enquiries` },
   yk_renewal: { category: "UTILITY", text: (v: string[]) => `YatraKhoj: your ${v[0]} plan for ${v[1]} ends in ${v[2]} day(s). Renew: ${SITE()}/dashboard/${v[3]}/billing` },
+  yk_referral: { category: "UTILITY", text: (v: string[]) => `YatraKhoj: ${v[0]} paid for a plan using your referral code, so you now have a renewal credit. See it: ${SITE()}/dashboard/${v[1]}/billing` },
   yk_update: { category: "MARKETING", text: (v: string[]) => `YatraKhoj update: ${v[0]}` },
 } as const;
 export type WaTemplate = keyof typeof WA_TEMPLATES;

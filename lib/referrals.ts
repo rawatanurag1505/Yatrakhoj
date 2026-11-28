@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { MIN_CHARGE } from "./coupons";
 import { db } from "./db";
+import { alertOwner } from "./notifications";
 
 export const REFERRAL_PCT = 10, MAX_CREDITS = 3;
 const PAID = ["paid", "partially_refunded", "refunded"];
@@ -53,3 +54,13 @@ export async function settleReferrals(tx: Prisma.TransactionClient, p: { id: num
     await tx.referral.updateMany({ where: { referredId: p.businessId, status: "pending" }, data: { status: "earned", earnedAt: new Date() } });
 }
 
+
+// Tells the referrer their credit is ready. Safe to call after every paid payment: the dedupe key is the referral, so it goes out once.
+export async function notifyReferrer(paymentId: number) {
+  const p = await db.payment.findUnique({ where: { id: paymentId }, select: { businessId: true } });
+  const r = p && (await db.referral.findFirst({ where: { referredId: p.businessId, status: { in: ["earned", "used"] } } }));
+  if (!r) return;
+  const referred = await db.business.findUnique({ where: { id: r.referredId }, select: { name: true } });
+  await alertOwner(r.referrerId, "referral", String(r.id), { template: "yk_referral", vars: [referred?.name ?? "A business", r.referrerId] },
+    { title: "Referral credit earned", body: `${referred?.name ?? "A business"} paid for a plan with your code: ${REFERRAL_PCT}% off a renewal.`, url: `/dashboard/${r.referrerId}/billing` });
+}

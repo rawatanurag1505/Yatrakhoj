@@ -4,7 +4,7 @@ import { db } from "./db";
 import { applyCoupon } from "./coupons";
 import { sendSms } from "./notify";
 import { alertOwner } from "./notifications";
-import { referralDiscount, settleReferrals } from "./referrals";
+import { notifyReferrer, referralDiscount, settleReferrals } from "./referrals";
 import { weeklySummary } from "./summary";
 import { checkSocial } from "./social";
 import { verificationJob } from "./verification";
@@ -86,7 +86,7 @@ const fy = (d: Date) => { const y = d.getMonth() >= 3 ? d.getFullYear() : d.getF
 // PAY-03/04/08: the only way a plan becomes active. Idempotent: the webhook, the checkout callback and the daily
 // reconciliation can all call it for the same payment; only the first one activates and issues an invoice.
 export async function activate(paymentId: number, set: { razorpayPaymentId?: string; approvedById?: number } = {}) {
-  return db.$transaction(async (tx) => {
+  const issued = await db.$transaction(async (tx) => {
     const claimed = await tx.payment.updateMany({ where: { id: paymentId, status: { in: ["created", "failed", "pending_approval"] } }, data: { ...set, status: "paid", paidAt: new Date(), failureReason: null } });
     if (!claimed.count) return null;
     const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { business: true } });
@@ -107,6 +107,8 @@ export async function activate(paymentId: number, set: { razorpayPaymentId?: str
     };
     return tx.invoice.update({ where: { id: inv.id }, data: { number, data: JSON.stringify(data) } });
   });
+  if (issued) notifyReferrer(paymentId).catch(() => {}); // PAY-16: never holds up the payment
+  return issued;
 }
 
 // --- Razorpay, over plain fetch -------------------------------------------------------------
