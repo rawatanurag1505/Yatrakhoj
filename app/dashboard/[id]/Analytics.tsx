@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, DownloadSimple, LockSimple } from "@phosphor-icons/react/dist/ssr";
 import { PERIODS, range, summary, type Period } from "@/lib/analytics";
-import { benchmarks, MIN_PEERS, type Row } from "@/lib/benchmarks";
+import { benchmarks, fmtRate as pc, MIN_PEERS, type Row } from "@/lib/benchmarks";
 
 
 // DASH-02 counts for every plan; ANL-05/07 (trend, previous-period change, lead sources, CSV) are Premium (ANL-08)
@@ -104,7 +104,6 @@ function Trend({ rows, from, to }: { rows: [string, number][]; from: string; to:
 }
 
 // ANL-06: your rates against the median of similar listings. Peers are never named.
-const pc = (n: number) => `${(n * 100).toFixed(n < 0.1 ? 1 : 0)}%`;
 const VERDICT = { above: "text-pine-700", "in line": "text-gray-600", below: "text-amber-700" } as const;
 function Benchmarks({ rows }: { rows: Row[] }) {
   return (

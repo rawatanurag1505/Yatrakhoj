@@ -47,7 +47,7 @@ async function flow() {
   const src = await db.business.findFirstOrThrow();
   const admin = await db.user.findFirstOrThrow({ where: { isAdmin: true } });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id: _id, slug, claimToken, ...rest } = src;
+  const { id: _id, slug, claimToken, referralCode, autoRenewSubId, ...rest } = src;
   const b = await db.business.create({ data: { ...rest, slug: `pay-check-${Date.now()}`, plan: "free", planExpiresAt: null, remindersSent: "" } });
   try {
     assert.ok("error" in (await createPayment(b.id, "starter", "upi", admin.id, "BADGSTIN")));

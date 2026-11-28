@@ -11,7 +11,7 @@ const err = (r: unknown) => ("error" in (r as object) ? (r as { error: string })
 async function main() {
   const src = await db.business.findFirstOrThrow(), admin = await db.user.findFirstOrThrow({ where: { isAdmin: true } });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id: _id, slug, claimToken, ...rest } = src;
+  const { id: _id, slug, claimToken, referralCode, autoRenewSubId, ...rest } = src;
   const mk = (n: number) => db.business.create({ data: { ...rest, slug: `coupon-check-${Date.now()}-${n}`, plan: "free", planExpiresAt: null, remindersSent: "" } });
   const [b1, b2, b3] = [await mk(1), await mk(2), await mk(3)];
   const coupon = (code: string, o: Partial<{ kind: string; value: number; maxUses: number; startsAt: Date; endsAt: Date; plans: string; enabled: boolean }> = {}) =>

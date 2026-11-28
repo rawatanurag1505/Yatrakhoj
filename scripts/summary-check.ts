@@ -18,7 +18,7 @@ async function main() {
 
   const src = await db.business.findFirstOrThrow();
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id: _id, slug, claimToken, ownerId, ...rest } = src;
+  const { id: _id, slug, claimToken, ownerId, referralCode, autoRenewSubId, ...rest } = src;
   const u = await db.user.create({ data: { mobile: M, email: `owner${TAG}@example.com` } });
   const b = await db.business.create({ data: { ...rest, ownerId: u.id, slug: `summary-check-${TAG}`, plan: "premium", planExpiresAt: new Date(monday.getTime() + 90 * 86400_000), remindersSent: "" } });
   try {
@@ -49,9 +49,10 @@ async function main() {
     assert.ok(!(await weeklySummary(new Date(monday.getTime() + 7 * 86400_000))).length);
 
     // the text carries the numbers and the two links
-    const e = await summaryText({ id: b.id, name: "Test Stay" });
+    const e = await summaryText({ id: b.id, categoryId: b.categoryId, name: "Test Stay" });
     assert.match(e.subject, /Test Stay/);
     assert.match(e.text, /Profile views: \d+ \(/);
+    assert.ok(!e.text.includes("How you compare"), "no qualifying peers: no comparison is shown");
     assert.ok(e.text.includes(`/dashboard/${b.id}#analytics`) && e.text.includes("/dashboard/notifications"));
     console.log("summary-check: all passed");
   } finally {

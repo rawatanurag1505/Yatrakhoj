@@ -11,6 +11,8 @@ const RATES = [
   ["view_to_enquiry", "Profile view to enquiry", "profile_view", "enquiry"],
 ] as const;
 
+export const fmtRate = (n: number) => `${(n * 100).toFixed(n < 0.1 ? 1 : 0)}%`;
+
 export type Verdict = "above" | "in line" | "below";
 export type Row = { key: string; label: string; you: number | null; median: number | null; ahead: number | null; verdict: Verdict | null };
 

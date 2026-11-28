@@ -26,7 +26,7 @@ async function main() {
   try {
     for (const p of ["today", "7d", "30d", "90d"] as const) {
       const s = objects(await analyticsPdf({ ...b, name: `Bob's (test) ${tag}` }, p));
-      assert.ok(s.includes("Bob's \\(test\\)") && s.includes("Profile views") && s.includes("Where enquiries came from"), p);
+      assert.ok(s.includes("Bob's \\(test\\)") && s.includes("Profile views") && s.includes("Where enquiries came from") && s.includes("How you compare with similar listings"), p);
     }
     console.log("report-check: all passed");
   } finally { await db.event.delete({ where: { id: ev.id } }); }

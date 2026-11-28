@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { benchmarks, MIN_PEERS, rank } from "../lib/benchmarks";
 import { istDay } from "../lib/analytics";
 import { db } from "../lib/db";
+import { analyticsPdf } from "../lib/report";
+import { summaryText } from "../lib/summary";
 
 const TAG = Date.now().toString(36), day = istDay(Date.now()), r = { from: day, to: day };
 
@@ -20,7 +22,7 @@ async function main() {
 
   const src = await db.business.findFirstOrThrow();
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id: _id, slug, claimToken, ...rest } = src;
+  const { id: _id, slug, claimToken, referralCode, autoRenewSubId, ...rest } = src;
   const cat = await db.category.create({ data: { slug: `bench-${TAG}`, name: "Bench", groupName: "Stay" } }), other = await db.category.create({ data: { slug: `bench2-${TAG}`, name: "Bench2", groupName: "Stay" } });
   const ids: number[] = [];
   const mk = async (n: number, o: { categoryId?: number; status?: string; views: number; wa: number; search?: number }) => {
@@ -44,6 +46,12 @@ async function main() {
     assert.equal(by.search_to_view.you, 0.5, "100 views / 200 impressions");
     assert.equal(by.search_to_view.median, null, "no peer has impressions: nothing to compare with");
     assert.equal(by.view_to_enquiry.you, 0, "a real zero is shown as 0, not hidden");
+
+    // the same comparison reaches the weekly email and the PDF
+    const mail = (await summaryText({ id: me.id, categoryId: me.categoryId, name: "Me" })).text;
+    assert.ok(mail.includes("Profile view to WhatsApp click: 20% against 6.0% for similar listings (above)"), mail);
+    const doc = (await analyticsPdf({ ...me, destination: { name: "X" } }, "7d")).toString("latin1");
+    assert.ok(doc.includes("median 6.0%") && doc.includes("above, ahead of 100%"));
 
     // drop below the peer minimum: the comparison disappears rather than exposing a few listings
     await db.business.update({ where: { id: ids[5] }, data: { status: "pending" } });

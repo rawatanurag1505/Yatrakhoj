@@ -12,7 +12,7 @@ async function main() {
   delete process.env.RAZORPAY_KEY_ID; // keeps dailyJob's reconciliation (network) off
   const src = await db.business.findFirstOrThrow(), plan = await db.plan.findUniqueOrThrow({ where: { key: "starter" } });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id: _id, slug, claimToken, ...rest } = src;
+  const { id: _id, slug, claimToken, referralCode, autoRenewSubId, ...rest } = src;
   const exp = new Date(Date.now() + 2 * DAY), sub = `sub_${TAG}`;
   const b = await db.business.create({ data: { ...rest, slug: `autorenew-check-${TAG}`, plan: "starter", planExpiresAt: exp, remindersSent: "", autoRenewSubId: sub, autoRenewPlan: "starter", autoRenewStatus: "created" } });
   const status = async () => (await db.business.findUniqueOrThrow({ where: { id: b.id } }));

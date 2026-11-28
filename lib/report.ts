@@ -1,11 +1,12 @@
 // ANL-07: one-page PDF of the Performance section, from the same summary() the dashboard and CSV use.
 import { PERIODS, range, summary, type Period } from "./analytics";
+import { benchmarks, fmtRate } from "./benchmarks";
 import { A4, pdf, type Op } from "./pdf";
 
 const M = 50, pct = (n: number, before: number) => (before ? `${n >= before ? "+" : "-"}${Math.abs(Math.round(((n - before) / before) * 100))}%` : n ? "new" : "-");
 
-export async function analyticsPdf(b: { id: number; name: string; plan: string; planExpiresAt: Date | null; destination: { name: string } }, period: Period) {
-  const s = await summary(b.id, period, true), ops: Op[] = [];
+export async function analyticsPdf(b: { id: number; categoryId: number; name: string; plan: string; planExpiresAt: Date | null; destination: { name: string } }, period: Period) {
+  const [s, bench] = await Promise.all([summary(b.id, period, true), benchmarks(b, range(PERIODS[period]))]), ops: Op[] = [];
   const text = (x: number, y: number, t: string, size = 10, bold = false, gray = 0) => ops.push({ t: "text", x, y, s: t, size, bold, gray });
   const line = (y: number) => ops.push({ t: "rect", x: M, y, w: A4.w - 2 * M, h: 0.5, gray: 0.75 });
   let y = A4.h - 60;
@@ -19,6 +20,12 @@ export async function analyticsPdf(b: { id: number; name: string; plan: string; 
 
   y -= 14; text(M, y, "Where enquiries came from", 11, true); y -= 16;
   if (s.sources.length) for (const [src, n] of s.sources.slice(0, 8)) { text(M, y, `${src}`, 10); text(330, y, `${n}`, 10, true); y -= 15; } else { text(M, y, "No enquiries in this period.", 10, false, 0.35); y -= 15; }
+
+  // ANL-06: against the median of similar listings; only rows with enough peers are shown, so nothing is traceable to one business
+  y -= 14; text(M, y, "How you compare with similar listings", 11, true); y -= 16;
+  const shown = bench.filter((r) => r.verdict);
+  if (shown.length) for (const r of shown) { text(M, y, r.label, 10); text(330, y, fmtRate(r.you!), 10, true); text(420, y, `median ${fmtRate(r.median!)}`, 10); text(490, y, `${r.verdict}, ahead of ${r.ahead}%`, 10); y -= 15; }
+  else { text(M, y, "Not enough similar listings with traffic yet.", 10, false, 0.35); y -= 15; }
 
   // profile views per day: one bar a day, scaled to the busiest day
   const from = range(Math.max(s.days, 7)).from, days: string[] = [], m = new Map(s.trend);
