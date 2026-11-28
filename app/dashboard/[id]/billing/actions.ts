@@ -1,7 +1,9 @@
 "use server";
 import { startAutoRenew, stopAutoRenew } from "@/lib/autorenew";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { activate, createPayment, razorpayKeyId, razorpayReady, rzp, verifyCheckout } from "@/lib/payments";
+import { applyReferralCode } from "@/lib/referrals";
 import { currentUser, ownBusinesses } from "@/lib/session";
 
 // Billing is owner-only (RBAC-06): ownBusinesses(user) without a permission excludes staff
@@ -56,4 +58,12 @@ export async function confirmAutoRenew(subscriptionId: string, paymentId: string
 export async function disableAutoRenew(businessId: number) {
   if (!(await ownedBusiness(businessId))) return { error: "Not allowed." };
   try { await stopAutoRenew(businessId); return { ok: true }; } catch (e) { return { error: (e as Error).message }; }
+}
+
+// PAY-16: a new business enters another business's referral code before its first plan
+export async function enterReferral(f: FormData) {
+  const id = Number(f.get("id")), o = await ownedBusiness(id);
+  if (!o) return;
+  const r = await applyReferralCode(id, String(f.get("code") ?? ""));
+  redirect(`/dashboard/${id}/billing?msg=${encodeURIComponent(r.error ?? "Referral code applied. The business that referred you is rewarded once your first plan is paid.")}`);
 }

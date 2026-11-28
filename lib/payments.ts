@@ -4,6 +4,7 @@ import { db } from "./db";
 import { applyCoupon } from "./coupons";
 import { sendSms } from "./notify";
 import { alertOwner } from "./notifications";
+import { referralDiscount, settleReferrals } from "./referrals";
 import { weeklySummary } from "./summary";
 import { checkSocial } from "./social";
 import { verificationJob } from "./verification";
@@ -70,9 +71,12 @@ export async function createPayment(businessId: number, planKey: string, method:
     if ("error" in c) return c;
     ({ couponId, discountPaise } = c); amountPaise -= discountPaise;
   }
+  // PAY-16: a renewal with no coupon takes the referrer's unused credits
+  let referralCredits = 0;
+  if (!couponId && q.kind === "renewal") { const r = await referralDiscount(businessId, amountPaise); referralCredits = r.credits; discountPaise = r.discountPaise; amountPaise -= discountPaise; }
   const { tax } = gstSplit(amountPaise, buyerState(gstin));
   const payment = await db.payment.create({
-    data: { businessId, plan: planKey, kind: q.kind, amountPaise, couponId, discountPaise, taxPaise: tax, totalPaise: amountPaise + tax, customerGstin: gstin, method, createdById, status: method === "razorpay" ? "created" : "pending_approval", reference: extra.reference, proof: extra.proof },
+    data: { businessId, plan: planKey, kind: q.kind, amountPaise, couponId, discountPaise, referralCredits, taxPaise: tax, totalPaise: amountPaise + tax, customerGstin: gstin, method, createdById, status: method === "razorpay" ? "created" : "pending_approval", reference: extra.reference, proof: extra.proof },
   });
   return { payment } as const;
 }
@@ -89,6 +93,7 @@ export async function activate(paymentId: number, set: { razorpayPaymentId?: str
     const plan = await tx.plan.findUniqueOrThrow({ where: { key: p.plan } });
     const b = p.business, now = new Date();
     await tx.business.update({ where: { id: b.id }, data: { plan: p.plan, planExpiresAt: newExpiry(b, p.kind, plan.months, now), remindersSent: "" } });
+    await settleReferrals(tx, p); // PAY-16
     await tx.prospect.updateMany({ where: { businessId: b.id, stage: { not: "paid" } }, data: { stage: "paid", followUpAt: null } }); // CRM-02: Paid is set here, never by hand
 
     const state = buyerState(p.customerGstin), split = gstSplit(p.amountPaise, state);
@@ -97,7 +102,7 @@ export async function activate(paymentId: number, set: { razorpayPaymentId?: str
     const data = {
       seller: seller(), buyer: { name: b.name, owner: b.ownerName, address: b.address, gstin: p.customerGstin, stateCode: state },
       line: { description: `${plan.name} listing plan, ${p.kind === "upgrade" ? "upgrade for the rest of the current term" : `${plan.months} months`}`, sac: seller().sac, taxable: p.amountPaise },
-      ...(p.couponId ? { discount: { code: (await tx.coupon.findUnique({ where: { id: p.couponId } }))?.code ?? "", paise: p.discountPaise } } : {}),
+      ...(p.couponId ? { discount: { code: (await tx.coupon.findUnique({ where: { id: p.couponId } }))?.code ?? "", paise: p.discountPaise } } : p.referralCredits ? { discount: { code: "REFERRAL", paise: p.discountPaise } } : {}),
       ...split, total: p.totalPaise, method: p.method, reference: set.razorpayPaymentId ?? p.razorpayPaymentId ?? p.reference,
     };
     return tx.invoice.update({ where: { id: inv.id }, data: { number, data: JSON.stringify(data) } });
@@ -135,7 +140,7 @@ export async function refund(paymentId: number, amountPaise: number) {
   const refundedPaise = p.refundedPaise + amountPaise, full = refundedPaise >= p.totalPaise;
   await db.$transaction([
     db.payment.update({ where: { id: p.id }, data: { refundedPaise, status: full ? "refunded" : "partially_refunded" } }),
-    ...(full ? [db.business.update({ where: { id: p.businessId }, data: { plan: "free", planExpiresAt: null, remindersSent: "" } })] : []),
+    ...(full ? [db.business.update({ where: { id: p.businessId }, data: { plan: "free", planExpiresAt: null, remindersSent: "" } }), db.referral.updateMany({ where: { referredId: p.businessId, status: "earned" }, data: { status: "void" } })] : []),
   ]);
 }
 

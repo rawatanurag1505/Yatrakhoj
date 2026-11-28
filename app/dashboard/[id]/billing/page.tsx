@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { buyerState, GRACE_DAYS, gstSplit, MANDATE_LIVE, quote, razorpayReady, rupees } from "@/lib/payments";
 import { applyCoupon, describe, normalize } from "@/lib/coupons";
+import { ensureCode, MAX_CREDITS, referralDiscount, REFERRAL_PCT } from "@/lib/referrals";
 import { ownBusinesses, requireUser } from "@/lib/session";
 import AutoRenew from "./AutoRenew";
+import { enterReferral } from "./actions";
 import PayButton from "./PayButton";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Billing", robots: { index: false, follow: false } };
@@ -23,6 +25,11 @@ export default async function Billing({ params, searchParams }: { params: Promis
   if (code) for (const p of plans) { const q = quote(b, p, current); if (!("error" in q)) applied.set(p.key, await applyCoupon(code, { businessId: b.id, planKey: p.key, amountPaise: q.amountPaise })); }
   const good = [...applied.values()].find((a) => "couponId" in a), bad = [...applied.values()].find((a) => "error" in a);
   const couponRow = code ? await db.coupon.findUnique({ where: { code } }) : null;
+  // PAY-16
+  const refCode = await ensureCode(b.id), refDisc = new Map<string, number>();
+  const [earned, referredBy] = await Promise.all([db.referral.count({ where: { referrerId: b.id, status: "earned" } }), db.referral.findUnique({ where: { referredId: b.id } })]);
+  const everPaid = b.payments.some((p) => ["paid", "partially_refunded", "refunded"].includes(p.status));
+  for (const p of plans) { const q = quote(b, p, current); if (!("error" in q) && q.kind === "renewal") refDisc.set(p.key, (await referralDiscount(b.id, q.amountPaise)).discountPaise); }
   const exp = b.planExpiresAt, now = Date.now();
   const inGrace = exp && exp.getTime() < now;
   const daysLeft = exp ? Math.ceil((exp.getTime() - now) / 86400_000) : 0;
@@ -50,6 +57,17 @@ export default async function Billing({ params, searchParams }: { params: Promis
         </section>
       )}
 
+      {/* PAY-16 */}
+      <section className="space-y-2 text-sm">
+        <h2 className="text-xl font-semibold tracking-tight">Referrals</h2>
+        <p>Your referral code: <b className="font-mono text-base">{refCode}</b>. When a new business enters it before its first plan and pays, you get {REFERRAL_PCT}% off a renewal (up to {MAX_CREDITS} credits at a time). Credits ready: <b>{earned}</b>.</p>
+        {referredBy ? <p className="text-gray-600">A referral code is applied to this listing.</p> : !everPaid && (
+          <form action={enterReferral} className="field max-w-xs"><input type="hidden" name="id" value={b.id} />
+            <label htmlFor="ref" className="label">Referral code from another business <span className="font-normal text-gray-500">(optional, before your first plan)</span></label>
+            <div className="flex gap-2"><input id="ref" name="code" maxLength={20} className="input font-mono uppercase" /><button className="btn h-10 border border-gray-300 bg-white px-4">Use</button></div></form>
+        )}
+      </section>
+
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">Choose a plan</h2>
         <div className="field max-w-xs"><label htmlFor="gstin" className="label">GSTIN for the invoice <span className="font-normal text-gray-500">(optional)</span></label>
@@ -61,7 +79,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {plans.filter((p) => p.pricePaise > 0).map((p) => {
             const q = quote(b, p, current);
-            const a = applied.get(p.key), disc = a && "couponId" in a ? a.discountPaise : 0, net = "error" in q ? 0 : q.amountPaise - disc;
+            const a = applied.get(p.key), cdisc = a && "couponId" in a ? a.discountPaise : 0, disc = cdisc || (refDisc.get(p.key) ?? 0), net = "error" in q ? 0 : q.amountPaise - disc;
             const tax = "error" in q ? 0 : gstSplit(net, buyerState(null)).tax;
             return (
               <div key={p.key} className={`flex flex-col gap-4 rounded-[1.5rem] border bg-white p-6 ${p.key === b.plan ? "border-pine-600 ring-4 ring-pine-100" : "border-gray-200/80"}`}>
@@ -70,8 +88,8 @@ export default async function Billing({ params, searchParams }: { params: Promis
                 {"error" in q ? <p className="text-xs text-gray-500">{q.error}</p> : (
                   <>
                     <p className="flex-1 text-xs leading-relaxed text-gray-600">{q.kind === "upgrade" ? "Upgrade, pro-rated for your remaining term" : q.kind === "renewal" ? "Renewal: adds a full term after your current expiry" : "Starts today"}
-                      <br />{disc > 0 && <><span className="font-mono text-gray-500 line-through">{rupees(q.amountPaise)}</span> <span className="font-mono">-{rupees(disc)} ({code})</span><br /></>}<span className="font-mono">{rupees(net)} + {rupees(tax)} GST</span><br />Pay today <b className="font-mono text-ink">{rupees(net + tax)}</b></p>
-                    {razorpayReady() && <PayButton businessId={b.id} plan={p.key} coupon={disc > 0 ? code : ""} label={q.kind === "renewal" ? "Renew" : q.kind === "upgrade" ? "Upgrade" : "Buy"} />}
+                      <br />{disc > 0 && <><span className="font-mono text-gray-500 line-through">{rupees(q.amountPaise)}</span> <span className="font-mono">-{rupees(disc)} ({cdisc ? code : "referral credit"})</span><br /></>}<span className="font-mono">{rupees(net)} + {rupees(tax)} GST</span><br />Pay today <b className="font-mono text-ink">{rupees(net + tax)}</b></p>
+                    {razorpayReady() && <PayButton businessId={b.id} plan={p.key} coupon={cdisc > 0 ? code : ""} label={q.kind === "renewal" ? "Renew" : q.kind === "upgrade" ? "Upgrade" : "Buy"} />}
                   </>
                 )}
               </div>

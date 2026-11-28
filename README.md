@@ -25,3 +25,5 @@
 **Category benchmarks (ANL-06):** Premium dashboards compare three conversion rates with the median of other approved listings in the same category and period (`lib/benchmarks.ts`). Shown only when 5+ peers each have 20+ in the rate's denominator; peers are never named.
 
 **Weekly email summary (ANL-07):** owners add and confirm an email on `/dashboard/notifications` and tick the weekly summary. The daily job sends it on Mondays (IST) for each Premium listing they own (`lib/summary.ts`). Email goes through Resend: set `RESEND_API_KEY` and `EMAIL_FROM` (a verified domain). Without a key it is logged in dev and errors in production.
+
+**Referral discount (PAY-16):** each business has a referral code on its billing page. A new business enters it before its first plan; when that first plan is paid, the referrer earns a credit worth 10% off a later renewal (max 3 credits at a time, not stacked with a coupon). See `lib/referrals.ts`.

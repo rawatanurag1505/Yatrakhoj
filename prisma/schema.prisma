@@ -55,6 +55,7 @@ model Business {
   plan          String      @default("free") // free|starter|growth|business|premium; what features read
   planExpiresAt DateTime?   // PAY-04/06: features stay through a 7-day grace period, then the daily job sets plan = free
   remindersSent String      @default("") // PAY-05: e.g. "30,15" for the current term
+  referralCode    String?   @unique // PAY-16: shared with other businesses, made the first time the billing page is opened
   autoRenewSubId  String?   @unique // PAY-15: Razorpay subscription
   autoRenewPlan   String?
   autoRenewStatus String    @default("") // created|authenticated|active|halted|cancelled|completed
@@ -225,6 +226,7 @@ model Payment {
   refundedPaise     Int       @default(0)
   couponId          Int?      // PAY-14: amountPaise is already net of discountPaise (list price = amountPaise + discountPaise)
   discountPaise     Int       @default(0)
+  referralCredits   Int       @default(0) // PAY-16: referral credits this renewal used (discountPaise includes them); spent when it is paid
   createdById       Int       // who started it: owner, or sales for offline
   approvedById      Int?      // offline: admin who approved
   createdAt         DateTime  @default(now())
@@ -528,4 +530,17 @@ model TripItem {
   refId     Int      // Business.id or Destination.id; no relation, an item whose listing was removed shows as unavailable
   createdAt DateTime @default(now())
   @@unique([tripId, kind, refId])
+}
+
+// PAY-16: one row per referred business. pending (code entered) -> earned (its first plan was paid) -> used (a renewal took the credit) | void (that payment was refunded)
+model Referral {
+  id            Int       @id @default(autoincrement())
+  referrerId    Int
+  referredId    Int       @unique
+  status        String    @default("pending")
+  usedPaymentId Int?
+  createdAt     DateTime  @default(now())
+  earnedAt      DateTime?
+
+  @@index([referrerId, status])
 }
