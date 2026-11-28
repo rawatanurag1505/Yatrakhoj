@@ -3,6 +3,7 @@ import { z } from "zod";
 import { attributed, CMP_COOKIE } from "@/lib/analytics";
 import { db } from "@/lib/db";
 import { waUrl } from "@/lib/enquiry";
+import { getLang } from "@/lib/lang";
 
 const Body = z.object({
   businessId: z.number().int(), name: z.string().min(1).max(80),
@@ -29,5 +30,5 @@ export async function POST(req: Request) {
     data: { ref: "YK" + Date.now().toString(36).toUpperCase(), businessId, name, mobile, details: JSON.stringify(details), source,
       campaignId: cmp?.businessId === businessId ? cmp.id : null },
   }));
-  return Response.json({ ref: e.ref, url: waUrl(biz, { name, ref: e.ref, details }) });
+  return Response.json({ ref: e.ref, url: waUrl(biz, { name, ref: e.ref, details, lang: await getLang() }) });
 }

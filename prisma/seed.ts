@@ -12,11 +12,15 @@ const cats = [
   ["Trek Operators", "Travel"], ["Local Guides", "Travel"], ["Restaurants", "Food"],
 ] as const;
 
+// Hindi names for the seed data. Reviewed by a native speaker? Not yet: have one check these before launch.
+const hiDest: Record<string, string> = { Kedarnath: "केदारनाथ", Tungnath: "तुंगनाथ", Madhmaheswar: "मद्महेश्वर", Chopta: "चोपता", Ukhimath: "ऊखीमठ" };
+const hiCat: Record<string, string> = { Hotels: "होटल", Homestays: "होमस्टे", Camps: "कैंप", Taxi: "टैक्सी", "Trek Operators": "ट्रेक ऑपरेटर", "Local Guides": "स्थानीय गाइड", Restaurants: "रेस्टोरेंट" };
+
 async function main() {
   for (const [name, lat, lng] of dests)
-    await db.destination.upsert({ where: { slug: slug(name) }, update: {}, create: { slug: slug(name), name, lat, lng, overview: `${name} is a key stop on the Himalayan yatra circuit.` } });
+    await db.destination.upsert({ where: { slug: slug(name) }, update: { nameHi: hiDest[name], overviewHi: hiDest[name] && `${hiDest[name]} हिमालयी यात्रा मार्ग का एक प्रमुख पड़ाव है।` }, create: { slug: slug(name), name, nameHi: hiDest[name], overviewHi: hiDest[name] && `${hiDest[name]} हिमालयी यात्रा मार्ग का एक प्रमुख पड़ाव है।`, lat, lng, overview: `${name} is a key stop on the Himalayan yatra circuit.` } });
   for (const [name, groupName] of cats)
-    await db.category.upsert({ where: { slug: slug(name) }, update: {}, create: { slug: slug(name), name, groupName } });
+    await db.category.upsert({ where: { slug: slug(name) }, update: { nameHi: hiCat[name] }, create: { slug: slug(name), name, nameHi: hiCat[name], groupName } });
 
   const d = Object.fromEntries((await db.destination.findMany()).map((x) => [x.slug, x.id]));
   const c = Object.fromEntries((await db.category.findMany()).map((x) => [x.slug, x.id]));

@@ -11,6 +11,8 @@ import Ridges from "@/components/Ridges";
 import Track from "@/components/Track";
 import { db } from "@/lib/db";
 import { fieldsFor } from "@/lib/enquiry";
+import { getLang } from "@/lib/lang";
+import { nm, tr } from "@/lib/i18n";
 import { photoUrl } from "@/lib/photos";
 import { aspectsFor, MAX_REVIEW_PHOTOS } from "@/lib/reviews";
 import { currentUser, permsFor } from "@/lib/session";
@@ -48,6 +50,7 @@ const StarRow = ({ n, size = 14 }: { n: number; size?: number }) => (
 export default async function Profile({ params, searchParams }: P) {
   const [b, user, sp] = await Promise.all([params.then((p) => load(p.slug)), currentUser(), searchParams]);
   if (!b) notFound();
+  const lang = await getLang();
   const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.name + " " + b.destination.name)}`;
   const mine = user && (await db.review.findUnique({ where: { businessId_userId: { businessId: b.id, userId: user.id } } }));
   const can = user ? await permsFor(user, b) : new Set();
@@ -63,7 +66,7 @@ export default async function Profile({ params, searchParams }: P) {
   const dist = [5, 4, 3, 2, 1].map((s) => [s, b.reviews.filter((r) => r.rating === s).length] as const);
   const [cover, ...gallery] = b.photos;
   const side = gallery.slice(0, 2), more = gallery.slice(2);
-  const crumbs: [string, string][] = [["Home", "/"], [b.destination.name, `/${b.destination.slug}`], [b.category.name, `/${b.destination.slug}/${b.category.slug}`], [b.name, `/business/${b.slug}`]];
+  const crumbs: [string, string][] = [[tr(lang, "Home"), "/"], [nm(lang, b.destination), `/${b.destination.slug}`], [nm(lang, b.category), `/${b.destination.slug}/${b.category.slug}`], [b.name, `/business/${b.slug}`]];
 
   return (
     <main className="shell pb-28 lg:pb-0">
@@ -81,11 +84,11 @@ export default async function Profile({ params, searchParams }: P) {
       <JsonLd data={breadcrumbs(crumbs)} />
       <Track events={[{ type: "profile_view", businessId: b.id }]} />
 
-      <PageHead crumbs={crumbs} eyebrow={`${b.category.name} · ${b.destination.name}`} title={b.name}>
+      <PageHead crumbs={crumbs} eyebrow={`${nm(lang, b.category)} · ${nm(lang, b.destination)}`} title={b.name}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
-          <Stars b={b} />
+          <Stars b={b} lang={lang} />
           {/* FEAT-02: a listing in a paid slot right now is labelled on its profile too */}
-          <span className="flex gap-1.5"><Badges b={b} sponsored={!!(await db.placement.findFirst({ where: { businessId: b.id, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } } }))} /></span>
+          <span className="flex gap-1.5"><Badges lang={lang} b={b} sponsored={!!(await db.placement.findFirst({ where: { businessId: b.id, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } } }))} /></span>
           {b.recommended && <Link href="/recommended" className="text-xs text-pine-700 underline">Why recommended?</Link>}
           {isVerified(b) && <span className="text-xs text-gray-500">Verified {b.verifiedAt!.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}</span>}
           <span className="flex items-center gap-1.5"><MapPin size={16} />{b.address}</span>
@@ -216,9 +219,9 @@ export default async function Profile({ params, searchParams }: P) {
           <div className="panel space-y-5 p-6">
             <div className="flex items-baseline justify-between">
               <p className="text-sm text-gray-500">{b.priceFrom ? <>from <span className="font-mono text-2xl font-semibold text-ink">₹{b.priceFrom.toLocaleString("en-IN")}</span></> : "Ask for prices"}</p>
-              <Stars b={b} />
+              <Stars b={b} lang={lang} />
             </div>
-            <EnquiryForm businessId={b.id} fields={fieldsFor(b.category.groupName)} name={user?.name ?? ""} mobile={user?.mobile ?? ""} />
+            <EnquiryForm lang={lang} businessId={b.id} fields={fieldsFor(b.category.groupName).map((f) => ({ ...f, label: tr(lang, f.label) }))} name={user?.name ?? ""} mobile={user?.mobile ?? ""} />
             <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-5">
               <a href={`tel:${b.phone}`} data-track="call_click" data-bid={b.id} className="btn-ghost"><Phone size={16} />Call</a>
               <a href={map} target="_blank" rel="noopener" data-track="directions_click" data-bid={b.id} className="btn-ghost"><NavigationArrow size={16} />Directions</a>

@@ -13,6 +13,8 @@ model Destination {
   slug       String     @unique
   name       String
   overview   String
+  nameHi     String?    // DEST-12: Hindi text; falls back to English when empty (lib/i18n.ts)
+  overviewHi String?
   lat        Float
   lng        Float
   businesses Business[]
@@ -24,6 +26,7 @@ model Category {
   slug       String     @unique
   name       String
   groupName  String
+  nameHi     String?
   docs       String     @default("") // VER-05: required verification documents, one per line; empty = default for groupName (lib/verification.ts)
   businesses Business[]
   prospects  Prospect[]

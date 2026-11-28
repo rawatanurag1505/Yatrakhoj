@@ -1,0 +1,38 @@
+export type Lang = "en" | "hi";
+
+// Hindi text, keyed by the English text. A missing key shows English, so nothing breaks while translations catch up.
+const hi: Record<string, string> = {
+  "My businesses": "मेरे व्यवसाय", "Sales": "सेल्स", "Admin": "एडमिन", "My enquiries": "मेरी पूछताछ", "Log out": "लॉग आउट",
+  "Log out on every device": "सभी डिवाइस से लॉग आउट", "List your business": "अपना व्यवसाय जोड़ें", "Sign in": "साइन इन",
+  "Local stays, taxis, treks and guides on the Garhwal yatra circuit. You talk to the people who run them, on WhatsApp, with no middleman.": "गढ़वाल यात्रा मार्ग पर स्थानीय ठहरने की जगहें, टैक्सी, ट्रेक और गाइड। आप सीधे व्हाट्सऐप पर उन्हीं से बात करते हैं जो इन्हें चलाते हैं, बीच में कोई नहीं।",
+  "Destinations": "गंतव्य", "For businesses": "व्यवसायों के लिए", "Owner dashboard": "मालिक डैशबोर्ड",
+  "Your yatra, sorted with the people who live there.": "आपकी यात्रा, वहीं रहने वाले लोगों के साथ तय।",
+  "Homestays, taxis, trek operators and guides across the Garhwal circuit. Compare them, read real reviews, then message the owner on WhatsApp directly.": "पूरे गढ़वाल मार्ग पर होमस्टे, टैक्सी, ट्रेक ऑपरेटर और गाइड। तुलना करें, असली समीक्षाएँ पढ़ें, फिर मालिक को सीधे व्हाट्सऐप करें।",
+  "listings": "लिस्टिंग", "destinations": "गंतव्य", "categories": "श्रेणियाँ", "Where are you headed?": "आप कहाँ जा रहे हैं?",
+  "Each guide lists what's open there, from the last motorable road to the temple.": "हर गाइड में बताया गया है कि वहाँ क्या-क्या उपलब्ध है, आखिरी सड़क से मंदिर तक।",
+  "Listings coming soon": "लिस्टिंग जल्द आ रही हैं", "Well rated": "अच्छी रेटिंग वाले", "Travellers keep coming back to these": "यात्री इनके पास बार-बार लौटते हैं",
+  "See every listing": "सभी लिस्टिंग देखें", "No listings yet": "अभी कोई लिस्टिंग नहीं", "The first approved businesses will show up here.": "पहले स्वीकृत व्यवसाय यहाँ दिखेंगे।",
+  "For homestays, taxis and guides": "होमस्टे, टैक्सी और गाइड के लिए", "Get enquiries straight to your WhatsApp.": "पूछताछ सीधे अपने व्हाट्सऐप पर पाएँ।",
+  "List your business free. Add photos, prices and what you offer.": "अपना व्यवसाय मुफ़्त जोड़ें। फ़ोटो, दाम और अपनी सेवाएँ डालें।",
+  "We check every listing before it goes live, so travellers trust it.": "हम हर लिस्टिंग को लाइव करने से पहले जाँचते हैं, ताकि यात्री भरोसा कर सकें।",
+  "Travellers message you directly. No commission, no middleman.": "यात्री आपको सीधे संदेश भेजते हैं। कोई कमीशन नहीं, कोई बिचौलिया नहीं।",
+  "Search": "खोजें", "Homestay in Chopta, taxi to Kedarnath, trek guide…": "चोपता में होमस्टे, केदारनाथ की टैक्सी, ट्रेक गाइड…",
+  "Home": "होम", "Local businesses in": "स्थानीय व्यवसाय:", "Sorted by rating. Message any of them on WhatsApp to check dates and prices.": "रेटिंग के अनुसार क्रमबद्ध। तारीख़ और दाम जानने के लिए किसी को भी व्हाट्सऐप करें।",
+  "Sponsored": "प्रायोजित", "Recommended": "अनुशंसित", "Premium": "प्रीमियम", "New": "नया", "from": "शुरू",
+  "✓ YatraKhoj Verified": "✓ यात्राखोज सत्यापित",
+  "Your name": "आपका नाम", "Mobile": "मोबाइल", "10 digits": "10 अंक", "Enquire on WhatsApp": "व्हाट्सऐप पर पूछें", "Opening WhatsApp…": "व्हाट्सऐप खुल रहा है…",
+  "Your message goes straight to the owner. We keep a copy so they can follow up.": "आपका संदेश सीधे मालिक को जाता है। हम एक प्रति रखते हैं ताकि वे आपसे संपर्क कर सकें।",
+  "Something went wrong. Try again.": "कुछ गड़बड़ हुई। दोबारा कोशिश करें।",
+  "Check-in": "चेक-इन", "Check-out": "चेक-आउट", "Guests": "मेहमान", "Pickup": "पिकअप", "Drop": "ड्रॉप", "Date": "तारीख़", "Passengers": "यात्री",
+  "Start date": "शुरू की तारीख़", "Group size": "समूह का आकार", "Requirement": "ज़रूरत",
+  "Search results": "खोज परिणाम", "Try fewer words, or browse a destination:": "कम शब्द आज़माएँ, या कोई गंतव्य देखें:",
+};
+export const tr = (lang: Lang, s: string) => (lang === "hi" && hi[s]) || s;
+// Hindi name of a destination or category, English if none was entered (DEST-12)
+export const nm = (lang: Lang, x: { name: string; nameHi?: string | null }) => (lang === "hi" && x.nameHi) || x.name;
+export const ov = (lang: Lang, d: { overview: string; overviewHi?: string | null }) => (lang === "hi" && d.overviewHi) || d.overview;
+
+// ENQ-14: the WhatsApp opening line and field names in Hindi
+export const waHi = { hello: (n: string) => `नमस्ते ${n}, मैंने आपको यात्राखोज पर देखा।`, name: "नाम", ref: "संदर्भ" };
+const key: Record<string, string> = { checkin: "चेक-इन", checkout: "चेक-आउट", guests: "मेहमान", pickup: "पिकअप", drop: "ड्रॉप", date: "तारीख़", passengers: "यात्री", groupSize: "समूह का आकार", requirement: "ज़रूरत" };
+export const waKey = (lang: Lang, k: string) => (lang === "hi" && key[k]) || k;

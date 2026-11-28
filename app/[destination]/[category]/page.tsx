@@ -9,6 +9,8 @@ import Sponsored from "@/components/Sponsored";
 import { placed } from "@/lib/placements";
 import { db } from "@/lib/db";
 import { MIN_INDEXABLE, score } from "@/lib/enquiry";
+import { getLang } from "@/lib/lang";
+import { nm, tr } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 
 const load = cache(async (dest: string, cat: string) => {
@@ -34,14 +36,15 @@ export async function generateMetadata({ params }: P) {
 export default async function DestinationCategory({ params }: P) {
   const p = await params, r = await load(p.destination, p.category);
   if (!r) notFound();
-  const crumbs: [string, string][] = [["Home", "/"], [r.d.name, `/${r.d.slug}`], [r.c.name, `/${r.d.slug}/${r.c.slug}`]];
+  const lang = await getLang(), T = (s: string) => tr(lang, s), dn = nm(lang, r.d), cn = nm(lang, r.c);
+  const crumbs: [string, string][] = [[T("Home"), "/"], [dn, `/${r.d.slug}`], [cn, `/${r.d.slug}/${r.c.slug}`]];
   const sponsored = await placed("category", { destinationId: r.d.id, categoryId: r.c.id }), list = r.list.filter((b) => !sponsored.some((s) => s.id === b.id));
   return (
     <main className="shell">
       <JsonLd data={breadcrumbs(crumbs)} />
       <Track events={[{ type: "destination_view", destinationId: r.d.id, props: { category: r.c.slug } }, { type: "search_impression", businessIds: list.map((b) => b.id), props: { page: "category" } }]} />
-      <PageHead crumbs={crumbs} eyebrow={`${r.list.length} listing${r.list.length === 1 ? "" : "s"}`} title={`${r.c.name} in ${r.d.name}`}>
-        <p className="max-w-[60ch] text-gray-600">Sorted by rating. Message any of them on WhatsApp to check dates and prices.</p>
+      <PageHead crumbs={crumbs} eyebrow={lang === "hi" ? `${r.list.length} लिस्टिंग` : `${r.list.length} listing${r.list.length === 1 ? "" : "s"}`} title={lang === "hi" ? `${dn} में ${cn}` : `${r.c.name} in ${r.d.name}`}>
+        <p className="max-w-[60ch] text-gray-600">{T("Sorted by rating. Message any of them on WhatsApp to check dates and prices.")}</p>
       </PageHead>
       <Sponsored list={sponsored} slot="category" className="mb-10" />
       {r.list.length
