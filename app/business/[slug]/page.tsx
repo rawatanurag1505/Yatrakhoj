@@ -244,6 +244,8 @@ export default async function Profile({ params, searchParams }: P) {
               {b.website && <a href={b.website} target="_blank" rel="nofollow noopener" data-track="website_click" data-bid={b.id} className="btn-ghost col-span-2"><Globe size={16} />Website</a>}
             </div>
           </div>
+          {/* BIZ-11: listings added by our team, not yet owned */}
+          {!b.ownerId && <p className="mt-3 text-center text-sm text-gray-500">Is this your business? <Link href={`/business/${b.slug}/claim`} className="font-medium text-pine-700 underline">Claim this business</Link></p>}
         </aside>
       </div>
 

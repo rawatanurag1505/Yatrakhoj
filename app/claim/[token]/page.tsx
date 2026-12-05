@@ -1,12 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 import { audit } from "@/lib/admin";
 import { db } from "@/lib/db";
+import { isListedNumber } from "@/lib/claim";
 import { currentUser, requireUser } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Claim your business", robots: { index: false, follow: false } };
 
 // The link alone isn't enough: you must be signed in (by OTP) with the WhatsApp/phone number on the listing
-const isListedNumber = (b: { whatsapp: string; phone: string }, mobile: string) => b.whatsapp === "91" + mobile || b.phone === "+91" + mobile;
 
 async function claim(fd: FormData) {
   "use server";

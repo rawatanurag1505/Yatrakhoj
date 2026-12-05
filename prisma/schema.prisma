@@ -107,6 +107,8 @@ model Business {
   createdById   Int?        // account owner in sales: the executive who created it or was assigned it (RBAC-05, CRM-07)
   prospect      Prospect?
   claimToken    String?     @unique // BIZ-08: secret claim link for sales-created listings; cleared once claimed
+  claimById     Int?        // BIZ-11: public claim waiting for admin approval (lib/claim.ts); one at a time
+  claimAt       DateTime?
   createdAt     DateTime    @default(now())
 }
 

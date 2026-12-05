@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
-import { audit, requireAdmin } from "@/lib/admin";
+import { audit, reason, requireAdmin } from "@/lib/admin";
+import { decideClaim } from "@/lib/claim";
 import { db } from "@/lib/db";
 import { photoUrl } from "@/lib/photos";
 import { recomputeRating } from "@/lib/reviews";
@@ -26,12 +27,22 @@ async function moderateReview(fd: FormData) {
   revalidatePath("/admin/approvals");
 }
 
+// BIZ-11: public claims; the claimant already proved the listed number by OTP
+async function claim(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin(), id = Number(fd.get("id")), approve = fd.get("ok") === "1";
+  if (await decideClaim(id, Number(fd.get("user")), approve)) await audit(admin.id, `business.claim_${approve ? "approve" : "reject"}`, `business:${id}`, approve ? undefined : reason(fd));
+  revalidatePath("/admin/approvals");
+}
+
 export default async function Approvals() {
   await requireAdmin();
-  const [list, reviews] = await Promise.all([
+  const [list, reviews, claims] = await Promise.all([
     db.business.findMany({ where: { status: "pending" }, include: { category: true, destination: true, photos: { orderBy: { position: "asc" } } } }),
     db.review.findMany({ where: { OR: [{ status: "pending" }, { reports: { gt: 0 } }] }, include: { business: true }, orderBy: { reports: "desc" } }),
+    db.business.findMany({ where: { ownerId: null, claimById: { not: null } }, include: { destination: true }, orderBy: { claimAt: "asc" } }),
   ]);
+  const claimants = new Map((await db.user.findMany({ where: { id: { in: claims.map((c) => c.claimById!) } }, select: { id: true, mobile: true, name: true } })).map((u) => [u.id, u]));
   return (
     <main className="space-y-3">
       <h1 className="text-3xl font-semibold tracking-tight">Pending approvals ({list.length})</h1>
@@ -45,6 +56,16 @@ export default async function Approvals() {
             <Act action={setStatus} fields={{ id: b.id, status: "rejected" }} className="bg-red-600">Reject</Act></div>
         </div>
       ))}
+      <h2 className="pt-4 text-xl font-bold">Ownership claims ({claims.length})</h2>
+      {claims.map((b) => { const u = claimants.get(b.claimById!); return (
+        <div key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white p-4">
+          <div><b>{b.name}</b><p className="text-sm">{b.destination.name} · listed {b.whatsapp}{b.phone && ` / ${b.phone}`}</p>
+            <p className="text-sm">Claimed by {u?.name ?? "—"} ({u?.mobile}), signed in by OTP with the listed number · {b.claimAt?.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
+            <a className="text-xs underline" href={`/business/${b.slug}`}>listing</a></div>
+          <div className="flex gap-2">
+            <Act action={claim} fields={{ id: b.id, user: b.claimById!, ok: 1 }} className="bg-green-700">Approve</Act>
+            <Act action={claim} fields={{ id: b.id, user: b.claimById!, ok: 0 }} ask="Reason" className="bg-red-600">Reject</Act></div>
+        </div>); })}
       <h2 className="pt-4 text-xl font-bold">Reviews to check ({reviews.length})</h2>
       {reviews.map((r) => (
         <div key={r.id} className="space-y-1 rounded-2xl border border-gray-200/80 bg-white p-4">
