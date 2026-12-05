@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 const load = cache((slug: string) => db.business.findFirst({
   where: { slug, status: "approved" },
   include: {
-    category: true, destination: true, photos: { orderBy: { position: "asc" } }, videos: { where: { status: "ready" }, orderBy: { createdAt: "asc" } },
+    category: true, destination: true, locality: true, photos: { orderBy: { position: "asc" } }, videos: { where: { status: "ready" }, orderBy: { createdAt: "asc" } },
     reviews: { where: { status: "published" }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
   },
 }));
@@ -78,7 +78,7 @@ export default async function Profile({ params, searchParams }: P) {
       <JsonLd data={{
         "@type": LD_TYPE[b.category.groupName] ?? "LocalBusiness", name: b.name, description: b.description, telephone: b.phone,
         url: new URL(`/business/${b.slug}`, process.env.SITE_URL ?? "http://localhost:3000").href,
-        address: { "@type": "PostalAddress", streetAddress: b.address, addressLocality: b.destination.name, addressRegion: "Uttarakhand", addressCountry: "IN" },
+        address: { "@type": "PostalAddress", streetAddress: b.address, addressLocality: b.locality?.name ?? b.destination.name, addressRegion: "Uttarakhand", addressCountry: "IN" },
         ...(b.photos.length && { image: b.photos.map((p) => new URL(photoUrl(p.file), process.env.SITE_URL ?? "http://localhost:3000").href) }),
         ...(b.priceFrom && { priceRange: `from ₹${b.priceFrom}` }),
         // VER-08: the verification as a credential awarded by YatraKhoj, with its dates
@@ -89,7 +89,7 @@ export default async function Profile({ params, searchParams }: P) {
       <JsonLd data={breadcrumbs(crumbs)} />
       <Track events={[{ type: "profile_view", businessId: b.id }]} />
 
-      <PageHead crumbs={crumbs} eyebrow={`${nm(lang, b.category)} · ${nm(lang, b.destination)}`} title={b.name}>
+      <PageHead crumbs={crumbs} eyebrow={`${nm(lang, b.category)} · ${b.locality ? `${nm(lang, b.locality)}, ` : ""}${nm(lang, b.destination)}`} title={b.name}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
           <Stars b={b} lang={lang} />
           {/* FEAT-02: a listing in a paid slot right now is labelled on its profile too */}

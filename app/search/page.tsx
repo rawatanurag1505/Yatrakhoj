@@ -13,10 +13,10 @@ export const metadata = { title: "Search", robots: { index: false, follow: true 
 export default async function Search({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const q = ((await searchParams).q ?? "").trim(), lang = await getLang(), T = (s: string) => tr(lang, s);
   const words = q.split(/\s+/).filter((w) => w.length > 1 && !["near", "in", "the"].includes(w.toLowerCase()));
-  // every word must match name, category or destination (SQLite LIKE is case-insensitive for ASCII)
+  // every word must match name, category, destination or locality (DEST-11; SQLite LIKE is case-insensitive for ASCII)
   const [list, dests] = await Promise.all([
     db.business.findMany({
-      where: { status: "approved", AND: words.map((w) => ({ OR: [{ name: { contains: w } }, { category: { name: { contains: w } } }, { category: { nameHi: { contains: w } } }, { destination: { name: { contains: w } } }, { destination: { nameHi: { contains: w } } }] })) },
+      where: { status: "approved", AND: words.map((w) => ({ OR: [{ name: { contains: w } }, { category: { name: { contains: w } } }, { category: { nameHi: { contains: w } } }, { destination: { name: { contains: w } } }, { destination: { nameHi: { contains: w } } }, { locality: { name: { contains: w } } }, { locality: { nameHi: { contains: w } } }] })) },
       include: cardInclude,
     }),
     db.destination.findMany(),

@@ -13,6 +13,7 @@ import Campaigns from "./Campaigns";
 import Photos from "./Photos";
 import Videos from "./Videos";
 import Social from "./Social";
+import Locality from "./Locality";
 import Verification from "./Verification";
 import Staff from "./Staff";
 export const dynamic = "force-dynamic";
@@ -130,6 +131,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       {can.has("photos") && <Videos id={b.id} />}
       {can.has("staff") && <Verification b={b} />}
       {can.has("staff") && <Social b={b} />}
+      {can.has("staff") && <Locality b={b} />}
       {can.has("staff") && <Staff id={b.id} />}
     </main>
   );

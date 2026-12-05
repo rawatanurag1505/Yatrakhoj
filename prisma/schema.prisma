@@ -22,6 +22,31 @@ model Destination {
   boundarySource String? // shown under the map; OSM data needs "© OpenStreetMap contributors"
   businesses Business[]
   prospects  Prospect[]
+  region     Region?    @relation(fields: [regionId], references: [id]) // DEST-11
+  regionId   Int?
+  localities Locality[]
+}
+
+// DEST-11: region > destination > locality. Regions group destinations (alerts can target one); localities are villages/areas
+// within a destination that a listing can be tagged with (filter chips, search). No URLs of their own: /<slug> is taken.
+model Region {
+  id           Int           @id @default(autoincrement())
+  slug         String        @unique
+  name         String
+  nameHi       String?
+  destinations Destination[]
+}
+
+model Locality {
+  id            Int         @id @default(autoincrement())
+  destination   Destination @relation(fields: [destinationId], references: [id])
+  destinationId Int
+  slug          String
+  name          String
+  nameHi        String?
+  businesses    Business[]
+
+  @@unique([destinationId, slug])
 }
 
 model Category {
@@ -66,6 +91,8 @@ model Business {
   rating        Float       @default(0)
   reviewCount   Int         @default(0)
   destination   Destination @relation(fields: [destinationId], references: [id])
+  locality      Locality?   @relation(fields: [localityId], references: [id], onDelete: SetNull) // DEST-11; must belong to the same destination
+  localityId    Int?
   destinationId Int
   category      Category    @relation(fields: [categoryId], references: [id])
   categoryId    Int
@@ -571,6 +598,7 @@ model Setting {
 model TravelAlert {
   id            Int      @id @default(autoincrement())
   destinationId Int?
+  regionId      Int?     // DEST-11: every destination in the region; both null = site-wide
   kind          String   // road|yatra|weather
   title         String
   titleHi       String?

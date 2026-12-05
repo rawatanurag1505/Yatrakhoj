@@ -19,7 +19,7 @@ import { nm, ov, tr } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 
 const load = cache((slug: string) =>
-  db.destination.findUnique({ where: { slug }, include: { businesses: { where: { status: "approved" }, include: cardInclude } } }));
+  db.destination.findUnique({ where: { slug }, include: { businesses: { where: { status: "approved" }, include: cardInclude }, localities: { orderBy: { name: "asc" } } } }));
 
 export async function generateMetadata({ params }: { params: Promise<{ destination: string }> }) {
   const d = await load((await params).destination);
@@ -31,12 +31,14 @@ export async function generateMetadata({ params }: { params: Promise<{ destinati
   };
 }
 
-export default async function Destination({ params }: { params: Promise<{ destination: string }> }) {
-  const d = await load((await params).destination);
+export default async function Destination({ params, searchParams }: { params: Promise<{ destination: string }>; searchParams: Promise<{ area?: string }> }) {
+  const d = await load((await params).destination), { area } = await searchParams;
   if (!d) notFound();
   const lang = await getLang(), T = (s: string) => tr(lang, s), dn = nm(lang, d);
   const sponsored = await placed("destination", { destinationId: d.id });
-  const all = d.businesses.sort((a, b) => score(b) - score(a)), list = all.filter((b) => !sponsored.some((s) => s.id === b.id));
+  // DEST-11: ?area= narrows to one locality (a filter, not a page: canonical stays /<destination>)
+  const loc = d.localities.find((l) => l.slug === area), areas = d.localities.filter((l) => d.businesses.some((b) => b.localityId === l.id));
+  const all = d.businesses.sort((a, b) => score(b) - score(a)), list = all.filter((b) => !sponsored.some((s) => s.id === b.id) && (!loc || b.localityId === loc.id));
   const cats = [...all.reduce((m, b) => m.set(b.category.slug, { ...b.category, n: (m.get(b.category.slug)?.n ?? 0) + 1 }), new Map<string, { slug: string; name: string; nameHi: string | null; n: number }>()).values()];
   return (
     <main className="shell">
@@ -60,8 +62,15 @@ export default async function Destination({ params }: { params: Promise<{ destin
           {cats.map((c) => <Link key={c.slug} href={`/${d.slug}/${c.slug}`} className="chip shrink-0">{nm(lang, c)}<span className="font-mono text-xs text-gray-400">{c.n}</span></Link>)}
         </nav>
       )}
+      {!!areas.length && (
+        <nav aria-label={lang === "hi" ? "इलाक़े" : "Localities"} className="-mx-4 -mt-4 mb-8 flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+          <span className="shrink-0 text-xs text-gray-500">{lang === "hi" ? "इलाक़ा" : "Area"}</span>
+          <Link href={`/${d.slug}`} aria-current={!loc ? "page" : undefined} className={`chip shrink-0 ${!loc ? "bg-ink text-white" : ""}`}>{lang === "hi" ? "सभी" : "All"}</Link>
+          {areas.map((l) => <Link key={l.id} href={`/${d.slug}?area=${l.slug}`} aria-current={loc?.id === l.id ? "page" : undefined} className={`chip shrink-0 ${loc?.id === l.id ? "bg-ink text-white" : ""}`}>{nm(lang, l)}</Link>)}
+        </nav>
+      )}
       <Sponsored list={sponsored} slot="destination" className="mb-10" />
-      <h2 className="mb-5 text-xl font-semibold tracking-tight">{lang === "hi" ? `${dn} के स्थानीय व्यवसाय` : `Local businesses in ${d.name}`}</h2>
+      <h2 className="mb-5 text-xl font-semibold tracking-tight">{lang === "hi" ? `${loc ? `${nm(lang, loc)}, ` : ""}${dn} के स्थानीय व्यवसाय` : `Local businesses in ${loc ? `${loc.name}, ` : ""}${d.name}`}</h2>
       {all.length
         ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{list.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div>
         : <NoListings title={`Nothing listed in ${d.name} yet`}>Run a stay, taxi or guide service here? <Link href="/register" className="font-medium text-pine-700 underline">List it free</Link>.</NoListings>}
