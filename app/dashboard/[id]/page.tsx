@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowSquareOut, CreditCard } from "@phosphor-icons/react/dist/ssr";
+import { ArrowLeft, ArrowSquareOut, CreditCard, Question } from "@phosphor-icons/react/dist/ssr";
 import StatusPill from "@/components/StatusPill";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -64,6 +64,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
           </div>
           <div className="flex flex-wrap gap-2">
             {b.status === "approved" && <Link href={`/business/${b.slug}`} className="btn-ghost h-10"><ArrowSquareOut size={16} />Public page</Link>}
+            <Link href="/help" className="btn-ghost h-10"><Question size={16} />Help</Link>
             {can.has("staff") && <Link href={`/dashboard/${b.id}/billing`} className="btn-primary h-10"><CreditCard size={16} />Plan & billing</Link>}
           </div>
         </div>

@@ -42,6 +42,7 @@ async function Header({ lang }: { lang: Lang }) {
                 <Link href="/enquiries" className="block rounded-xl px-3 py-2 hover:bg-gray-100">{T("My enquiries")}</Link>
                 <Link href="/trips" className="block rounded-xl px-3 py-2 hover:bg-gray-100">{T("My trips")}</Link>
                 <Link href="/dashboard/notifications" className="block rounded-xl px-3 py-2 hover:bg-gray-100">{T("Notifications")}</Link>
+                <Link href="/help" className="block rounded-xl px-3 py-2 hover:bg-gray-100">{T("Help")}</Link>
                 <form action={logout}><button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-gray-100"><SignOut size={16} />{T("Log out")}</button></form>
                 <form action={logout}><input type="hidden" name="all" value="1" /><button className="w-full rounded-xl px-3 py-2 text-left text-gray-500 hover:bg-gray-100">{T("Log out on every device")}</button></form>
               </div>
@@ -77,6 +78,7 @@ async function Footer({ lang }: { lang: Lang }) {
             <li><Link href="/blog" className="text-gray-700 hover:text-pine-700">{T("Travel guides")}</Link></li>
             <li><Link href="/register" className="text-gray-700 hover:text-pine-700">{T("List your business")}</Link></li>
             <li><Link href="/dashboard" className="text-gray-700 hover:text-pine-700">{T("Owner dashboard")}</Link></li>
+            <li><Link href="/help" className="text-gray-700 hover:text-pine-700">{T("Help for owners")}</Link></li>
           </ul>
         </div>
       </div>
