@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowSquareOut, CreditCard, Question } from "@phosphor-icons/react/dist/ssr";
+import { ArrowLeft, ArrowSquareOut, CaretDown, CreditCard, Question } from "@phosphor-icons/react/dist/ssr";
 import StatusPill from "@/components/StatusPill";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -50,10 +50,22 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   // SOC-04: a connected account whose access stopped working is flagged at the top until it is reconnected
   const dead = can.has("staff") ? await db.socialAccount.findMany({ where: { businessId: b.id, status: "expired" }, select: { name: true } }) : [];
   const period: Period = p && p in PERIODS ? (p as Period) : "30d";
+  // DASH-11: the user's other businesses (same list as My businesses, so admins don't get every listing)
+  const mine = await db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } });
   return (
     <main className="shell max-w-5xl space-y-12 py-10">
       <div className="space-y-5">
-        <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-ink"><ArrowLeft size={14} />My businesses</Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-ink"><ArrowLeft size={14} />My businesses</Link>
+          {mine.length > 1 && (
+            <details className="relative [&[open]>summary_svg]:rotate-180">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm hover:border-gray-400 [&::-webkit-details-marker]:hidden">Switch business<CaretDown size={12} className="text-gray-500 transition-transform" /></summary>
+              <div className="panel absolute right-0 z-10 mt-2 max-h-80 w-64 overflow-y-auto p-1.5 text-sm">
+                {mine.map((m) => <Link key={m.id} href={`/dashboard/${m.id}`} aria-current={m.id === b.id ? "page" : undefined} className={`block truncate rounded-xl px-3 py-2 hover:bg-gray-100 ${m.id === b.id ? "font-semibold text-pine-800" : ""}`}>{m.name}</Link>)}
+              </div>
+            </details>
+          )}
+        </div>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
             <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">{b.name}</h1>
