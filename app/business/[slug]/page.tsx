@@ -16,6 +16,8 @@ import { fieldsFor } from "@/lib/enquiry";
 import { getLang } from "@/lib/lang";
 import { nm, tr } from "@/lib/i18n";
 import { photoUrl } from "@/lib/photos";
+import { embedUrl, posterUrl, videoUrl } from "@/lib/videos";
+import VideoEmbed from "@/components/VideoEmbed";
 import { aspectsFor, MAX_REVIEW_PHOTOS } from "@/lib/reviews";
 import { currentUser, permsFor } from "@/lib/session";
 import { replyToReview, reportReview, submitReview } from "./actions";
@@ -24,7 +26,7 @@ export const dynamic = "force-dynamic";
 const load = cache((slug: string) => db.business.findFirst({
   where: { slug, status: "approved" },
   include: {
-    category: true, destination: true, photos: { orderBy: { position: "asc" } },
+    category: true, destination: true, photos: { orderBy: { position: "asc" } }, videos: { where: { status: "ready" }, orderBy: { createdAt: "asc" } },
     reviews: { where: { status: "published" }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
   },
 }));
@@ -121,6 +123,16 @@ export default async function Profile({ params, searchParams }: P) {
             <h2 className="eyebrow">About</h2>
             <p className="max-w-[65ch] text-base leading-relaxed text-gray-700 md:text-lg">{b.description}</p>
           </section>
+
+          {/* MEDIA-04/05: nothing preloads; uploads stream from our server, links load only on tap */}
+          {!!b.videos.length && (
+            <section className="space-y-3">
+              <h2 className="eyebrow">{lang === "hi" ? "वीडियो" : "Videos"}</h2>
+              <div className="grid gap-4 sm:grid-cols-2">{b.videos.map((v) => v.kind === "upload"
+                ? <video key={v.id} src={videoUrl(v.ref)} poster={posterUrl(v.ref)} controls preload="none" playsInline title={v.title} className="aspect-video w-full rounded-2xl border border-gray-200/80 bg-black" />
+                : <VideoEmbed key={v.id} src={embedUrl(v.kind, v.ref)} title={v.title} site={v.kind === "youtube" ? "YouTube" : "Instagram"} />)}</div>
+            </section>
+          )}
 
           <section id="reviews" className="scroll-mt-24 space-y-8">
             <div className="flex items-end justify-between gap-4">

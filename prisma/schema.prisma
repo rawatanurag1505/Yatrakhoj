@@ -70,6 +70,7 @@ model Business {
   enquiries     Enquiry[]
   reviews       Review[]
   photos        Photo[]
+  videos        Video[]
   owner         User?       @relation(fields: [ownerId], references: [id])
   ownerId       Int?        // null = seeded by sales, not yet claimed
   staff         BusinessStaff[]
@@ -169,6 +170,18 @@ model Photo {
   file       String   // uploads/<file>.webp and uploads/<file>-thumb.webp
   alt        String
   position   Int      // 0 = cover
+  createdAt  DateTime @default(now())
+}
+
+// MEDIA-04/05: an uploaded video (ref = file id in uploads/) or a YouTube/Instagram link (ref = the video id only, never the pasted URL)
+model Video {
+  id         Int      @id @default(autoincrement())
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId Int
+  kind       String   // upload|youtube|instagram
+  ref        String
+  title      String
+  status     String   @default("ready") // uploads: processing|ready|failed
   createdAt  DateTime @default(now())
 }
 
