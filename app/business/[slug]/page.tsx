@@ -7,6 +7,7 @@ import { isVerified } from "@/lib/verification";
 import EnquiryForm from "@/components/EnquiryForm";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
+import TravelAlerts from "@/components/TravelAlerts";
 import SaveToTrip from "@/components/SaveToTrip";
 import Ridges from "@/components/Ridges";
 import Track from "@/components/Track";
@@ -71,6 +72,7 @@ export default async function Profile({ params, searchParams }: P) {
 
   return (
     <main className="shell pb-28 lg:pb-0">
+      <TravelAlerts destinationId={b.destinationId} lang={lang} className="mt-6" />
       <JsonLd data={{
         "@type": LD_TYPE[b.category.groupName] ?? "LocalBusiness", name: b.name, description: b.description, telephone: b.phone,
         url: new URL(`/business/${b.slug}`, process.env.SITE_URL ?? "http://localhost:3000").href,

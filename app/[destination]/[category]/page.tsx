@@ -4,6 +4,7 @@ import { cache } from "react";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
+import TravelAlerts from "@/components/TravelAlerts";
 import Track from "@/components/Track";
 import Sponsored from "@/components/Sponsored";
 import { placed } from "@/lib/placements";
@@ -41,6 +42,7 @@ export default async function DestinationCategory({ params }: P) {
   const sponsored = await placed("category", { destinationId: r.d.id, categoryId: r.c.id }), list = r.list.filter((b) => !sponsored.some((s) => s.id === b.id));
   return (
     <main className="shell">
+      <TravelAlerts destinationId={r.d.id} lang={lang} className="mt-6" />
       <JsonLd data={breadcrumbs(crumbs)} />
       <Track events={[{ type: "destination_view", destinationId: r.d.id, props: { category: r.c.slug } }, { type: "search_impression", businessIds: list.map((b) => b.id), props: { page: "category" } }]} />
       <PageHead crumbs={crumbs} eyebrow={lang === "hi" ? `${r.list.length} लिस्टिंग` : `${r.list.length} listing${r.list.length === 1 ? "" : "s"}`} title={lang === "hi" ? `${dn} में ${cn}` : `${r.c.name} in ${r.d.name}`}>

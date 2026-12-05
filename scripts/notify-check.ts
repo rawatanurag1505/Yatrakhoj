@@ -3,7 +3,9 @@ import { db } from "../lib/db";
 import { notify, quietHours, segmentMobiles } from "../lib/notifications";
 
 const M = "7000000002", DAY = 86400_000;
-const noon = new Date("2026-12-01T06:30:00Z"), night = new Date("2026-12-01T16:30:00Z"); // 12:00 and 22:00 IST
+// today's date in IST: rows are stored with the real time, so a fixed date drifts out of the weekly-cap window
+const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+const noon = new Date(`${today}T12:00:00+05:30`), night = new Date(`${today}T22:00:00+05:30`);
 const wa = (dedupe: string, purpose: "alerts" | "marketing" = "alerts") => ({ mobile: M, channel: "whatsapp" as const, purpose, event: "t", dedupe, wa: { template: "yk_update" as const, vars: ["hello"] } });
 const rows = (dedupe: string) => db.notification.findMany({ where: { dedupe } });
 

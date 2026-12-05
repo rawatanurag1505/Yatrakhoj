@@ -551,3 +551,19 @@ model Setting {
   value     String
   updatedAt DateTime @updatedAt
 }
+
+// DEST-10: admin-written travel alerts shown as a banner while live. No destination = shown on every destination page and home.
+model TravelAlert {
+  id            Int      @id @default(autoincrement())
+  destinationId Int?
+  kind          String   // road|yatra|weather
+  title         String
+  titleHi       String?
+  sourceUrl     String   // http(s) only, checked on save
+  startsAt      DateTime
+  endsAt        DateTime
+  createdById   Int
+  createdAt     DateTime @default(now())
+
+  @@index([endsAt])
+}

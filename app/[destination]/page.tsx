@@ -8,6 +8,7 @@ import PageHead from "@/components/PageHead";
 import SaveToTrip from "@/components/SaveToTrip";
 import Ridges from "@/components/Ridges";
 import Track from "@/components/Track";
+import TravelAlerts from "@/components/TravelAlerts";
 import Sponsored from "@/components/Sponsored";
 import { placed } from "@/lib/placements";
 import { db } from "@/lib/db";
@@ -38,6 +39,7 @@ export default async function Destination({ params }: { params: Promise<{ destin
   const cats = [...all.reduce((m, b) => m.set(b.category.slug, { ...b.category, n: (m.get(b.category.slug)?.n ?? 0) + 1 }), new Map<string, { slug: string; name: string; nameHi: string | null; n: number }>()).values()];
   return (
     <main className="shell">
+      <TravelAlerts destinationId={d.id} lang={lang} className="mt-6" />
       <JsonLd data={{ "@type": "TouristDestination", name: d.name, description: d.overview, geo: { "@type": "GeoCoordinates", latitude: d.lat, longitude: d.lng } }} />
       <JsonLd data={breadcrumbs([["Home", "/"], [d.name, `/${d.slug}`]])} />
       <Track events={[{ type: "destination_view", destinationId: d.id }, { type: "search_impression", businessIds: list.map((b) => b.id), props: { page: "destination" } }]} />
