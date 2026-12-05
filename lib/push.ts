@@ -14,7 +14,7 @@ export async function sendPush(userId: number, msg: PushMsg): Promise<string> {
     return "dev";
   }
   webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? `mailto:admin@${new URL(process.env.SITE_URL ?? "http://localhost:3000").hostname}`, process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
-  const subs = await db.pushSub.findMany({ where: { userId } });
+  const subs = await db.pushSub.findMany({ where: { userId, platform: "web" } }); // native app tokens (Phase 3) need FCM/APNs, not web-push
   if (!subs.length) throw new Error("no subscription");
   let ok = 0, last = "";
   for (const s of subs) {

@@ -130,6 +130,7 @@ model User {
   activities   Activity[]
   pushSubs     PushSub[]
   trips        Trip[]
+  referralCode String?    @unique // Phase 3 loyalty groundwork: set when traveller referrals are built
   createdAt    DateTime   @default(now())
 }
 
@@ -186,9 +187,12 @@ model Review {
   aspects    String   @default("{}") // REV-01 optional sub-ratings, JSON {"Service": 4, ...}
   photos     String   @default("")   // REV-03 up to 5 photo ids, comma-separated
   reply      String?
+  ipHash     String?  // REV-15 groundwork: salted sha256 of the IP and user agent at the last submit, for spotting review rings later
+  uaHash     String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
+  @@index([ipHash])
   @@unique([businessId, userId]) // REV-05 one review per traveller per business
 }
 
@@ -472,9 +476,10 @@ model PushSub {
   id        Int      @id @default(autoincrement())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    Int
+  platform  String   @default("web") // web|android|ios. Phase 3 groundwork: a native app token goes in endpoint, p256dh/auth stay empty
   endpoint  String   @unique
-  p256dh    String
-  auth      String
+  p256dh    String   @default("")
+  auth      String   @default("")
   createdAt DateTime @default(now())
 }
 

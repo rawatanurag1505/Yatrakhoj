@@ -1,5 +1,7 @@
 "use server";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { digest } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { deletePhotoFiles, processPhoto } from "@/lib/photos";
@@ -39,7 +41,10 @@ export async function submitReview(fd: FormData) {
   const reason = holdReason(text, lastHour) ?? (added.length ? "has photos" : null);
   const verified = !!(await db.enquiry.findFirst({ where: { businessId: b.id, mobile: user.mobile } }));
   const aspects = JSON.stringify(parseAspects(b.category.groupName, (k) => fd.get(k)));
-  const data = { rating, text, verified, aspects, status: reason ? "pending" : "published", holdReason: reason, reports: 0, ...(added.length && { photos: added.join(",") }) };
+  // REV-15 groundwork. ponytail: trusts x-real-ip / the last x-forwarded-for hop, i.e. assumes one reverse proxy in front
+  const h = await headers(), ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "";
+  const ipHash = ip ? digest(`ip:${ip}`) : null, uaHash = h.get("user-agent") ? digest(`ua:${h.get("user-agent")}`) : null;
+  const data = { rating, text, verified, aspects, ipHash, uaHash, status: reason ? "pending" : "published", holdReason: reason, reports: 0, ...(added.length && { photos: added.join(",") }) };
   await db.review.upsert({ where: { businessId_userId: { businessId: b.id, userId: user.id } }, create: { businessId: b.id, userId: user.id, ...data }, update: data });
   if (added.length && existing?.photos) await Promise.all(existing.photos.split(",").map(deletePhotoFiles));
   await recomputeRating(b.id); // an edit that goes back to moderation drops out of the average
