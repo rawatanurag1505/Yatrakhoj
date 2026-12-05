@@ -5,7 +5,7 @@ export const metadata = { title: "Sales", robots: { index: false, follow: false 
 
 export default async function SalesLayout({ children }: { children: React.ReactNode }) {
   await requireSales();
-  const nav = [["Pipeline", "/sales"], ["Renewals", "/sales/renewals"], ["Assisted listings", "/sales/listings"], ["Reports", "/sales/reports"]];
+  const nav = [["Pipeline", "/sales"], ["Renewals", "/sales/renewals"], ["Assisted listings", "/sales/listings"], ["Promotions", "/sales/promotions"], ["Reports", "/sales/reports"]];
   return (
     <div className="shell max-w-6xl py-8">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 pb-4">

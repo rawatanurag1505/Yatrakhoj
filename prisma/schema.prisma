@@ -104,6 +104,7 @@ model Business {
   ownerId       Int?        // null = seeded by sales, not yet claimed
   staff         BusinessStaff[]
   campaigns     Campaign[]
+  promoRequests PromoRequest[]
   createdById   Int?        // account owner in sales: the executive who created it or was assigned it (RBAC-05, CRM-07)
   prospect      Prospect?
   claimToken    String?     @unique // BIZ-08: secret claim link for sales-created listings; cleared once claimed
@@ -618,4 +619,23 @@ model TravelAlert {
   createdAt     DateTime @default(now())
 
   @@index([endsAt])
+}
+
+// PROMO-13: a Premium owner asks us to run a paid promotion. Handled by hand by an admin or the business's sales executive;
+// the budget is arranged and paid offline, nothing is charged here.
+model PromoRequest {
+  id          Int      @id @default(autoincrement())
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId  Int
+  campaignId  Int?     // the creative to promote, if any (one of this business's campaigns)
+  budget      Int      // rupees
+  note        String
+  status      String   @default("new") // new|in_progress|done|declined
+  reply       String   @default("") // from our team, shown to the owner
+  createdById Int
+  handledById Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, createdAt])
 }

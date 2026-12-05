@@ -10,6 +10,7 @@ import { permsFor, requireUser } from "@/lib/session";
 import { canPublish, expire, imageSig, PLATFORMS, publish, SocialError, type Platform } from "@/lib/social";
 import { audit } from "@/lib/admin";
 import { canPromote, manageable } from "../Campaigns";
+import PromoRequests from "../PromoRequests";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Promote my business", robots: { index: false } };
 
@@ -142,6 +143,7 @@ export default async function Promote({ params, searchParams }: { params: Promis
             </ul>
           </section>
         )}
+        <PromoRequests b={b} creatives={history} />
       </main>
     );
   }
