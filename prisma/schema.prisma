@@ -18,6 +18,8 @@ model Destination {
   overviewHi String?
   lat        Float
   lng        Float
+  boundary       String? // MAP-09: [[[lng,lat],...],...] rings, normalised from pasted GeoJSON (lib/boundary.ts)
+  boundarySource String? // shown under the map; OSM data needs "© OpenStreetMap contributors"
   businesses Business[]
   prospects  Prospect[]
 }

@@ -7,6 +7,7 @@ import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
 import SaveToTrip from "@/components/SaveToTrip";
 import Ridges from "@/components/Ridges";
+import BoundaryMap from "@/components/BoundaryMap";
 import Track from "@/components/Track";
 import TravelAlerts from "@/components/TravelAlerts";
 import Sponsored from "@/components/Sponsored";
@@ -48,8 +49,9 @@ export default async function Destination({ params }: { params: Promise<{ destin
           <p className="max-w-[60ch] text-base leading-relaxed text-gray-600 md:text-lg">{ov(lang, d)}</p>
           <SaveToTrip kind="destination" refId={d.id} back={`/${d.slug}`} />
         </PageHead>
-        <div className="rise relative mb-10 hidden aspect-[16/10] overflow-hidden rounded-[1.75rem] border border-gray-200/80 lg:block" style={{ "--i": 2 } as React.CSSProperties}>
-          <Ridges seed={d.slug} animate className="size-full" />
+        {/* MAP-09: the real boundary when an admin has added one (also on phones, since it's information); else the illustration */}
+        <div className={`rise relative mb-10 aspect-[16/10] overflow-hidden rounded-[1.75rem] border border-gray-200/80 ${d.boundary ? "bg-white" : "hidden lg:block"}`} style={{ "--i": 2 } as React.CSSProperties}>
+          {d.boundary ? <BoundaryMap name={dn} lat={d.lat} lng={d.lng} boundary={d.boundary} source={d.boundarySource} /> : <Ridges seed={d.slug} animate className="size-full" />}
           <span className="absolute bottom-4 left-5 rounded-full bg-white/80 px-3 py-1 font-mono text-[11px] text-gray-700 backdrop-blur">{all.length} {lang === "hi" ? "यहाँ सूचीबद्ध" : "listed here"}</span>
         </div>
       </div>
