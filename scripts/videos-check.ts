@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import ffmpeg from "ffmpeg-static";
 import { UPLOAD_DIR } from "../lib/photos";
-import { deleteVideoFiles, embedUrl, looksLikeMp4, parseLink, parseRange, transcode } from "../lib/videos";
+import { db } from "../lib/db";
+import { claimNext, deleteVideoFiles, embedUrl, INCOMING, looksLikeMp4, MAX_ATTEMPTS, parseLink, parseRange, runJob, saveIncoming, STALE_MS, transcode } from "../lib/videos";
 
 async function main() {
   // links: only the id is kept; anything else is refused
@@ -42,13 +43,53 @@ async function main() {
     assert.ok(existsSync(path.join(UPLOAD_DIR, `${id}-poster.webp`)), "poster written");
   } finally {
     await deleteVideoFiles(id);
-    unlinkSync(src);
   }
   // not a video: ffmpeg refuses, so processVideo marks it failed
   const junk = path.join(tmpdir(), "yk-check-junk");
   writeFileSync(junk, Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(64)]));
   await assert.rejects(transcode(junk, id));
-  await deleteVideoFiles(id); unlinkSync(junk);
+  await deleteVideoFiles(id);
+
+  // the queue (scripts/video-worker.ts): claim once, convert, drop the original; stale claims retaken; junk fails after retries
+  const b = (await db.business.findFirstOrThrow()).id, ids: number[] = [];
+  const queue = async (buf: Buffer) => { const ref = await saveIncoming(buf); const v = await db.video.create({ data: { businessId: b, kind: "upload", ref, title: "chk", status: "queued", createdAt: new Date(0) } }); ids.push(v.id); return v; };
+  const row = (id: number) => db.video.findUniqueOrThrow({ where: { id } });
+  try {
+    const good = await queue(readFileSync(src));
+    const c = (await claimNext())!;
+    assert.equal(c.id, good.id, "oldest first");
+    assert.notEqual((await claimNext())?.id, good.id, "claimed once only");
+    assert.equal(await runJob(c), "ready");
+    const done = await row(good.id);
+    assert.equal(done.status, "ready");
+    assert.ok(existsSync(path.join(UPLOAD_DIR, `${done.ref}.mp4`)) && !existsSync(path.join(INCOMING, good.ref)), "converted, original gone");
+
+    // a worker that died mid-job: retaken once the claim is stale, not before
+    const crashed = await queue(readFileSync(src));
+    await db.video.update({ where: { id: crashed.id }, data: { status: "processing", claimedAt: new Date(), attempts: 1 } });
+    assert.notEqual((await claimNext())?.id, crashed.id, "live claim left alone");
+    const re = (await claimNext(new Date(Date.now() + STALE_MS + 1000)))!;
+    assert.equal(re.id, crashed.id); assert.equal(re.attempts, 2);
+    // deleted by the owner while converting: nothing is kept
+    await db.video.delete({ where: { id: crashed.id } });
+    assert.equal(await runJob(re), "deleted meanwhile");
+    assert.ok(!existsSync(path.join(INCOMING, crashed.ref)));
+
+    // not a video: back in the queue until the last attempt, then failed and the original dropped
+    const bad = await queue(readFileSync(junk));
+    for (let i = 1; i <= MAX_ATTEMPTS; i++) {
+      const j = (await claimNext())!;
+      assert.equal(j.id, bad.id);
+      assert.match(await runJob(j), i < MAX_ATTEMPTS ? /will retry/ : /^failed:/);
+    }
+    assert.equal((await row(bad.id)).status, "failed");
+    assert.ok(!existsSync(path.join(INCOMING, bad.ref)));
+  } finally {
+    for (const v of await db.video.findMany({ where: { id: { in: ids } } })) await deleteVideoFiles(v.ref);
+    await db.video.deleteMany({ where: { id: { in: ids } } });
+    await db.$disconnect();
+    unlinkSync(src); unlinkSync(junk);
+  }
   console.log("videos-check: all passed");
 }
 main();

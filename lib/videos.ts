@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { unlink } from "node:fs/promises";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import ffmpeg from "ffmpeg-static";
@@ -43,27 +43,52 @@ export async function transcode(input: string, id: string) {
   await sharp(stdout).resize(1280, 720, { fit: "inside" }).webp({ quality: 75 }).toFile(path.join(UPLOAD_DIR, `${id}-poster.webp`));
 }
 
-// ponytail: in-process queue, one transcode at a time; a restart mid-job leaves the row "processing" (owner can delete it).
-// Move to a worker + job table at deploy.
-let queue = Promise.resolve();
-export function processVideo(videoId: number, tmp: string) {
+// The Video table is the queue: the upload route saves the original to uploads/incoming and adds a "queued" row;
+// scripts/video-worker.ts (its own process, so the web server never runs ffmpeg) claims one at a time.
+export const INCOMING = path.join(UPLOAD_DIR, "incoming");
+export const STALE_MS = 20 * 60_000; // longer than transcode's 15-minute timeout, so a live job is never taken twice
+export const MAX_ATTEMPTS = 3;
+
+export async function saveIncoming(buf: Buffer) {
   const id = randomUUID();
-  queue = queue.then(async () => {
-    try {
-      await transcode(tmp, id);
-      await db.video.update({ where: { id: videoId }, data: { ref: id, status: "ready" } });
-    } catch {
-      await deleteVideoFiles(id);
-      await db.video.update({ where: { id: videoId }, data: { status: "failed" } }).catch(() => {});
-    } finally {
-      await unlink(tmp).catch(() => {}); // originals are not kept
-    }
-  });
-  return queue;
+  await mkdir(INCOMING, { recursive: true });
+  await writeFile(path.join(INCOMING, id), buf);
+  return id;
 }
 
+// Oldest queued job, or one whose worker died mid-job. The claim is a conditional update, so two workers can't both win it.
+export async function claimNext(now = new Date()) {
+  const v = await db.video.findFirst({
+    where: { kind: "upload", OR: [{ status: "queued" }, { status: "processing", OR: [{ claimedAt: null }, { claimedAt: { lt: new Date(now.getTime() - STALE_MS) } }] }] },
+    orderBy: { createdAt: "asc" },
+  });
+  if (!v) return null;
+  const won = await db.video.updateMany({ where: { id: v.id, status: v.status, claimedAt: v.claimedAt }, data: { status: "processing", claimedAt: now, attempts: { increment: 1 } } });
+  return won.count ? { ...v, attempts: v.attempts + 1 } : null;
+}
+
+// One job. Retried up to MAX_ATTEMPTS (a crash or timeout may be passing); then failed, and the original is dropped.
+export async function runJob(v: { id: number; ref: string; attempts: number }) {
+  const input = path.join(INCOMING, v.ref), out = randomUUID();
+  try {
+    await transcode(input, out);
+  } catch (e) {
+    await deleteVideoFiles(out);
+    const last = v.attempts >= MAX_ATTEMPTS;
+    await db.video.updateMany({ where: { id: v.id, status: "processing" }, data: last ? { status: "failed" } : { status: "queued", claimedAt: null } });
+    if (last) await unlink(input).catch(() => {});
+    return `failed${last ? "" : ", will retry"}: ${(e as Error).message.split("\n")[0]}`;
+  }
+  // deleted by the owner while converting: keep nothing
+  const done = await db.video.updateMany({ where: { id: v.id, status: "processing" }, data: { ref: out, status: "ready" } });
+  if (!done.count) await deleteVideoFiles(out);
+  await unlink(input).catch(() => {}); // originals are not kept
+  return done.count ? "ready" : "deleted meanwhile";
+}
+
+// covers both states: the queued original and the converted files
 export const deleteVideoFiles = (ref: string) =>
-  Promise.all([`${ref}.mp4`, `${ref}-poster.webp`].map((f) => unlink(path.join(UPLOAD_DIR, f)).catch(() => {})));
+  Promise.all([path.join(UPLOAD_DIR, `${ref}.mp4`), path.join(UPLOAD_DIR, `${ref}-poster.webp`), path.join(INCOMING, ref)].map((f) => unlink(f).catch(() => {})));
 export const videoUrl = (ref: string) => `/media/${ref}.mp4`;
 export const posterUrl = (ref: string) => `/media/${ref}-poster.webp`;
 

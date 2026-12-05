@@ -34,12 +34,12 @@ async function remove(fd: FormData) {
   await db.video.delete({ where: { id: v.id } });
   const user = await currentUser();
   if (user?.isAdmin && b?.ownerId !== user.id) await audit(user.id, "video.delete", `business:${id}`, `video:${v.id}`);
-  if (v.kind === "upload" && v.ref) await deleteVideoFiles(v.ref);
+  if (v.kind === "upload" && v.ref) await deleteVideoFiles(v.ref); // the queued original or the converted files; a job mid-conversion notices and cleans up
   back(id);
 }
 
 const label = { youtube: "YouTube", instagram: "Instagram", upload: "Uploaded" } as Record<string, string>;
-const state = { processing: "Processing…", failed: "Couldn't process this file. Delete it and try another MP4." } as Record<string, string>;
+const state = { queued: "Processing…", processing: "Processing…", failed: "Couldn't process this file. Delete it and try another MP4." } as Record<string, string>;
 
 export default async function Videos({ id }: { id: number }) {
   const b = await myBusiness(id);

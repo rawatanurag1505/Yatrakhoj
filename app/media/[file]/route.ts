@@ -9,7 +9,7 @@ const CACHE = "public, max-age=31536000, immutable";
 
 export async function GET(req: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
-  // strict name check: no path traversal, only files processPhoto/processVideo wrote
+  // strict name check: no path traversal, only files processPhoto/the video worker wrote (never uploads/incoming)
   const m = /^[0-9a-f-]{36}(-thumb\.webp|-poster\.webp|\.webp|\.mp4)$/.exec(file);
   if (!m) return new Response("Not found", { status: 404 });
   const at = path.join(UPLOAD_DIR, file);

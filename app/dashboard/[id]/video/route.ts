@@ -1,10 +1,6 @@
-import { writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { db } from "@/lib/db";
 import { currentUser, ownBusinesses } from "@/lib/session";
-import { looksLikeMp4, MAX_VIDEO_BYTES, processVideo, VIDEO_LIMIT } from "@/lib/videos";
+import { looksLikeMp4, MAX_VIDEO_BYTES, saveIncoming, VIDEO_LIMIT } from "@/lib/videos";
 
 // MEDIA-05: a plain form post, not a server action, so the 100 MB body limit applies here only
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -24,10 +20,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (f.size > MAX_VIDEO_BYTES) return back("Video must be 100 MB or smaller.");
   const buf = Buffer.from(await f.arrayBuffer());
   if (!looksLikeMp4(buf)) return back("Upload an MP4 (or iPhone MOV) video.");
-  const tmp = path.join(tmpdir(), `yk-${randomUUID()}`);
-  await writeFile(tmp, buf);
+  const ref = await saveIncoming(buf);
   const title = String(fd.get("title") ?? "").trim().slice(0, 150) || `${b.name} video`;
-  const v = await db.video.create({ data: { businessId: id, kind: "upload", ref: "", title, status: "processing" } });
-  void processVideo(v.id, tmp);
+  await db.video.create({ data: { businessId: id, kind: "upload", ref, title, status: "queued" } }); // scripts/video-worker.ts converts it
   return back("Video uploaded. It will appear on your page once it has been processed, usually within a few minutes.");
 }

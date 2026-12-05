@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "worker:video": "tsx --env-file=.env scripts/video-worker.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

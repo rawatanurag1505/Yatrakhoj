@@ -202,7 +202,7 @@ model Photo {
   createdAt  DateTime @default(now())
 }
 
-// MEDIA-04/05: an uploaded video (ref = file id in uploads/) or a YouTube/Instagram link (ref = the video id only, never the pasted URL)
+// MEDIA-04/05: an uploaded video (ref = uploads/incoming/<ref> while queued, uploads/<ref>.mp4 once ready) or a YouTube/Instagram link (ref = the video id only, never the pasted URL)
 model Video {
   id         Int      @id @default(autoincrement())
   business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -210,7 +210,9 @@ model Video {
   kind       String   // upload|youtube|instagram
   ref        String
   title      String
-  status     String   @default("ready") // uploads: processing|ready|failed
+  status     String   @default("ready") // uploads: queued|processing|ready|failed; the queue for scripts/video-worker.ts
+  attempts   Int      @default(0)
+  claimedAt  DateTime? // when a worker took it; a stale claim (worker died) is taken again
   createdAt  DateTime @default(now())
 }
 
