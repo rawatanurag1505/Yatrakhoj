@@ -1,35 +1,27 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { setClosed, todayIst } from "@/lib/bookings";
-import { owned } from "./Social";
+import { todayIst } from "@/lib/bookings";
+import { currentUser } from "@/lib/session";
+import { addUnit, closeDates, removeUnit } from "@/lib/units";
 
 const back = (bid: number, m: string): never => redirect(`/dashboard/${bid}?msg=${encodeURIComponent(m)}#units`);
-const unitOf = (bid: number, id: number) => db.unit.findFirst({ where: { id, businessId: bid } });
 
 // Phase 3 groundwork: owners list what they rent out and close dates. Travellers can't book from this yet; it is shown on the listing later.
+// The rules live in lib/units.ts (the app API shares them).
 async function add(fd: FormData) {
   "use server";
-  const bid = Number(fd.get("bid")), name = String(fd.get("name") ?? "").trim().slice(0, 60);
-  const capacity = Number(fd.get("capacity")), quantity = Number(fd.get("quantity")), rupees = Number(fd.get("price"));
-  if (!(await owned(bid))) return;
-  if (!name || ![capacity, quantity, rupees].every(Number.isInteger) || capacity < 1 || capacity > 50 || quantity < 1 || quantity > 500 || rupees < 1 || rupees > 1_000_000) back(bid, "Enter a name, whole numbers for guests and how many you have, and a price in rupees.");
-  if ((await db.unit.count({ where: { businessId: bid } })) >= 30) back(bid, "You can list up to 30 types.");
-  await db.unit.create({ data: { businessId: bid, name, capacity, quantity, pricePaise: rupees * 100 } });
-  back(bid, "Added.");
+  const bid = Number(fd.get("bid")), user = await currentUser();
+  if (user) back(bid, (await addUnit(user, bid, { name: String(fd.get("name") ?? ""), capacity: Number(fd.get("capacity")), quantity: Number(fd.get("quantity")), rupees: Number(fd.get("price")) })).message);
 }
 async function remove(fd: FormData) {
   "use server";
-  const bid = Number(fd.get("bid"));
-  if (!(await owned(bid)) || !(await unitOf(bid, Number(fd.get("id"))))) return;
-  await db.unit.delete({ where: { id: Number(fd.get("id")) } });
-  back(bid, "Removed.");
+  const bid = Number(fd.get("bid")), user = await currentUser();
+  if (user) back(bid, (await removeUnit(user, bid, Number(fd.get("id")))).message);
 }
 async function close(fd: FormData) {
   "use server";
-  const bid = Number(fd.get("bid")), open = fd.get("open") === "1";
-  if (!(await owned(bid)) || !(await unitOf(bid, Number(fd.get("id"))))) return;
-  const from = String(fd.get("from")), to = String(fd.get("to") || from);
-  back(bid, (await setClosed(Number(fd.get("id")), from, to, !open)) ? (open ? "Dates reopened." : "Dates closed.") : "Pick dates from today on, up to a year.");
+  const bid = Number(fd.get("bid")), user = await currentUser(), from = String(fd.get("from"));
+  if (user) back(bid, (await closeDates(user, bid, Number(fd.get("id")), from, String(fd.get("to") || from), fd.get("open") === "1")).message);
 }
 
 export default async function Units({ b }: { b: { id: number; category: { groupName: string } } }) {

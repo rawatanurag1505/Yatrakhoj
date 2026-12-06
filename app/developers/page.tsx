@@ -31,6 +31,10 @@ const rows: [string, string, string][] = [
   ["DELETE", "/api/v1/me/businesses/{id}/photos/{photoId}", "Delete a photo. Needs the token."],
   ["POST", "/api/v1/me/businesses/{id}/videos", "Add a video: JSON {\"url\":\"<YouTube or Instagram link>\",\"title\":\"...\"}, or a multipart MP4 or iPhone video named video (up to 100 MB) with an optional title. Uploads are converted in the background. Needs the token."],
   ["DELETE", "/api/v1/me/businesses/{id}/videos/{videoId}", "Delete a video. Needs the token."],
+  ["GET", "/api/v1/me/businesses/{id}/units", "Rooms or vehicles the business rents out, with price (whole rupees per night or per day) and the dates closed from today on. Owner only; food businesses have none. Needs the token."],
+  ["POST", "/api/v1/me/businesses/{id}/units", "Add one. Body: {\"name\":\"Deluxe double\",\"capacity\":2,\"quantity\":4,\"price\":1800}. Up to 30 per business. Needs the token."],
+  ["DELETE", "/api/v1/me/businesses/{id}/units/{unitId}", "Remove it, along with its closed dates. Needs the token."],
+  ["PUT", "/api/v1/me/businesses/{id}/units/{unitId}/dates", "Close or reopen nights. Body: {\"from\":\"2027-01-10\",\"to\":\"2027-01-12\",\"closed\":true}. to is optional and inclusive; dates run from today up to a year ahead. Needs the token."],
   ["DELETE", "/api/v1/auth/session", "Sign out this device, or every device with ?all=1. Needs the token."],
 ];
 

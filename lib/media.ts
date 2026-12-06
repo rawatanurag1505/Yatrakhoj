@@ -7,7 +7,7 @@ import { deleteVideoFiles, looksLikeMp4, MAX_VIDEO_BYTES, parseLink, saveIncomin
 
 // Photos and videos of one business, for the dashboard and the app API. Every function loads the business through ownBusinesses(user, "photos"),
 // so a forged id can't touch someone else's media (RBAC-04). Result: ok, the message to show, and notFound when the business isn't theirs.
-export type Result = { ok: boolean; message: string; notFound?: boolean };
+export type Result = { ok: boolean; message: string; notFound?: boolean; id?: number };
 const NOT_FOUND: Result = { ok: false, message: "Not found.", notFound: true };
 const fail = (message: string): Result => ({ ok: false, message });
 
