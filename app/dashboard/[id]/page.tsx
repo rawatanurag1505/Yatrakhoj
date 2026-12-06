@@ -14,6 +14,7 @@ import Photos from "./Photos";
 import Videos from "./Videos";
 import Social from "./Social";
 import Locality from "./Locality";
+import Details from "./Details";
 import Verification from "./Verification";
 import Staff from "./Staff";
 export const dynamic = "force-dynamic";
@@ -83,7 +84,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200 text-sm">
           <a href="#analytics" className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Performance</a>
           {can.has("staff") && <a href="#campaigns" className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Campaigns</a>}
-          {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["photos", "#videos", "Videos"], ["staff", "#verification", "Verification"], ["staff", "#social", "Social"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
+          {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["photos", "#videos", "Videos"], ["staff", "#details", "Details"], ["staff", "#verification", "Verification"], ["staff", "#social", "Social"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
             <a key={h} href={h} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">{l}</a>
           ))}
           {can.has("reviews") && <a href={`/business/${b.slug}#reviews`} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Reply to reviews</a>}
@@ -144,6 +145,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       {can.has("photos") && <Videos id={b.id} />}
       {can.has("staff") && <Verification b={b} />}
       {can.has("staff") && <Social b={b} />}
+      {can.has("staff") && <Details b={b} />}
       {can.has("staff") && <Locality b={b} />}
       {can.has("staff") && <Staff id={b.id} />}
     </main>

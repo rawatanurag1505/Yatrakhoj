@@ -21,6 +21,7 @@ import VideoEmbed from "@/components/VideoEmbed";
 import { aspectsFor, MAX_REVIEW_PHOTOS } from "@/lib/reviews";
 import { currentUser, permsFor } from "@/lib/session";
 import { replyToReview, reportReview, submitReview } from "./actions";
+import { attrFields, kmBetween, parseAttrs, priceText } from "@/lib/attributes";
 export const dynamic = "force-dynamic";
 
 const load = cache((slug: string) => db.business.findFirst({
@@ -55,7 +56,13 @@ export default async function Profile({ params, searchParams }: P) {
   const [b, user, sp] = await Promise.all([params.then((p) => load(p.slug)), currentUser(), searchParams]);
   if (!b) notFound();
   const lang = await getLang();
-  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.name + " " + b.destination.name)}`;
+  const pinned = b.lat != null && b.lng != null;
+  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pinned ? `${b.lat},${b.lng}` : b.name + " " + b.destination.name)}`;
+  const price = priceText(b.priceFrom, b.priceTo, b.category.groupName), attrs = parseAttrs(b.attrs);
+  const km = pinned ? kmBetween({ lat: b.lat!, lng: b.lng! }, b.destination) : null;
+  // BIZ-04: only the fields this category has, in their defined order, skipping empty ones
+  const details = attrFields(b.category.groupName).flatMap((f) => { const v = attrs[f.key]; if (v == null) return [];
+    return [[f.label, Array.isArray(v) ? v.join(", ") : f.kind === "number" ? (f.unit === "₹" ? `₹${v}` : `${v} ${f.unit ?? ""}`.trim()) : String(v)] as const]; });
   const mine = user && (await db.review.findUnique({ where: { businessId_userId: { businessId: b.id, userId: user.id } } }));
   const can = user ? await permsFor(user, b) : new Set();
   const isOwner = can.has("reviews"); // owner, admin, or staff allowed to reply
@@ -80,7 +87,10 @@ export default async function Profile({ params, searchParams }: P) {
         url: new URL(`/business/${b.slug}`, process.env.SITE_URL ?? "http://localhost:3000").href,
         address: { "@type": "PostalAddress", streetAddress: b.address, addressLocality: b.locality?.name ?? b.destination.name, addressRegion: "Uttarakhand", addressCountry: "IN" },
         ...(b.photos.length && { image: b.photos.map((p) => new URL(photoUrl(p.file), process.env.SITE_URL ?? "http://localhost:3000").href) }),
-        ...(b.priceFrom && { priceRange: `from ₹${b.priceFrom}` }),
+        ...(price && { priceRange: price }),
+        ...(pinned && { geo: { "@type": "GeoCoordinates", latitude: b.lat, longitude: b.lng } }),
+        ...(Array.isArray(attrs.amenities) && { amenityFeature: attrs.amenities.map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })) }),
+        ...(typeof attrs.checkIn === "string" && { checkinTime: attrs.checkIn }), ...(typeof attrs.checkOut === "string" && { checkoutTime: attrs.checkOut }),
         // VER-08: the verification as a credential awarded by YatraKhoj, with its dates
         ...(isVerified(b) && { hasCredential: { "@type": "EducationalOccupationalCredential", credentialCategory: "YatraKhoj Verified", recognizedBy: { "@type": "Organization", name: "YatraKhoj" }, dateCreated: b.verifiedAt!.toISOString().slice(0, 10), expires: b.verifiedUntil!.toISOString().slice(0, 10) } }),
         // REV-13: only real, published reviews; omitted entirely when there are none
@@ -97,7 +107,8 @@ export default async function Profile({ params, searchParams }: P) {
           {b.recommended && <Link href="/recommended" className="text-xs text-pine-700 underline">Why recommended?</Link>}
           {isVerified(b) && <span className="text-xs text-gray-500">Verified {b.verifiedAt!.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}</span>}
           <span className="flex items-center gap-1.5"><MapPin size={16} />{b.address}</span>
-          {b.priceFrom ? <span>from <b className="font-mono text-ink">₹{b.priceFrom.toLocaleString("en-IN")}</b></span> : null}
+          {km != null && <span>{km < 1 ? "under 1" : km.toFixed(1)} km from {nm(lang, b.destination)} centre</span>}
+          {price && <b className="font-mono font-medium text-ink">{price}</b>}
         </div>
       </PageHead>
 
@@ -123,6 +134,15 @@ export default async function Profile({ params, searchParams }: P) {
             <h2 className="eyebrow">About</h2>
             <p className="max-w-[65ch] text-base leading-relaxed text-gray-700 md:text-lg">{b.description}</p>
           </section>
+
+          {!!details.length && (
+            <section className="space-y-3">
+              <h2 className="eyebrow">Details</h2>
+              <dl className="grid max-w-[65ch] gap-x-8 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
+                {details.map(([k, v]) => <div key={k} className="contents"><dt className="text-gray-500">{k}</dt><dd className="text-gray-800">{v}</dd></div>)}
+              </dl>
+            </section>
+          )}
 
           {/* MEDIA-04/05: nothing preloads; uploads stream from our server, links load only on tap */}
           {!!b.videos.length && (
@@ -233,7 +253,7 @@ export default async function Profile({ params, searchParams }: P) {
         <aside id="enquire" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
           <div className="panel space-y-5 p-6">
             <div className="flex items-baseline justify-between">
-              <p className="text-sm text-gray-500">{b.priceFrom ? <>from <span className="font-mono text-2xl font-semibold text-ink">₹{b.priceFrom.toLocaleString("en-IN")}</span></> : "Ask for prices"}</p>
+              <p className="text-sm text-gray-500">{price ? <span className="font-mono text-lg font-semibold text-ink">{price}</span> : "Ask for prices"}</p>
               <Stars b={b} lang={lang} />
             </div>
             <EnquiryForm lang={lang} businessId={b.id} fields={fieldsFor(b.category.groupName).map((f) => ({ ...f, label: tr(lang, f.label) }))} name={user?.name ?? ""} mobile={user?.mobile ?? ""} />

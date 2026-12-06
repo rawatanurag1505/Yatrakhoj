@@ -70,6 +70,10 @@ model Business {
   phone         String
   address       String
   priceFrom     Int?        // rupees
+  priceTo       Int?        // rupees; optional top of the range (lib/attributes.ts)
+  lat           Float?      // exact pin, set by the owner or our team; must be within 60 km of the destination
+  lng           Float?
+  attrs         String      @default("{}") // BIZ-04: amenities and category details as JSON, see lib/attributes.ts
   logo          String?     // uploads/<logo>.webp, used on promotional creatives (PROMO-05)
   website       String?     // SOC-01: http(s) only, shown on the profile
   socials       SocialAccount[]
