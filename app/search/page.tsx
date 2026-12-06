@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/L";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
 import SearchBar from "@/components/SearchBar";
 import Track from "@/components/Track";

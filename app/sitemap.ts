@@ -16,16 +16,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     db.post.findMany({ where: visible(), include: { translation: true, translationOf: true } }),
   ]);
   const dSlug = new Map(dests.map((d) => [d.id, d.slug])), cSlug = new Map(cats.map((c) => [c.id, c.slug]));
+  // each public page is listed in both languages, each pointing at the other (SEO-13)
+  const both = (path: string, extra: { lastModified?: Date } = {}) => {
+    const alternates = { languages: { en: SITE + path, hi: `${SITE}/hi${path === "/" ? "" : path}` } };
+    return [{ url: SITE + (path === "/" ? "" : path), alternates, ...extra }, { url: alternates.languages.hi, alternates, ...extra }];
+  };
   return [
-    { url: SITE },
-    ...dests.map((d) => ({ url: `${SITE}/${d.slug}` })),
-    ...combos.filter((c) => c._count >= MIN_INDEXABLE).map((c) => ({ url: `${SITE}/${dSlug.get(c.destinationId)}/${cSlug.get(c.categoryId)}` })),
+    ...both("/"),
+    ...dests.flatMap((d) => both(`/${d.slug}`)),
+    ...combos.filter((c) => c._count >= MIN_INDEXABLE).flatMap((c) => both(`/${dSlug.get(c.destinationId)}/${cSlug.get(c.categoryId)}`)),
     { url: `${SITE}/blog` },
     ...posts.map((p) => {
       const o = p.translation ?? p.translationOf; // only a live partner counts
       const live = o && o.status === "published" && o.publishedAt && o.publishedAt <= new Date() ? o : null;
       return { url: `${SITE}/blog/${p.slug}`, lastModified: p.updatedAt, ...(live && { alternates: { languages: { [p.lang]: `${SITE}/blog/${p.slug}`, [live.lang]: `${SITE}/blog/${live.slug}` } } }) };
     }),
-    ...biz.map((b) => ({ url: `${SITE}/business/${b.slug}`, lastModified: b.createdAt })),
+    ...biz.flatMap((b) => both(`/business/${b.slug}`, { lastModified: b.createdAt })),
   ];
 }

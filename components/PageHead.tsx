@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/L";
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 // Breadcrumb + title band shared by listing pages

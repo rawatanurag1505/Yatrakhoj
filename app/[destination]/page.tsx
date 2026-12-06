@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/L";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
@@ -16,6 +16,7 @@ import { db } from "@/lib/db";
 import { score } from "@/lib/enquiry";
 import { getLang } from "@/lib/lang";
 import { nm, ov, tr } from "@/lib/i18n";
+import { alternates } from "@/lib/langurl";
 export const dynamic = "force-dynamic";
 
 const load = cache((slug: string) =>
@@ -24,11 +25,14 @@ const load = cache((slug: string) =>
 export async function generateMetadata({ params }: { params: Promise<{ destination: string }> }) {
   const d = await load((await params).destination);
   if (!d) return {};
-  return {
-    title: `${d.name} Travel Guide: Hotels, Taxi, Treks and Tips`,
-    description: `${d.overview} Find trusted local stays, taxis, treks and guides in ${d.name} and enquire on WhatsApp.`.slice(0, 160),
-    alternates: { canonical: `/${d.slug}` },
-  };
+  const lang = await getLang();
+  return lang === "hi"
+    ? { title: `${nm(lang, d)} यात्रा गाइड: होटल, टैक्सी, ट्रेक और सुझाव`, description: ov(lang, d).slice(0, 160), alternates: alternates(lang, `/${d.slug}`), openGraph: { locale: "hi_IN" } }
+    : {
+      title: `${d.name} Travel Guide: Hotels, Taxi, Treks and Tips`,
+      description: `${d.overview} Find trusted local stays, taxis, treks and guides in ${d.name} and enquire on WhatsApp.`.slice(0, 160),
+      alternates: alternates(lang, `/${d.slug}`),
+    };
 }
 
 export default async function Destination({ params, searchParams }: { params: Promise<{ destination: string }>; searchParams: Promise<{ area?: string }> }) {

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/L";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Camera, Globe, MapPin, NavigationArrow, Phone, SealCheck, Star } from "@phosphor-icons/react/dist/ssr";
@@ -15,6 +15,7 @@ import { db } from "@/lib/db";
 import { fieldsFor } from "@/lib/enquiry";
 import { getLang } from "@/lib/lang";
 import { ds, nm, tr } from "@/lib/i18n";
+import { alternates } from "@/lib/langurl";
 import { photoUrl } from "@/lib/photos";
 import { embedUrl, posterUrl, videoUrl } from "@/lib/videos";
 import VideoEmbed from "@/components/VideoEmbed";
@@ -40,11 +41,12 @@ type P = { params: Promise<{ slug: string }>; searchParams: Promise<{ msg?: stri
 export async function generateMetadata({ params }: P) {
   const b = await load((await params).slug);
   if (!b) return {};
+  const lang = await getLang(), hi = lang === "hi", name = nm(lang, b), description = ds(lang, b).slice(0, 160);
   return {
-    title: `${b.name} - ${b.category.name} in ${b.destination.name}`,
-    description: b.description.slice(0, 160),
-    alternates: { canonical: `/business/${b.slug}` },
-    openGraph: { title: b.name, description: b.description.slice(0, 160), images: b.photos[0] ? [photoUrl(b.photos[0].file)] : [] },
+    title: hi ? `${name} - ${nm(lang, b.destination)} में ${nm(lang, b.category)}` : `${b.name} - ${b.category.name} in ${b.destination.name}`,
+    description,
+    alternates: alternates(lang, `/business/${b.slug}`),
+    openGraph: { title: name, description, ...(hi && { locale: "hi_IN" }), images: b.photos[0] ? [photoUrl(b.photos[0].file)] : [] },
   };
 }
 

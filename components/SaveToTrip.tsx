@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/L";
 import { BookmarkSimple } from "@phosphor-icons/react/dist/ssr";
 import { saveToTrip } from "@/app/trips/actions";
 import { db } from "@/lib/db";

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import type { In } from "@/lib/analytics";
+import { stripHi } from "@/lib/langurl";
 
 // utm_source wins; otherwise classify the referrer. Also used as the enquiry's lead source.
 export function trafficSource() {
@@ -9,8 +10,9 @@ export function trafficSource() {
   if (!document.referrer) return "direct";
   const r = new URL(document.referrer);
   if (r.host !== location.host) return "external";
-  if (r.pathname.startsWith("/search")) return "search";
-  return r.pathname === "/" || /^\/(business|dashboard|admin|sales|login|register|claim|invoice)(\/|$)/.test(r.pathname) ? "internal" : "destination";
+  const path = stripHi(r.pathname); // /hi/search counts like /search
+  if (path.startsWith("/search")) return "search";
+  return path === "/" || /^\/(business|dashboard|admin|sales|login|register|claim|invoice)(\/|$)/.test(path) ? "internal" : "destination";
 }
 
 export const track = (events: In[]) =>
@@ -24,7 +26,7 @@ export default function Track({ events }: { events?: In[] }) {
     if (events) return;
     const onClick = (ev: MouseEvent) => {
       const el = (ev.target as HTMLElement).closest<HTMLElement>("[data-track]");
-      if (el) track([{ type: el.dataset.track!, businessId: Number(el.dataset.bid) || undefined, props: { page: location.pathname.split("/")[1] || "home", ...(el.dataset.slot && { slot: el.dataset.slot }) } }]);
+      if (el) track([{ type: el.dataset.track!, businessId: Number(el.dataset.bid) || undefined, props: { page: stripHi(location.pathname).split("/")[1] || "home", ...(el.dataset.slot && { slot: el.dataset.slot }) } }]);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);

@@ -1,4 +1,5 @@
-import Link from "next/link";
+import Link from "@/components/L";
+import { alternates } from "@/lib/langurl";
 import { ArrowRight, ArrowUpRight, ChatCircleText, CheckCircle, Storefront } from "@phosphor-icons/react/dist/ssr";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
 import DestinationMap, { coords } from "@/components/DestinationMap";
@@ -12,6 +13,11 @@ import { getLang } from "@/lib/lang";
 import TravelAlerts from "@/components/TravelAlerts";
 import { nm, tr } from "@/lib/i18n";
 import Sponsored from "@/components/Sponsored";
+
+export async function generateMetadata() {
+  const lang = await getLang();
+  return { alternates: alternates(lang, "/"), ...(lang === "hi" && { description: "हिमालय में भरोसेमंद स्थानीय होमस्टे, टैक्सी, ट्रेक और गाइड खोजें", openGraph: { locale: "hi_IN" } }) };
+}
 export const dynamic = "force-dynamic";
 
 export default async function Home() {

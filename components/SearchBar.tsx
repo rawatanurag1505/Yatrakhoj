@@ -1,10 +1,11 @@
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 import { tr, type Lang } from "@/lib/i18n";
+import { localize } from "@/lib/langurl";
 
 // Plain GET form to /search: works without JS
 export default function SearchBar({ q = "", big = false, lang = "en" }: { q?: string; big?: boolean; lang?: Lang }) {
   return (
-    <form action="/search" role="search" className={`flex items-center gap-2 rounded-full border border-gray-300 bg-white p-1.5 shadow-[0_18px_40px_-28px_oklch(30%_0.04_60/0.5)] focus-within:border-pine-500 ${big ? "pl-5" : "pl-4"}`}>
+    <form action={localize(lang, "/search")} role="search" className={`flex items-center gap-2 rounded-full border border-gray-300 bg-white p-1.5 shadow-[0_18px_40px_-28px_oklch(30%_0.04_60/0.5)] focus-within:border-pine-500 ${big ? "pl-5" : "pl-4"}`}>
       <MagnifyingGlass size={big ? 20 : 18} className="shrink-0 text-gray-400" />
       <label htmlFor={big ? "q-big" : "q"} className="sr-only">{tr(lang, "Search")}</label>
       <input id={big ? "q-big" : "q"} name="q" defaultValue={q} placeholder={tr(lang, "Homestay in Chopta, taxi to Kedarnath, trek guide…")}

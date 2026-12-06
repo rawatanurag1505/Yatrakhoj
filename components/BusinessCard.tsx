@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/L";
 import { isVerified } from "@/lib/verification";
 import { MapPin, Star } from "@phosphor-icons/react/dist/ssr";
 import { photoUrl } from "@/lib/photos";

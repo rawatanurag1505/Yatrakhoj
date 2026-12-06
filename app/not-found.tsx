@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/L";
 import Ridges from "@/components/Ridges";
 import SearchBar from "@/components/SearchBar";
 import { db } from "@/lib/db";

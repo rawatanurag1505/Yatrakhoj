@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/L";
 
 // The YatraKhoj "Y": a valley between two mountain arms with the sun rising in the notch, a hiker at its foot.
 export function Mark({ className = "" }: { className?: string }) {

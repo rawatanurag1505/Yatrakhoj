@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/L";
 import Ridges from "./Ridges";
 
 type D = { slug: string; name: string; lat: number; lng: number; count: number };
