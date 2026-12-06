@@ -16,12 +16,14 @@ async function save(fd: FormData) {
   if (!price) back("Prices are whole rupees, and “up to” can't be lower than “from”.");
   const pin = pinFromForm(g("pin"), b.destination);
   if (!pin) back(`The location should look like 30.4833, 79.0833 and be within 60 km of ${b.destination.name}.`);
+  // Hindi is optional; empty clears it so the English shows again
+  const hi = { nameHi: g("nameHi").slice(0, 100) || null, descriptionHi: g("descriptionHi").slice(0, 2000) || null };
   const attrs = attrsFromForm(b.category.groupName, g, (k) => fd.getAll(k).map(String));
-  await db.business.update({ where: { id: bid }, data: { ...price!, ...pin!, attrs: JSON.stringify(attrs) } });
+  await db.business.update({ where: { id: bid }, data: { ...price!, ...pin!, ...hi, attrs: JSON.stringify(attrs) } });
   back("Details saved.");
 }
 
-export default function Details({ b }: { b: { id: number; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; category: { groupName: string } } }) {
+export default function Details({ b }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; category: { groupName: string } } }) {
   const group = b.category.groupName, a = parseAttrs(b.attrs);
   const has = (k: string, v: string) => Array.isArray(a[k]) && (a[k] as string[]).includes(v);
   return (
@@ -50,6 +52,10 @@ export default function Details({ b }: { b: { id: number; priceFrom: number | nu
             : <><textarea name={`a_${f.key}`} rows={3} defaultValue={Array.isArray(a[f.key]) ? (a[f.key] as string[]).join("\n") : ""} aria-label={f.label} className="w-full px-3 py-2" /><p className="hint">{f.hint}</p></>}
           </fieldset>
         ))}
+        <fieldset className="space-y-2"><legend className="font-medium">In Hindi <span className="font-normal text-gray-500">(optional)</span></legend>
+          <input name="nameHi" lang="hi" maxLength={100} defaultValue={b.nameHi ?? ""} placeholder="व्यवसाय का नाम" aria-label="Business name in Hindi" className="input h-10 w-full" />
+          <textarea name="descriptionHi" lang="hi" rows={3} maxLength={2000} defaultValue={b.descriptionHi ?? ""} placeholder="विवरण" aria-label="Description in Hindi" className="w-full px-3 py-2" />
+          <p className="hint">Shown to travellers who switch the site to हिन्दी. Leave empty to show your English.</p></fieldset>
         <button className="btn-primary h-10 px-5">Save details</button>
       </form>
     </section>

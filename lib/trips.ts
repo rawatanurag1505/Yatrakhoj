@@ -39,12 +39,12 @@ export async function myTrips(userId: number) {
   const trips = await db.trip.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, include: { items: { orderBy: { id: "asc" } } } });
   const ids = (k: Kind) => [...new Set(trips.flatMap((t) => t.items.filter((i) => i.kind === k).map((i) => i.refId)))];
   const [bs, ds] = await Promise.all([
-    db.business.findMany({ where: { id: { in: ids("business") }, status: "approved" }, select: { id: true, slug: true, name: true, destination: { select: { name: true } } } }),
+    db.business.findMany({ where: { id: { in: ids("business") }, status: "approved" }, select: { id: true, slug: true, name: true, nameHi: true, destination: { select: { name: true } } } }),
     db.destination.findMany({ where: { id: { in: ids("destination") } }, select: { id: true, slug: true, name: true, nameHi: true } }),
   ]);
   return trips.map((t) => ({ ...t, items: t.items.map((i) => {
     const b = i.kind === "business" ? bs.find((x) => x.id === i.refId) : undefined, d = i.kind === "destination" ? ds.find((x) => x.id === i.refId) : undefined;
-    const entry = b ? { name: b.name, nameHi: null, href: `/business/${b.slug}`, where: b.destination.name } : d ? { name: d.name, nameHi: d.nameHi, href: `/${d.slug}`, where: null } : null;
+    const entry = b ? { name: b.name, nameHi: b.nameHi, href: `/business/${b.slug}`, where: b.destination.name } : d ? { name: d.name, nameHi: d.nameHi, href: `/${d.slug}`, where: null } : null;
     return { id: i.id, kind: i.kind as Kind, entry };
   }) }));
 }

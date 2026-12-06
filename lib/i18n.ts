@@ -31,6 +31,8 @@ const hi: Record<string, string> = {
 export const tr = (lang: Lang, s: string) => (lang === "hi" && hi[s]) || s;
 // Hindi name of a destination or category, English if none was entered (DEST-12)
 export const nm = (lang: Lang, x: { name: string; nameHi?: string | null }) => (lang === "hi" && x.nameHi) || x.name;
+// Hindi description of a business, English if the owner has not written one
+export const ds = (lang: Lang, b: { description: string; descriptionHi?: string | null }) => (lang === "hi" && b.descriptionHi) || b.description;
 export const ov = (lang: Lang, d: { overview: string; overviewHi?: string | null }) => (lang === "hi" && d.overviewHi) || d.overview;
 
 // ENQ-14: the WhatsApp opening line and field names in Hindi

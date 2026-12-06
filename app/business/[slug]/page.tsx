@@ -14,7 +14,7 @@ import Track from "@/components/Track";
 import { db } from "@/lib/db";
 import { fieldsFor } from "@/lib/enquiry";
 import { getLang } from "@/lib/lang";
-import { nm, tr } from "@/lib/i18n";
+import { ds, nm, tr } from "@/lib/i18n";
 import { photoUrl } from "@/lib/photos";
 import { embedUrl, posterUrl, videoUrl } from "@/lib/videos";
 import VideoEmbed from "@/components/VideoEmbed";
@@ -77,7 +77,7 @@ export default async function Profile({ params, searchParams }: P) {
   const dist = [5, 4, 3, 2, 1].map((s) => [s, b.reviews.filter((r) => r.rating === s).length] as const);
   const [cover, ...gallery] = b.photos;
   const side = gallery.slice(0, 2), more = gallery.slice(2);
-  const crumbs: [string, string][] = [[tr(lang, "Home"), "/"], [nm(lang, b.destination), `/${b.destination.slug}`], [nm(lang, b.category), `/${b.destination.slug}/${b.category.slug}`], [b.name, `/business/${b.slug}`]];
+  const crumbs: [string, string][] = [[tr(lang, "Home"), "/"], [nm(lang, b.destination), `/${b.destination.slug}`], [nm(lang, b.category), `/${b.destination.slug}/${b.category.slug}`], [nm(lang, b), `/business/${b.slug}`]];
 
   return (
     <main className="shell pb-28 lg:pb-0">
@@ -99,7 +99,7 @@ export default async function Profile({ params, searchParams }: P) {
       <JsonLd data={breadcrumbs(crumbs)} />
       <Track events={[{ type: "profile_view", businessId: b.id }]} />
 
-      <PageHead crumbs={crumbs} eyebrow={`${nm(lang, b.category)} · ${b.locality ? `${nm(lang, b.locality)}, ` : ""}${nm(lang, b.destination)}`} title={b.name}>
+      <PageHead crumbs={crumbs} eyebrow={`${nm(lang, b.category)} · ${b.locality ? `${nm(lang, b.locality)}, ` : ""}${nm(lang, b.destination)}`} title={nm(lang, b)}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
           <Stars b={b} lang={lang} />
           {/* FEAT-02: a listing in a paid slot right now is labelled on its profile too */}
@@ -132,7 +132,7 @@ export default async function Profile({ params, searchParams }: P) {
         <div className="min-w-0 space-y-14">
           <section className="space-y-3">
             <h2 className="eyebrow">About</h2>
-            <p className="max-w-[65ch] text-base leading-relaxed text-gray-700 md:text-lg">{b.description}</p>
+            <p className="max-w-[65ch] text-base leading-relaxed text-gray-700 md:text-lg">{ds(lang, b)}</p>
           </section>
 
           {!!details.length && (

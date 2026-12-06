@@ -9,7 +9,7 @@ import Ridges from "./Ridges";
 // every list that renders cards uses this include, so the cover photo is always there
 export const cardInclude = { category: true, destination: true, photos: { orderBy: { position: "asc" }, take: 1 } } as const;
 
-type B = { id: number; slug: string; name: string; recommended: boolean; verifiedUntil: Date | null; rating: number; reviewCount: number; priceFrom: number | null; plan: string; category: { name: string; nameHi?: string | null }; destination: { name: string; nameHi?: string | null }; photos: { file: string; alt: string }[] };
+type B = { id: number; slug: string; name: string; nameHi?: string | null; recommended: boolean; verifiedUntil: Date | null; rating: number; reviewCount: number; priceFrom: number | null; plan: string; category: { name: string; nameHi?: string | null }; destination: { name: string; nameHi?: string | null }; photos: { file: string; alt: string }[] };
 // `slot` = shown in a paid placement: it always carries the Sponsored label (FEAT-02, no switch) and its clicks are counted
 export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: number; slot?: string }) {
   const lang = await getLang(), cover = b.photos[0];
@@ -25,7 +25,7 @@ export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: numbe
       </div>
       <div className="space-y-2 p-5">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="leading-snug font-semibold tracking-tight group-hover:text-pine-800">{b.name}</h3>
+          <h3 className="leading-snug font-semibold tracking-tight group-hover:text-pine-800">{nm(lang, b)}</h3>
           <Stars b={b} lang={lang} />
         </div>
         <div className="flex items-center justify-between text-sm text-gray-500">

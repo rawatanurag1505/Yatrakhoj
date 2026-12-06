@@ -65,6 +65,8 @@ model Business {
   slug          String      @unique
   name          String
   description   String
+  nameHi        String?     // Phase 3 groundwork: owner-written Hindi, shown to Hindi readers; English when empty (lib/i18n.ts)
+  descriptionHi String?
   ownerName     String
   whatsapp      String      // digits with country code, e.g. 919876543210
   phone         String

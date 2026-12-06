@@ -8,6 +8,7 @@ export const GUIDES: Guide[] = [
     ["Tap “List your business”, sign in with your mobile number and fill in the name, category, destination, address and WhatsApp number.", "“अपना व्यवसाय जोड़ें” पर टैप करें, मोबाइल नंबर से साइन इन करें और नाम, श्रेणी, गंतव्य, पता और व्हाट्सऐप नंबर भरें।"],
     ["Our team checks every listing before it goes live. You'll see “Pending” on your dashboard until then.", "हमारी टीम हर लिस्टिंग को लाइव करने से पहले जाँचती है। तब तक आपके डैशबोर्ड पर “Pending” दिखेगा।"],
     ["Already listed by our team? Open your listing, tap “Claim this business” and sign in with the number shown on it. Once our team approves it, the listing appears in “My businesses”.", "हमारी टीम ने पहले से लिस्ट किया है? अपनी लिस्टिंग खोलें, “Claim this business” टैप करें और उस पर दिखे नंबर से साइन इन करें। हमारी टीम के मंज़ूर करने पर लिस्टिंग “My businesses” में दिखेगी।"],
+    ["Under “Details”, add your business name and description in Hindi so travellers who switch the site to Hindi read them in their own language.", "“Details” में अपने व्यवसाय का नाम और विवरण हिंदी में जोड़ें, ताकि हिन्दी चुनने वाले यात्री उन्हें अपनी भाषा में पढ़ सकें।"],
     ["Once approved, open “Public page” to see your listing as travellers see it.", "मंज़ूरी के बाद “Public page” खोलकर देखें कि यात्रियों को आपकी लिस्टिंग कैसी दिखती है।"],
   ] },
   { id: "photos", title: ["Photos and videos", "फ़ोटो और वीडियो"], steps: [

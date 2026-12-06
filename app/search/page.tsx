@@ -16,7 +16,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
   // every word must match name, category, destination or locality (DEST-11; SQLite LIKE is case-insensitive for ASCII)
   const [list, dests] = await Promise.all([
     db.business.findMany({
-      where: { status: "approved", AND: words.map((w) => ({ OR: [{ name: { contains: w } }, { category: { name: { contains: w } } }, { category: { nameHi: { contains: w } } }, { destination: { name: { contains: w } } }, { destination: { nameHi: { contains: w } } }, { locality: { name: { contains: w } } }, { locality: { nameHi: { contains: w } } }] })) },
+      where: { status: "approved", AND: words.map((w) => ({ OR: [{ name: { contains: w } }, { nameHi: { contains: w } }, { category: { name: { contains: w } } }, { category: { nameHi: { contains: w } } }, { destination: { name: { contains: w } } }, { destination: { nameHi: { contains: w } } }, { locality: { name: { contains: w } } }, { locality: { nameHi: { contains: w } } }] })) },
       include: cardInclude,
     }),
     db.destination.findMany(),
