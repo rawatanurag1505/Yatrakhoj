@@ -1,41 +1,21 @@
 import { redirect } from "next/navigation";
-import { audit } from "@/lib/admin";
 import { db } from "@/lib/db";
-import { currentUser, ownBusinesses, PERMS } from "@/lib/session";
+import { currentUser, PERMS } from "@/lib/session";
+import { PERM_LABEL as LABEL, removeStaff as remove, setStaff } from "@/lib/staff";
 
-const LABEL = { enquiries: "Leads", photos: "Photos", reviews: "Review replies" };
 const back = (id: number, msg: string): never => redirect(`/dashboard/${id}?msg=${encodeURIComponent(msg)}#staff`);
 
-// owner-only: ownBusinesses(user) with no permission excludes staff, so staff can't add or remove staff
-async function ownerBusiness(id: number) {
-  const user = await currentUser();
-  const b = user && (await db.business.findFirst({ where: { id, ...ownBusinesses(user) } }));
-  return b ? { user: user!, b } : null;
-}
-
+// owner-only, and the rules live in lib/staff.ts (the app API shares them)
 async function addStaff(fd: FormData) {
   "use server";
-  const id = Number(fd.get("bid")), o = await ownerBusiness(id);
-  if (!o) return;
-  const mobile = String(fd.get("mobile") ?? "").trim(), perms = PERMS.filter((p) => fd.get(p) === "on");
-  if (!/^\d{10}$/.test(mobile)) back(id, "Enter a 10-digit mobile number.");
-  if (!perms.length) back(id, "Give at least one permission.");
-  // the account is created now if needed; the person signs in later with an OTP to this number
-  const u = await db.user.upsert({ where: { mobile }, update: {}, create: { mobile } });
-  if (u.id === o.b.ownerId) back(id, "That's the owner's own number.");
-  await db.businessStaff.upsert({ where: { businessId_userId: { businessId: id, userId: u.id } }, create: { businessId: id, userId: u.id, perms: perms.join(",") }, update: { perms: perms.join(",") } });
-  await audit(o.user.id, "staff.set", `business:${id}`, `user:${u.id} ${perms.join(",")}`); // RBAC-07
-  back(id, `Staff ${mobile} can now manage: ${perms.map((p) => LABEL[p]).join(", ")}.`);
+  const id = Number(fd.get("bid")), user = await currentUser();
+  if (user) back(id, (await setStaff(user, id, String(fd.get("mobile") ?? "").trim(), PERMS.filter((p) => fd.get(p) === "on"))).message);
 }
 
 async function removeStaff(fd: FormData) {
   "use server";
-  const id = Number(fd.get("bid")), o = await ownerBusiness(id);
-  if (!o) return;
-  const userId = Number(fd.get("uid"));
-  await db.businessStaff.deleteMany({ where: { businessId: id, userId } });
-  await audit(o.user.id, "staff.remove", `business:${id}`, `user:${userId}`);
-  back(id, "Staff member removed.");
+  const id = Number(fd.get("bid")), user = await currentUser();
+  if (user) back(id, (await remove(user, id, Number(fd.get("uid")))).message);
 }
 
 export default async function Staff({ id }: { id: number }) {

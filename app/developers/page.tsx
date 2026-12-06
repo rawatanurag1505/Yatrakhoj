@@ -35,6 +35,13 @@ const rows: [string, string, string][] = [
   ["POST", "/api/v1/me/businesses/{id}/units", "Add one. Body: {\"name\":\"Deluxe double\",\"capacity\":2,\"quantity\":4,\"price\":1800}. Up to 30 per business. Needs the token."],
   ["DELETE", "/api/v1/me/businesses/{id}/units/{unitId}", "Remove it, along with its closed dates. Needs the token."],
   ["PUT", "/api/v1/me/businesses/{id}/units/{unitId}/dates", "Close or reopen nights. Body: {\"from\":\"2027-01-10\",\"to\":\"2027-01-12\",\"closed\":true}. to is optional and inclusive; dates run from today up to a year ahead. Needs the token."],
+  ["GET", "/api/v1/me/businesses/{id}/staff", "People who can work on the business and what they may do. Owner only. Needs the token."],
+  ["POST", "/api/v1/me/businesses/{id}/staff", "Add staff, or change their permissions. Body: {\"mobile\":\"9876543210\",\"permissions\":[\"enquiries\",\"photos\",\"reviews\"]}. They sign in with a code sent to that number. Needs the token."],
+  ["DELETE", "/api/v1/me/businesses/{id}/staff/{userId}", "Remove a staff member. Needs the token."],
+  ["GET", "/api/v1/me/notifications", "Your notification choices: WhatsApp and push alerts and offers, the weekly summary email and whether it is confirmed, and how many push devices are registered. Needs the token."],
+  ["PATCH", "/api/v1/me/notifications", "Change any of them. Body: {\"preferences\":{\"whatsapp:alerts\":true,\"push:marketing\":false},\"email\":\"me@example.com\",\"weeklySummary\":true}. A new email gets a confirmation link first. Needs the token."],
+  ["POST", "/api/v1/me/push", "Register this device for push. A phone app sends {\"platform\":\"android\" or \"ios\",\"token\":\"...\"}; a browser sends its web-push subscription. Needs the token."],
+  ["DELETE", "/api/v1/me/push", "Stop push to a device, for example when the user signs out. Body: {\"token\":\"...\"}. Needs the token."],
   ["DELETE", "/api/v1/auth/session", "Sign out this device, or every device with ?all=1. Needs the token."],
 ];
 
