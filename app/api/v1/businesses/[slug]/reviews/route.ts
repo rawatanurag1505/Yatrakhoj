@@ -3,13 +3,13 @@ import { db } from "@/lib/db";
 import { photoUrl } from "@/lib/photos";
 import { postReview } from "@/lib/reviews";
 
-// Published reviews, newest first. Reviewer names show as the first word only; ids, hashes and report counts stay private.
+// Published reviews, newest first. Reviewer names show as the first word only; hashes and report counts stay private.
 export async function GET(_: Request, { params }: { params: Promise<{ slug: string }> }) {
   const b = await db.business.findFirst({ where: { slug: (await params).slug, status: "approved" }, select: { id: true } });
   if (!b) return apiError("Not found", 404);
   const rs = await db.review.findMany({ where: { businessId: b.id, status: "published" }, orderBy: { createdAt: "desc" }, take: 50, include: { user: { select: { name: true } } } });
   return json({ data: rs.map((r) => ({
-    rating: r.rating, text: r.text, aspects: JSON.parse(r.aspects) as Record<string, number>, verified: r.verified, reply: r.reply, createdAt: r.createdAt,
+    id: r.id, rating: r.rating, text: r.text, aspects: JSON.parse(r.aspects) as Record<string, number>, verified: r.verified, reply: r.reply, createdAt: r.createdAt,
     reviewer: r.user.name?.split(" ")[0] ?? null, photos: r.photos ? r.photos.split(",").map((f) => ({ url: photoUrl(f), thumbnail: photoUrl(f, true) })) : [],
   })) });
 }

@@ -2,6 +2,7 @@ import type { User } from "@prisma/client";
 import { digest } from "./auth";
 import { db } from "./db";
 import { deletePhotoFiles, processPhoto } from "./photos";
+import { ownBusinesses } from "./session";
 
 // ponytail: tiny word list; swap for a maintained Hindi/English list or a moderation API when volume grows
 const PROFANITY = /\b(fuck\w*|shit\w*|bitch\w*|bastard|chutiya|madarchod|bhenchod|behenchod|gandu|harami)\b/i;
@@ -71,4 +72,9 @@ export async function postReview(user: User, o: { slug: string; rating: number; 
   if (added.length && existing?.photos) await Promise.all(existing.photos.split(",").map(deletePhotoFiles));
   await recomputeRating(b.id); // an edit that goes back to moderation drops out of the average
   return { message: reason ? "Thanks! Your review will appear after a quick check." : "Thanks! Your review is live.", published: !reason, slug } as const;
+}
+
+// REV-06: owner, admin, or staff with the reviews permission can reply; one reply, editable, empty removes it. False when it isn't theirs.
+export async function replyToReview(user: User, reviewId: number, reply: string) {
+  return (await db.review.updateMany({ where: { id: reviewId, business: ownBusinesses(user, "reviews") }, data: { reply: reply.trim().slice(0, 1000) || null } })).count > 0;
 }

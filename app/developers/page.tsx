@@ -20,6 +20,11 @@ const rows: [string, string, string][] = [
   ["PATCH", "/api/v1/me/trips/{id}", "Rename a trip. Body: {\"name\":\"...\"}. Needs the token."],
   ["DELETE", "/api/v1/me/trips/{id}", "Delete a trip. Needs the token."],
   ["DELETE", "/api/v1/me/trips/{id}/items/{itemId}", "Remove one place from a trip. Needs the token."],
+  ["GET", "/api/v1/me/businesses", "Businesses you own or work for, with your role and permissions and the number of new enquiries. Needs the token."],
+  ["PATCH", "/api/v1/me/businesses/{id}", "Owner only. Send just what changes: priceFrom, priceTo (whole rupees), pin (\"30.4833, 79.0833\", within 60 km of the destination), nameHi, descriptionHi, and attrs, an object of the category's detail fields. null or an empty value clears a field. Needs the token."],
+  ["GET", "/api/v1/me/businesses/{id}/enquiries", "Leads for a business, newest first, for owners and staff allowed to see enquiries. Needs the token."],
+  ["PATCH", "/api/v1/me/businesses/{id}/enquiries/{enquiryId}", "Update a lead. Any of status (new, contacted, interested, follow-up, booked, lost, closed), note (private) and followUpAt (ISO time, or null to clear). Needs the token."],
+  ["PUT", "/api/v1/me/reviews/{id}/reply", "Reply to a review of your business. Body: {\"reply\":\"...\"}; an empty reply removes it. Review ids come from the reviews list. Needs the token."],
   ["DELETE", "/api/v1/auth/session", "Sign out this device, or every device with ?all=1. Needs the token."],
 ];
 

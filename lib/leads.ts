@@ -1,5 +1,7 @@
+import type { User } from "@prisma/client";
 import { endOfTodayIst } from "./crm";
 import { db } from "./db";
+import { ownBusinesses } from "./session";
 
 // Enquiry follow-through (ENQ-12/13/15, REV-14). In-app only: the notification matrix (6.17) has no SMS for these
 // events and there is no email provider yet. ponytail: add email/WhatsApp sends here once NOT-02/03 exist.
@@ -43,4 +45,14 @@ export async function reviewPrompts(u: { id: number; mobile: string }, now = new
     by.set(e.business.id, x);
   }
   return [...by.values()].filter((x) => !x.skip);
+}
+
+export const LEAD_STATUSES = ["new", "contacted", "interested", "follow-up", "booked", "lost", "closed"];
+
+// ENQ-12: the business's status, private note and follow-up date for one lead (null clears the date). Scoped through the owner/staff
+// "enquiries" permission, so a forged id for another business updates nothing. Returns false when nothing was updated.
+export async function updateLead(user: User, id: number, patch: { status?: string; note?: string; followUpAt?: Date | null }, businessId?: number) {
+  if (patch.status !== undefined && !LEAD_STATUSES.includes(patch.status)) return false;
+  const data = { ...(patch.status !== undefined && { status: patch.status }), ...(patch.note !== undefined && { note: patch.note.trim().slice(0, 1000) }), ...(patch.followUpAt !== undefined && { followUpAt: patch.followUpAt }) };
+  return !!Object.keys(data).length && (await db.enquiry.updateMany({ where: { id, ...(businessId && { businessId }), business: ownBusinesses(user, "enquiries") }, data })).count > 0;
 }

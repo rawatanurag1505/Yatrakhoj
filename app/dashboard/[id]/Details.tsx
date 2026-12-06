@@ -1,26 +1,16 @@
 import { redirect } from "next/navigation";
-import { db } from "@/lib/db";
-import { attrFields, attrsFromForm, parseAttrs, pinFromForm, PRICE_UNIT, priceFromForm } from "@/lib/attributes";
+import { attrFields, parseAttrs, PRICE_UNIT } from "@/lib/attributes";
+import { saveDetails } from "@/lib/details";
 import HereButton from "./HereButton";
 import { owned } from "./Social";
 
-// BIZ-04, plus the Phase 3 groundwork: price range, exact pin, structured details. Owner (or admin), like Locality.
+// Owner (or admin), like Locality. The rules live in lib/details.ts so the app API shares them.
 async function save(fd: FormData) {
   "use server";
   const bid = Number(fd.get("bid"));
   if (!(await owned(bid))) return;
-  const b = await db.business.findUniqueOrThrow({ where: { id: bid }, include: { category: true, destination: true } });
-  const back = (m: string): never => redirect(`/dashboard/${bid}?msg=${encodeURIComponent(m)}#details`);
-  const g = (k: string) => String(fd.get(k) ?? "").trim();
-  const price = priceFromForm(g("priceFrom"), g("priceTo"));
-  if (!price) back("Prices are whole rupees, and “up to” can't be lower than “from”.");
-  const pin = pinFromForm(g("pin"), b.destination);
-  if (!pin) back(`The location should look like 30.4833, 79.0833 and be within 60 km of ${b.destination.name}.`);
-  // Hindi is optional; empty clears it so the English shows again
-  const hi = { nameHi: g("nameHi").slice(0, 100) || null, descriptionHi: g("descriptionHi").slice(0, 2000) || null };
-  const attrs = attrsFromForm(b.category.groupName, g, (k) => fd.getAll(k).map(String));
-  await db.business.update({ where: { id: bid }, data: { ...price!, ...pin!, ...hi, attrs: JSON.stringify(attrs) } });
-  back("Details saved.");
+  const r = await saveDetails(bid, (k) => String(fd.get(k) ?? "").trim(), (k) => fd.getAll(k).map(String));
+  redirect(`/dashboard/${bid}?msg=${encodeURIComponent(r.message)}#details`);
 }
 
 export default function Details({ b }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; category: { groupName: string } } }) {

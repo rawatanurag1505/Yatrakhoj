@@ -5,8 +5,8 @@ import { getLang } from "@/lib/lang";
 import { localize } from "@/lib/langurl";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { postReview } from "@/lib/reviews";
-import { currentUser, ownBusinesses } from "@/lib/session";
+import { postReview, replyToReview as replyTo } from "@/lib/reviews";
+import { currentUser } from "@/lib/session";
 
 // stays on /hi/... when the review was written there
 const back = async (slug: string, msg: string): Promise<never> => redirect(localize(await getLang(), `/business/${slug}?msg=${encodeURIComponent(msg)}#reviews`));
@@ -29,12 +29,10 @@ export async function submitReview(fd: FormData) {
 }
 
 export async function replyToReview(fd: FormData) {
-  const slug = String(fd.get("slug")), reply = String(fd.get("reply") ?? "").trim().slice(0, 1000);
   const user = await currentUser();
   if (!user) return;
-  // REV-06: owner, admin, or staff with the reviews permission can reply; one reply, editable
-  await db.review.updateMany({ where: { id: Number(fd.get("id")), business: ownBusinesses(user, "reviews") }, data: { reply: reply || null } });
-  revalidatePath(`/business/${slug}`);
+  await replyTo(user, Number(fd.get("id")), String(fd.get("reply") ?? ""));
+  revalidatePath(`/business/${fd.get("slug")}`);
 }
 
 export async function reportReview(fd: FormData) {

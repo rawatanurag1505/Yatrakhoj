@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { currentUser, ownBusinesses, permsFor, requireUser } from "@/lib/session";
 import { PERIODS, type Period } from "@/lib/analytics";
 import { fmtIst, istInput, istLocal } from "@/lib/crm";
-import { attention } from "@/lib/leads";
+import { attention, LEAD_STATUSES, updateLead } from "@/lib/leads";
 import Analytics from "./Analytics";
 import Campaigns from "./Campaigns";
 import Photos from "./Photos";
@@ -19,14 +19,11 @@ import Units from "./Units";
 import Verification from "./Verification";
 import Staff from "./Staff";
 export const dynamic = "force-dynamic";
-const STATUSES = ["new", "contacted", "interested", "follow-up", "booked", "lost", "closed"];
 async function setStatus(fd: FormData) {
   "use server";
   const user = await currentUser();
-  const status = String(fd.get("status"));
-  if (!user || !STATUSES.includes(status)) return;
-  // scoped through owner/staff permission, so a forged id for another business updates nothing
-  await db.enquiry.updateMany({ where: { id: Number(fd.get("id")), business: ownBusinesses(user, "enquiries") }, data: { status } });
+  if (!user) return;
+  await updateLead(user, Number(fd.get("id")), { status: String(fd.get("status")) });
   revalidatePath(`/dashboard/${fd.get("bid")}`);
 }
 // ENQ-12: private notes and a follow-up date per lead; Done clears the date. Same permission scope as setStatus.
@@ -35,8 +32,7 @@ async function saveNote(fd: FormData) {
   const user = await currentUser();
   if (!user) return;
   // Done is its own form (a clicked button's name/value doesn't reach server actions here, see admin/Act.tsx): it clears only the date
-  const data = fd.get("clear") ? { followUpAt: null } : { note: String(fd.get("note") ?? "").trim().slice(0, 1000), followUpAt: istInput(String(fd.get("at") ?? "")) };
-  await db.enquiry.updateMany({ where: { id: Number(fd.get("id")), business: ownBusinesses(user, "enquiries") }, data });
+  await updateLead(user, Number(fd.get("id")), fd.get("clear") ? { followUpAt: null } : { note: String(fd.get("note") ?? ""), followUpAt: istInput(String(fd.get("at") ?? "")) });
   revalidatePath(`/dashboard/${fd.get("bid")}`);
 }
 export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string }> }) {
@@ -134,7 +130,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
                   </div>
                   <form action={setStatus} className="flex gap-2"><input type="hidden" name="id" value={e.id} /><input type="hidden" name="bid" value={b.id} />
                     <label htmlFor={`st-${e.id}`} className="sr-only">Status</label>
-                    <select id={`st-${e.id}`} name="status" defaultValue={e.status} className="h-9 px-2 text-sm capitalize">{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+                    <select id={`st-${e.id}`} name="status" defaultValue={e.status} className="h-9 px-2 text-sm capitalize">{LEAD_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
                     <button className="btn-ghost h-9 px-4">Update</button></form>
                 </div>
               ))}
