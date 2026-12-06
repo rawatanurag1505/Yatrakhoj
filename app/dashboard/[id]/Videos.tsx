@@ -1,41 +1,24 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { audit } from "@/lib/admin";
-import { db } from "@/lib/db";
-import { currentUser, ownBusinesses } from "@/lib/session";
-import { deleteVideoFiles, parseLink, posterUrl, VIDEO_LIMIT } from "@/lib/videos";
+import { addVideoLink, mediaOf, removeVideo } from "@/lib/media";
+import { currentUser } from "@/lib/session";
+import { posterUrl, VIDEO_LIMIT } from "@/lib/videos";
 
-// Same rule as Photos: every action re-loads the business through ownBusinesses() (RBAC-04)
-async function myBusiness(id: number) {
-  const user = await currentUser();
-  return user && db.business.findFirst({ where: { id, ...ownBusinesses(user, "photos") }, include: { videos: { orderBy: { createdAt: "asc" } } } });
-}
+// Same split as Photos: the rules live in lib/media.ts
+const myBusiness = async (id: number) => { const user = await currentUser(); return user && mediaOf(user, id); };
 const back = (id: number, msg = ""): never => redirect(`/dashboard/${id}${msg ? `?msg=${encodeURIComponent(msg)}` : ""}#videos`);
+const done = (id: number, r: { ok: boolean; message: string; notFound?: boolean }): never => { revalidatePath(`/dashboard/${id}`); return back(id, r.notFound ? "" : r.message); };
 
-// MEDIA-04
 async function addLink(fd: FormData) {
   "use server";
-  const id = Number(fd.get("bid")), b = await myBusiness(id);
-  if (!b) return;
-  if (b.videos.length >= (VIDEO_LIMIT[b.plan] ?? 0)) back(id, `Your ${b.plan} plan allows ${VIDEO_LIMIT[b.plan] ?? 0} video(s). Upgrade to add more.`);
-  const link = parseLink(String(fd.get("url") ?? ""));
-  if (!link) back(id, "Paste a YouTube video or Instagram post/reel link.");
-  await db.video.create({ data: { businessId: id, ...link!, title: String(fd.get("title") ?? "").trim().slice(0, 150) || `${b.name} video` } });
-  revalidatePath(`/dashboard/${id}`);
-  back(id, "Video added.");
+  const id = Number(fd.get("bid")), user = await currentUser();
+  if (user) done(id, await addVideoLink(user, id, String(fd.get("url") ?? ""), String(fd.get("title") ?? "")));
 }
 
-// works in any state, so a video stuck in processing after a restart can still be removed
 async function remove(fd: FormData) {
   "use server";
-  const id = Number(fd.get("bid")), b = await myBusiness(id);
-  const v = b?.videos.find((x) => x.id === Number(fd.get("vid")));
-  if (!v) return;
-  await db.video.delete({ where: { id: v.id } });
-  const user = await currentUser();
-  if (user?.isAdmin && b?.ownerId !== user.id) await audit(user.id, "video.delete", `business:${id}`, `video:${v.id}`);
-  if (v.kind === "upload" && v.ref) await deleteVideoFiles(v.ref); // the queued original or the converted files; a job mid-conversion notices and cleans up
-  back(id);
+  const id = Number(fd.get("bid")), user = await currentUser();
+  if (user) done(id, await removeVideo(user, id, Number(fd.get("vid"))));
 }
 
 const label = { youtube: "YouTube", instagram: "Instagram", upload: "Uploaded" } as Record<string, string>;

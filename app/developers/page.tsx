@@ -25,6 +25,12 @@ const rows: [string, string, string][] = [
   ["GET", "/api/v1/me/businesses/{id}/enquiries", "Leads for a business, newest first, for owners and staff allowed to see enquiries. Needs the token."],
   ["PATCH", "/api/v1/me/businesses/{id}/enquiries/{enquiryId}", "Update a lead. Any of status (new, contacted, interested, follow-up, booked, lost, closed), note (private) and followUpAt (ISO time, or null to clear). Needs the token."],
   ["PUT", "/api/v1/me/reviews/{id}/reply", "Reply to a review of your business. Body: {\"reply\":\"...\"}; an empty reply removes it. Review ids come from the reviews list. Needs the token."],
+  ["GET", "/api/v1/me/businesses/{id}/media", "Photos (the first is the cover) and videos, with the limits of the business's plan. Uploaded videos show queued, ready or failed. Needs the token."],
+  ["POST", "/api/v1/me/businesses/{id}/photos", "Upload photos. Multipart form: one or more image files named photos, and an optional alt. JPG, PNG or WebP, up to 10 MB each and at least 800 px on the long side. Needs the token."],
+  ["POST", "/api/v1/me/businesses/{id}/photos/{photoId}/cover", "Make a photo the cover. Needs the token."],
+  ["DELETE", "/api/v1/me/businesses/{id}/photos/{photoId}", "Delete a photo. Needs the token."],
+  ["POST", "/api/v1/me/businesses/{id}/videos", "Add a video: JSON {\"url\":\"<YouTube or Instagram link>\",\"title\":\"...\"}, or a multipart MP4 or iPhone video named video (up to 100 MB) with an optional title. Uploads are converted in the background. Needs the token."],
+  ["DELETE", "/api/v1/me/businesses/{id}/videos/{videoId}", "Delete a video. Needs the token."],
   ["DELETE", "/api/v1/auth/session", "Sign out this device, or every device with ?all=1. Needs the token."],
 ];
 

@@ -1,6 +1,6 @@
-import { db } from "@/lib/db";
-import { currentUser, ownBusinesses } from "@/lib/session";
-import { looksLikeMp4, MAX_VIDEO_BYTES, saveIncoming, VIDEO_LIMIT } from "@/lib/videos";
+import { addVideoFile } from "@/lib/media";
+import { MAX_VIDEO_BYTES } from "@/lib/videos";
+import { currentUser } from "@/lib/session";
 
 // MEDIA-05: a plain form post, not a server action, so the 100 MB body limit applies here only
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -10,18 +10,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const origin = req.headers.get("origin");
   if (!origin || new URL(origin).host !== req.headers.get("host")) return new Response("Forbidden", { status: 403 });
   const user = await currentUser();
-  const b = user && await db.business.findFirst({ where: { id, ...ownBusinesses(user, "photos") }, include: { _count: { select: { videos: true } } } });
-  if (!b) return new Response("Not found", { status: 404 });
-  if (b._count.videos >= (VIDEO_LIMIT[b.plan] ?? 0)) return back(`Your ${b.plan} plan allows ${VIDEO_LIMIT[b.plan] ?? 0} video(s). Upgrade to add more.`);
+  if (!user) return new Response("Not found", { status: 404 });
   if (Number(req.headers.get("content-length")) > MAX_VIDEO_BYTES + 1024 * 1024) return back("Video must be 100 MB or smaller.");
-
+  // ponytail: the body is read before the plan limit is checked (only signed-in users get here, and content-length caps it)
   const fd = await req.formData(), f = fd.get("video");
-  if (!(f instanceof File) || !f.size) return back("Choose a video file.");
-  if (f.size > MAX_VIDEO_BYTES) return back("Video must be 100 MB or smaller.");
-  const buf = Buffer.from(await f.arrayBuffer());
-  if (!looksLikeMp4(buf)) return back("Upload an MP4 (or iPhone MOV) video.");
-  const ref = await saveIncoming(buf);
-  const title = String(fd.get("title") ?? "").trim().slice(0, 150) || `${b.name} video`;
-  await db.video.create({ data: { businessId: id, kind: "upload", ref, title, status: "queued" } }); // scripts/video-worker.ts converts it
-  return back("Video uploaded. It will appear on your page once it has been processed, usually within a few minutes.");
+  const r = await addVideoFile(user, id, f instanceof File ? f : new File([], ""), String(fd.get("title") ?? ""));
+  return r.notFound ? new Response("Not found", { status: 404 }) : back(r.message);
 }

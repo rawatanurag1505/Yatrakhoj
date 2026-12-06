@@ -1,60 +1,30 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { audit } from "@/lib/admin";
-import { db } from "@/lib/db";
-import { deletePhotoFiles, PHOTO_LIMIT, photoUrl, processPhoto } from "@/lib/photos";
-import { currentUser, ownBusinesses } from "@/lib/session";
+import { addPhotos, makeCover as cover, mediaOf, removePhoto } from "@/lib/media";
+import { PHOTO_LIMIT, photoUrl } from "@/lib/photos";
+import { currentUser } from "@/lib/session";
 
-// Every action re-loads the business through ownBusinesses(), so a forged id can't touch someone else's photos (RBAC-04)
-async function myBusiness(id: number) {
-  const user = await currentUser();
-  return user && db.business.findFirst({ where: { id, ...ownBusinesses(user, "photos") }, include: { photos: { orderBy: { position: "asc" } }, category: true, destination: true } });
-}
+// The rules live in lib/media.ts (the app API shares them); each action there re-loads the business through ownBusinesses() (RBAC-04)
+const myBusiness = async (id: number) => { const user = await currentUser(); return user && mediaOf(user, id); };
 const back = (id: number, msg = ""): never => redirect(`/dashboard/${id}${msg ? `?msg=${encodeURIComponent(msg)}` : ""}#photos`);
+const done = (id: number, r: { ok: boolean; message: string; notFound?: boolean }): never => { revalidatePath(`/dashboard/${id}`); return back(id, r.notFound ? "" : r.message); };
 
 async function upload(fd: FormData) {
   "use server";
-  const id = Number(fd.get("bid")), b = await myBusiness(id);
-  if (!b) return;
-  const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
-  const room = (PHOTO_LIMIT[b.plan] ?? 0) - b.photos.length; // MEDIA-03
-  if (files.length > room) back(id, `Your ${b.plan} plan allows ${PHOTO_LIMIT[b.plan]} photos. Upgrade to add more.`);
-  const alt = String(fd.get("alt") ?? "").trim() || `${b.name}, ${b.category.name} in ${b.destination.name}`; // MEDIA-10 default alt
-  let position = b.photos.length;
-  for (const f of files) {
-    try {
-      const file = await processPhoto(Buffer.from(await f.arrayBuffer()));
-      await db.photo.create({ data: { businessId: id, file, alt, position: position++ } });
-    } catch (e) {
-      back(id, `${f.name}: ${(e as Error).message}`);
-    }
-  }
-  revalidatePath(`/dashboard/${id}`);
-  back(id, `${files.length} photo(s) uploaded.`);
+  const id = Number(fd.get("bid")), user = await currentUser();
+  if (user) done(id, await addPhotos(user, id, fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0), String(fd.get("alt") ?? "")));
 }
 
 async function makeCover(fd: FormData) {
   "use server";
-  const id = Number(fd.get("bid")), b = await myBusiness(id);
-  if (!b) return;
-  const pid = Number(fd.get("pid"));
-  const order = [pid, ...b.photos.map((p) => p.id).filter((x) => x !== pid)];
-  if (order.length !== b.photos.length) return; // pid isn't one of this business's photos
-  await db.$transaction(order.map((x, i) => db.photo.update({ where: { id: x }, data: { position: i } })));
-  back(id);
+  const id = Number(fd.get("bid")), user = await currentUser();
+  if (user) done(id, await cover(user, id, Number(fd.get("pid"))));
 }
 
-// MEDIA-09: admins reach this through the same dashboard, since ownBusinesses() lets them see every business
 async function remove(fd: FormData) {
   "use server";
-  const id = Number(fd.get("bid")), b = await myBusiness(id);
-  const p = b?.photos.find((x) => x.id === Number(fd.get("pid")));
-  if (!p) return;
-  await db.photo.delete({ where: { id: p.id } });
-  const user = await currentUser();
-  if (user?.isAdmin && b?.ownerId !== user.id) await audit(user.id, "photo.delete", `business:${id}`, `photo:${p.id}`);
-  await deletePhotoFiles(p.file);
-  back(id);
+  const id = Number(fd.get("bid")), user = await currentUser();
+  if (user) done(id, await removePhoto(user, id, Number(fd.get("pid"))));
 }
 
 export default async function Photos({ id }: { id: number }) {

@@ -9,7 +9,7 @@ import { currentUser } from "./session";
 // Owner name, phone and WhatsApp number are left out on purpose; travellers reach a business through the enquiry flow.
 // ponytail: no rate limiting or API keys; put a limit in the reverse proxy before it is advertised widely.
 export const SITE = () => process.env.SITE_URL ?? "http://localhost:3000";
-const abs = (path: string) => new URL(path, SITE()).href;
+export const abs = (path: string) => new URL(path, SITE()).href;
 
 // Read endpoints are public data, so any site or app may call them from a browser too
 export const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=60" } });
