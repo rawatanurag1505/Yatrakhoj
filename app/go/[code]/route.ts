@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { CMP_COOKIE, CMP_DAYS, isBot, record } from "@/lib/analytics";
+import { analyticsOn } from "@/lib/consent";
 import { db } from "@/lib/db";
 import { visitor } from "@/lib/session";
 
@@ -12,6 +13,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ code: st
   const url = new URL(live && c.target === "destination" ? `/${c.business.destination.slug}` : `/business/${c.business.slug}`, req.url);
   if (!live) return NextResponse.redirect(url);
   url.search = new URLSearchParams({ utm_source: "campaign", utm_medium: "link", utm_campaign: c.code }).toString();
+  if (!(await analyticsOn())) return NextResponse.redirect(url); // opt-in: no consent, no click row and no attribution cookie
   const who = await visitor(req);
   await record([{ type: "link_click", businessId: c.businessId, campaignId: c.id, source: "campaign" }], who);
   if (!isBot(who.ua) && !who.isAdmin && !who.teamOf.has(c.businessId))

@@ -1,3 +1,4 @@
+import { ConsentReset } from "@/components/Consent";
 import Link from "@/components/L";
 import { CaretDown, SignOut, Storefront } from "@phosphor-icons/react/dist/ssr";
 import { db } from "@/lib/db";
@@ -82,7 +83,7 @@ async function Footer({ lang }: { lang: Lang }) {
         </div>
       </div>
       <div className="shell flex flex-wrap justify-between gap-2 border-t border-gray-200 py-6 font-mono text-[11px] text-gray-500">
-        <span>© {new Date().getFullYear()} YatraKhoj</span><span>Uttarakhand, India</span>
+        <span>© {new Date().getFullYear()} YatraKhoj</span><span className="flex gap-4"><ConsentReset label={T("Analytics choice")} /><span>Uttarakhand, India</span></span>
       </div>
     </footer>
   );

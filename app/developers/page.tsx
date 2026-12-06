@@ -33,7 +33,7 @@ export default function Developers() {
         <ul className="divide-y divide-gray-200 rounded-[1.25rem] border border-gray-200/80 bg-white text-sm">
           {rows.map(([m, p, d]) => <li key={p + m} className="space-y-1 p-4"><p className="font-mono"><b className="mr-2 text-pine-700">{m}</b>{p}</p><p className="text-gray-600">{d}</p></li>)}
         </ul>
-        <p className="hint">Anyone can call the public GET endpoints, including from a browser, and answers may be cached for a minute. Endpoints marked "Needs the token" are never cached and are meant for apps. Errors are {`{ "error": "message" }`} with a 4xx status.</p></section>
+        <p className="hint">Anyone can call the public GET endpoints, including from a browser, and answers may be cached for a minute. Endpoints marked &ldquo;Needs the token&rdquo; are never cached and are meant for apps. Errors are {`{ "error": "message" }`} with a 4xx status.</p></section>
 
       <section className="space-y-3"><h2 className="text-xl font-semibold tracking-tight">What a listing contains</h2>
         <Code>{`{

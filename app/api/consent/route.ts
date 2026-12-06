@@ -1,0 +1,14 @@
+import { CMP_COOKIE } from "@/lib/analytics";
+import { CONSENT } from "@/lib/consent";
+import { cookies } from "next/headers";
+
+// { choice: "yes" | "no" | "reset" }. Saying no or resetting also removes the cookies analytics had set (they are HttpOnly, so only the server can).
+export async function POST(req: Request) {
+  const choice = ((await req.json().catch(() => null)) as { choice?: string } | null)?.choice;
+  if (choice !== "yes" && choice !== "no" && choice !== "reset") return Response.json({ error: "Choose yes, no or reset." }, { status: 400 });
+  const jar = await cookies();
+  if (choice === "reset") jar.delete(CONSENT);
+  else jar.set(CONSENT, choice, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 365 * 86400 });
+  if (choice !== "yes") { jar.delete("yk_sid"); jar.delete(CMP_COOKIE); }
+  return Response.json({ ok: true });
+}
