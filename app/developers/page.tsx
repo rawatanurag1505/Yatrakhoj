@@ -10,6 +10,16 @@ const rows: [string, string, string][] = [
   ["POST", "/api/v1/auth/code", "Send a one-time code to a mobile number. Body: {\"mobile\":\"9876543210\"}."],
   ["POST", "/api/v1/auth/verify", "Trade the code for a token. Body: {\"mobile\":\"...\",\"code\":\"123456\"}."],
   ["GET", "/api/v1/me", "The signed-in user. Needs the token."],
+  ["GET", "/api/v1/businesses/{slug}/reviews", "Published reviews, newest first. Reviewer names are first names only."],
+  ["POST", "/api/v1/businesses/{slug}/reviews", "Write or edit your review (editable for 30 days). Multipart form: rating (1-5), text (20-1,500 characters), optional aspect_Service, aspect_Value and so on, and up to 5 image files named photos. Reviews with photos or links wait for a moderator; the answer says published or pending. Needs the token."],
+  ["POST", "/api/enquiries", "Send an enquiry to a business. Body: businessId, name, mobile, details, source. Answers with a reference and a WhatsApp link."],
+  ["GET", "/api/v1/me/enquiries", "Enquiries sent from your mobile number. Needs the token."],
+  ["PATCH", "/api/v1/me/enquiries/{id}", "Say whether the trip was booked. Body: {\"outcome\":\"booked\"} or \"not_booked\". Needs the token."],
+  ["GET", "/api/v1/me/trips", "Your saved trips with their places. Needs the token."],
+  ["POST", "/api/v1/me/trips", "Save a place. Body: {\"kind\":\"business\",\"refId\":12,\"name\":\"Chopta Dec\"} to start a trip, or {\"tripId\":3} instead of name to add to one. kind is business or destination. Needs the token."],
+  ["PATCH", "/api/v1/me/trips/{id}", "Rename a trip. Body: {\"name\":\"...\"}. Needs the token."],
+  ["DELETE", "/api/v1/me/trips/{id}", "Delete a trip. Needs the token."],
+  ["DELETE", "/api/v1/me/trips/{id}/items/{itemId}", "Remove one place from a trip. Needs the token."],
   ["DELETE", "/api/v1/auth/session", "Sign out this device, or every device with ?all=1. Needs the token."],
 ];
 
@@ -23,7 +33,7 @@ export default function Developers() {
         <ul className="divide-y divide-gray-200 rounded-[1.25rem] border border-gray-200/80 bg-white text-sm">
           {rows.map(([m, p, d]) => <li key={p + m} className="space-y-1 p-4"><p className="font-mono"><b className="mr-2 text-pine-700">{m}</b>{p}</p><p className="text-gray-600">{d}</p></li>)}
         </ul>
-        <p className="hint">Anyone can call the GET endpoints, including from a browser, and answers may be cached for a minute. Errors are {`{ "error": "message" }`} with a 4xx status.</p></section>
+        <p className="hint">Anyone can call the public GET endpoints, including from a browser, and answers may be cached for a minute. Endpoints marked "Needs the token" are never cached and are meant for apps. Errors are {`{ "error": "message" }`} with a 4xx status.</p></section>
 
       <section className="space-y-3"><h2 className="text-xl font-semibold tracking-tight">What a listing contains</h2>
         <Code>{`{

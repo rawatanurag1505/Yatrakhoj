@@ -2,6 +2,8 @@ import { parseAttrs, PRICE_UNIT } from "./attributes";
 import { embedUrl, videoUrl } from "./videos";
 import { photoUrl } from "./photos";
 import { isVerified } from "./verification";
+import type { User } from "@prisma/client";
+import { currentUser } from "./session";
 
 // Public read-only API (Phase 3 groundwork). Every shape is an explicit allow-list: a new column on Business is private until it is added here.
 // Owner name, phone and WhatsApp number are left out on purpose; travellers reach a business through the enquiry flow.
@@ -51,3 +53,14 @@ export function pageOf(sp: URLSearchParams) {
   const page = Math.max(1, Math.floor(Number(sp.get("page"))) || 1), limit = Math.min(50, Math.max(1, Math.floor(Number(sp.get("limit"))) || 20));
   return { page, limit, skip: (page - 1) * limit };
 }
+
+// Signed-in endpoints: one traveller's own data, never cached or shared, and no CORS header (native apps don't need one, and a browser page on another site shouldn't read it).
+// The user comes from the bearer token or the cookie (currentUser); every query behind these routes is already scoped to that user's id.
+const NO_STORE = { "Cache-Control": "no-store" };
+export const mine = async (run: (u: User) => Promise<Response>) => {
+  const u = await currentUser();
+  return u ? run(u) : Response.json({ error: "Not signed in." }, { status: 401, headers: NO_STORE });
+};
+export const own = (data: unknown, status = 200) => Response.json(data, { status, headers: NO_STORE });
+export const ownError = (message: string, status: number) => own({ error: message }, status);
+export const body = async (req: Request) => (await req.json().catch(() => null)) as Record<string, unknown> | null;
