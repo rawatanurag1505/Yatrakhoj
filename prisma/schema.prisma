@@ -109,6 +109,8 @@ model Business {
   staff         BusinessStaff[]
   campaigns     Campaign[]
   promoRequests PromoRequest[]
+  units         Unit[]
+  bookings      Booking[]
   createdById   Int?        // account owner in sales: the executive who created it or was assigned it (RBAC-05, CRM-07)
   prospect      Prospect?
   claimToken    String?     @unique // BIZ-08: secret claim link for sales-created listings; cleared once claimed
@@ -642,4 +644,68 @@ model PromoRequest {
   updatedAt   DateTime @updatedAt
 
   @@index([status, createdAt])
+}
+
+// Phase 3 groundwork (DRD 8.2): what a business can be booked for (a room type, a vehicle) and when it is free.
+// Nothing creates bookings yet; enquiries still go through WhatsApp. Money is in paise, like Payment.
+model Unit {
+  id         Int       @id @default(autoincrement())
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId Int
+  name       String    // "Deluxe double", "Innova"
+  capacity   Int       @default(2) // guests per unit
+  quantity   Int       @default(1) // how many of it the business has
+  pricePaise Int       // per night (stays) or per day (vehicles)
+  days       UnitDay[]
+  bookings   Booking[]
+  createdAt  DateTime  @default(now())
+}
+
+// A date that differs from the usual: quantity 0 = closed. ponytail: no seasonal price per date yet, add pricePaise here when needed.
+model UnitDay {
+  id       Int    @id @default(autoincrement())
+  unit     Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unitId   Int
+  day      String // yyyy-mm-dd, IST
+  quantity Int    // available that day
+
+  @@unique([unitId, day])
+}
+
+// Status machine and availability maths live in lib/bookings.ts
+model Booking {
+  id         Int              @id @default(autoincrement())
+  ref        String           @unique
+  business   Business         @relation(fields: [businessId], references: [id])
+  businessId Int
+  unit       Unit?            @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  unitId     Int?
+  userId     Int?             // the traveller, if signed in
+  name       String
+  mobile     String
+  checkIn    String           // yyyy-mm-dd
+  checkOut   String           // yyyy-mm-dd, the morning they leave
+  guests     Int
+  units      Int              @default(1)
+  totalPaise Int
+  status     String           @default("requested") // requested|confirmed|declined|cancelled|completed
+  payments   BookingPayment[]
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@index([businessId, status])
+}
+
+// The booking ledger, kept apart from Payment (plan subscriptions): the two never share invoices, GST treatment or refunds.
+model BookingPayment {
+  id                Int      @id @default(autoincrement())
+  booking           Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId         Int
+  kind              String   // advance|balance|refund
+  amountPaise       Int      // always positive; kind says which way the money went
+  status            String   @default("created") // created|paid|failed
+  razorpayOrderId   String?  @unique
+  razorpayPaymentId String?  @unique
+  createdAt         DateTime @default(now())
+  paidAt            DateTime?
 }
