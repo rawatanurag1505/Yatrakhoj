@@ -22,14 +22,14 @@ export default async function Register() {
       <div className="space-y-8 lg:sticky lg:top-24 lg:self-start">
         <div className="space-y-3">
           <p className="eyebrow">Free listing</p>
-          <h1 className="text-4xl font-semibold tracking-tighter md:text-5xl">List your business</h1>
+          <h1 className="text-4xl font-extrabold tracking-[-0.04em] text-pine-800 md:text-5xl">List your business</h1>
           <p className="max-w-[45ch] text-gray-600">Homestays, hotels, camps, taxis, trek operators, guides and dhabas on the Garhwal circuit.</p>
         </div>
         <ol className="space-y-5 border-l border-gray-200 pl-6">
           {steps.map(([I, t, d], i) => (
             <li key={t} className="relative space-y-1">
               <span className="absolute top-0.5 -left-[37px] grid size-6 place-items-center rounded-full border border-gray-200 bg-paper font-mono text-[11px] text-gray-500">{i + 1}</span>
-              <p className="flex items-center gap-2 font-medium"><I size={18} className="text-pine-700" />{t}</p>
+              <p className="flex items-center gap-2 font-medium"><I size={18} className="text-green-600" />{t}</p>
               <p className="text-sm text-gray-500">{d}</p>
             </li>
           ))}
