@@ -49,23 +49,32 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     ["Users", users], [`New users (${days}d)`, newUsers],
     [`Profile views (${days}d)`, e.profile_view ?? 0], [`Searches (${days}d)`, e.search_performed ?? 0], [`Phone clicks (${days}d)`, e.call_click ?? 0], [`Direction clicks (${days}d)`, e.directions_click ?? 0],
   ];
+  const headline = cards.filter(([l]) => ["Businesses", "Users", `WhatsApp enquiries (${days}d)`, `Collected (${days}d, incl. GST)`].includes(l));
+  const rest = cards.filter((c) => !headline.includes(c));
+  const QUICK: [string, string, string][] = [["Review listings", `${pending} waiting for approval`, "/admin/approvals"], ["Offline payments", `${toApprove} to approve`, "/admin/payments?status=pending_approval"], ["Reviews to check", `${queue} in the queue`, "/admin/approvals"], ["Messages", "Contact form inbox", "/admin/messages"]];
+  const tile = ([label, value, href]: (typeof cards)[number], big = false) => {
+    const body = <><p className="text-sm text-gray-500">{label}</p><p className={`font-extrabold tracking-tight text-pine-800 ${big ? "text-3xl" : "text-2xl"}`}>{value}</p></>;
+    return href ? <Link key={label} href={href} className="panel lift p-4">{body}</Link> : <div key={label} className="panel p-4">{body}</div>;
+  };
   return (
     <main className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Dashboard</h1>
-        <div className="flex gap-2 text-sm">{PERIODS.map((d) => <Link key={d} href={`/admin?days=${d}`} className={`rounded border px-3 py-1 ${d === days ? "bg-gray-900 text-white" : ""}`}>{d} days</Link>)}</div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">Dashboard</h1><p className="text-sm text-gray-500">What is happening across the directory.</p></div>
+        <div className="flex gap-2 text-sm">{PERIODS.map((d) => <Link key={d} href={`/admin?days=${d}`} className={`rounded-xl border px-3 py-1.5 font-medium ${d === days ? "border-pine-800 bg-pine-800 text-white" : "border-gray-200 bg-white text-gray-600"}`}>{d} days</Link>)}</div>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {cards.map(([label, value, href]) => {
-          const body = <><p className="text-xs text-gray-600">{label}</p><p className="font-mono text-2xl font-semibold tracking-tight">{value}</p></>;
-          return href ? <Link key={label} href={href} className="rounded-2xl border border-gray-200/80 bg-white p-4 hover:shadow">{body}</Link> : <div key={label} className="rounded-2xl border border-gray-200/80 bg-white p-4">{body}</div>;
-        })}
-      </div>
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem] bg-pine-800 p-6 text-white">
+        <div><h2 className="text-xl font-extrabold">Welcome to your control centre</h2><p className="mt-1 text-sm text-pine-100">Review new listings, check payments and keep an eye on enquiries.</p></div>
+        <Link href="/admin/approvals" className="btn-primary h-11">{pending ? `Review ${pending} pending listing${pending === 1 ? "" : "s"}` : "Open approvals"}</Link>
+      </section>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{headline.map((c) => tile(c, true))}</div>
+      <section className="panel space-y-3 p-5"><h2 className="font-bold text-pine-800">Quick actions</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{QUICK.map(([t, d, h]) => <Link key={t} href={h} className="lift rounded-xl border border-gray-200 p-3.5"><b className="block text-sm text-pine-800">{t}</b><span className="text-xs text-gray-500">{d}</span></Link>)}</div></section>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{rest.map((c) => tile(c))}</div>
       <p className="text-xs text-gray-500">Views and clicks are unique per visitor per day, excluding bots, admins and each business&apos;s own team.</p>
       <div className="grid gap-6 sm:grid-cols-2">
         {([["Popular destinations", dests], ["Popular categories", cats]] as const).map(([title, rows]) => (
-          <section key={title}><h2 className="mb-2 font-semibold">{title} <span className="text-sm font-normal text-gray-500">by enquiries, {days}d</span></h2>
-            <ol className="space-y-1 text-sm">{rows.map(([k, n]) => <li key={k} className="flex justify-between border-b py-1"><span>{k}</span><span className="tabular-nums">{n}</span></li>)}</ol>
+          <section key={title} className="panel p-5"><h2 className="mb-2 font-bold text-pine-800">{title} <span className="text-sm font-normal text-gray-500">by enquiries, {days}d</span></h2>
+            <ol className="space-y-1 text-sm">{rows.map(([k, n]) => <li key={k} className="flex justify-between border-b border-gray-100 py-1.5"><span>{k}</span><span className="font-bold tabular-nums text-pine-800">{n}</span></li>)}</ol>
             {!rows.length && <p className="text-sm text-gray-500">No data yet.</p>}</section>
         ))}
       </div>
