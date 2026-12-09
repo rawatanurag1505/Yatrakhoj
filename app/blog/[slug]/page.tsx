@@ -4,6 +4,7 @@ import { cache } from "react";
 import BusinessCard, { cardInclude } from "@/components/BusinessCard";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
+import Ridges from "@/components/Ridges";
 import { blocks, counterpart, visible } from "@/lib/blog";
 import { db } from "@/lib/db";
 import { score } from "@/lib/enquiry";
@@ -37,12 +38,13 @@ export default async function Post({ params }: P) {
       <PageHead crumbs={crumbs} eyebrow={p.destination ? nm(p.lang as "en" | "hi", p.destination) : undefined} title={p.title}>
         {other && <Link href={`/blog/${other.slug}`} lang={other.lang} className="chip">{other.lang === "hi" ? "हिन्दी में पढ़ें" : "Read in English"}</Link>}
       </PageHead>
-      <article className="space-y-5 pb-10 text-base leading-relaxed text-gray-800">
-        {blocks(p.body).map((b, i) => b.h ? <h2 key={i} className="pt-4 text-2xl font-semibold tracking-tight text-ink">{b.text}</h2> : <p key={i} className="whitespace-pre-line">{b.text}</p>)}
+      <Ridges seed={p.slug} className="mb-8 aspect-[21/9] w-full rounded-3xl" />
+      <article className="space-y-5 pb-10 text-base leading-relaxed text-gray-700 md:text-lg">
+        {blocks(p.body).map((b, i) => b.h ? <h2 key={i} className="pt-4 text-2xl font-extrabold tracking-[-0.03em] text-pine-800">{b.text}</h2> : <p key={i} className="whitespace-pre-line">{b.text}</p>)}
       </article>
       {!!related.length && p.destination && (
         <section lang={lang} className="space-y-4 pb-16">
-          <h2 className="text-xl font-semibold tracking-tight">{hi ? `${nm("hi", p.destination)} के स्थानीय व्यवसाय` : `Local businesses in ${p.destination.name}`}</h2>
+          <h2 className="text-2xl font-extrabold tracking-[-0.03em] text-pine-800">{hi ? `${nm("hi", p.destination)} के स्थानीय व्यवसाय` : `Local businesses in ${p.destination.name}`}</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{related.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div>
         </section>
       )}

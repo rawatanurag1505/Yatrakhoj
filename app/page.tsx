@@ -1,6 +1,6 @@
 import Link from "@/components/L";
 import { alternates } from "@/lib/langurl";
-import { ArrowRight, ArrowUpRight, Bed, ChatCircleText, CheckCircle, Compass, ForkKnife, House, Mountains, Storefront, Taxi, Tent } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, ArrowUpRight, Bed, ChatCircleText, CheckCircle, Compass, ForkKnife, House, Mountains, Star, Storefront, Taxi, Tent } from "@phosphor-icons/react/dist/ssr";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
 import { coords } from "@/components/DestinationMap";
 import Ridges from "@/components/Ridges";
@@ -12,6 +12,7 @@ import { placed } from "@/lib/placements";
 import { getLang } from "@/lib/lang";
 import TravelAlerts from "@/components/TravelAlerts";
 import { nm, tr } from "@/lib/i18n";
+import { indexFor } from "@/lib/blog";
 import Sponsored from "@/components/Sponsored";
 
 export async function generateMetadata() {
@@ -26,11 +27,12 @@ const iconFor = (name: string) => ICONS.find(([re]) => re.test(name))?.[1] ?? St
 
 export default async function Home() {
   const lang = await getLang(), T = (s: string) => tr(lang, s);
-  const [dests, cats, listed, sponsored] = await Promise.all([
+  const [dests, cats, listed, sponsored, guides] = await Promise.all([
     db.destination.findMany({ include: { _count: { select: { businesses: { where: { status: "approved" } } } } } }),
     db.category.findMany({ include: { _count: { select: { businesses: { where: { status: "approved" } } } } } }),
     db.business.findMany({ where: { status: "approved" }, include: cardInclude }),
     placed("home"),
+    indexFor(lang).then((p) => p.slice(0, 3)),
   ]);
   const top = listed.filter((b) => !sponsored.some((s) => s.id === b.id)).sort((a, b) => score(b) - score(a)).slice(0, 6);
   const ranked = [...dests].sort((a, b) => b._count.businesses - a._count.businesses);
@@ -119,6 +121,40 @@ export default async function Home() {
           ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{top.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div>
           : <NoListings title={T("No listings yet")}>{T("The first approved businesses will show up here.")}</NoListings>}
       </section>
+
+      {/* Why travellers trust the listings: only things the site really does */}
+      <section className="shell mt-24 space-y-8">
+        <div className="max-w-2xl space-y-2"><p className="eyebrow">{T("Travel with confidence")}</p><h2 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{T("Local knowledge. Better journeys.")}</h2></div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[[CheckCircle, "Checked listings", "Our team approves every business before it goes live."], [ChatCircleText, "Connect directly", "Message the owner on WhatsApp or call, with no booking maze."], [Star, "Traveller reviews", "Real ratings from people who enquired or stayed."], [Mountains, "Made for Garhwal", "Stays, taxis, treks and food around the yatra circuit."]].map(([I, t, d]) => {
+            const Icon = I as typeof Star;
+            return <div key={t as string} className="rounded-[1.125rem] border border-gray-200 p-6"><Icon size={26} className="text-orange-600" /><h3 className="mt-4 font-bold text-pine-800">{T(t as string)}</h3><p className="mt-2 text-sm leading-relaxed text-gray-600">{T(d as string)}</p></div>;
+          })}
+        </div>
+      </section>
+
+      {!!guides.length && (
+        <section className="mt-24 bg-snow py-16">
+          <div className="shell space-y-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="space-y-2"><p className="eyebrow">{T("Ideas for your next journey")}</p><h2 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{T("Himalayan travel guides")}</h2></div>
+              <Link href="/blog" className="flex items-center gap-1.5 text-sm font-bold text-green-600 hover:gap-2.5">{T("View all guides")} <ArrowRight size={16} /></Link>
+            </div>
+            <div className="grid gap-5 md:grid-cols-3">
+              {guides.map((g) => (
+                <Link key={g.id} href={`/blog/${g.slug}`} className="lift group overflow-hidden rounded-[1.125rem] border border-gray-200 bg-white">
+                  <Ridges seed={g.slug} className="aspect-[16/9] w-full" />
+                  <div className="space-y-2 p-5">
+                    {g.destination && <p className="eyebrow">{nm(lang, g.destination)}</p>}
+                    <h3 lang={g.lang} className="leading-snug font-bold text-pine-800">{g.title}</h3>
+                    <p lang={g.lang} className="line-clamp-2 text-sm text-gray-600">{g.excerpt}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* For owners: zig-zag split */}
       <section className="shell mt-24">
