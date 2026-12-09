@@ -36,6 +36,7 @@ async function endNow(fd: FormData) {
 }
 
 export default async function Alerts({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
+  await requireAdmin();
   const { msg } = await searchParams, now = new Date();
   const [list, dests, regions] = await Promise.all([
     db.travelAlert.findMany({ where: { endsAt: { gte: new Date(now.getTime() - 30 * 86400_000) } }, orderBy: { startsAt: "desc" } }),

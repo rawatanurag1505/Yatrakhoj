@@ -76,6 +76,7 @@ async function removeLocality(fd: FormData) {
 }
 
 export default async function Destinations({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
+  await requireAdmin();
   const { msg } = await searchParams;
   const [list, regions] = await Promise.all([db.destination.findMany({ orderBy: { name: "asc" }, include: { localities: { orderBy: { name: "asc" }, include: { _count: { select: { businesses: true } } } } } }), db.region.findMany({ orderBy: { name: "asc" } })]);
   return (

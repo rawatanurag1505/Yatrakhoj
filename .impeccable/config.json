@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "components/Logo.tsx"
+        ],
+        "createdAt": "2026-12-09T13:41:55.014Z",
+        "reason": "Claude: brand wordmark, the gradient on 'Kh' is part of the logo artwork (components/Logo.tsx), not decorative heading text. Not user confirmed."
+      }
+    ]
+  }
+}

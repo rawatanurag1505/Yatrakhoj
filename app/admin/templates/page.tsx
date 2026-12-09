@@ -68,6 +68,7 @@ function Fields({ t, cats }: { t?: Awaited<ReturnType<typeof db.template.findFir
 }
 
 export default async function Templates() {
+  await requireAdmin();
   const [templates, cats, creatives] = await Promise.all([
     db.template.findMany({ orderBy: { id: "asc" }, include: { _count: { select: { campaigns: { where: { status: { not: "draft" } } } } } } }),
     db.category.findMany({ select: { slug: true, name: true } }),

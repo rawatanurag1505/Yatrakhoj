@@ -36,6 +36,7 @@ async function endNow(fd: FormData) {
 }
 
 export default async function Placements({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
+  await requireAdmin();
   const { msg } = await searchParams, now = new Date(), soon = new Date(now.getTime() + 7 * 86400_000);
   const [list, businesses] = await Promise.all([
     db.placement.findMany({ where: { endsAt: { gte: new Date(now.getTime() - 60 * 86400_000) } }, include: { business: { include: { destination: true, category: true } } }, orderBy: { startsAt: "desc" } }),
