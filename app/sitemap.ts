@@ -22,7 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [{ url: SITE + (path === "/" ? "" : path), alternates, ...extra }, { url: alternates.languages.hi, alternates, ...extra }];
   };
   return [
-    ...both("/"),
+    ...both("/"), ...both("/about"), ...both("/contact"),
     ...dests.flatMap((d) => both(`/${d.slug}`)),
     ...combos.filter((c) => c._count >= MIN_INDEXABLE).flatMap((c) => both(`/${dSlug.get(c.destinationId)}/${cSlug.get(c.categoryId)}`)),
     { url: `${SITE}/blog` },

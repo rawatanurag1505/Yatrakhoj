@@ -101,7 +101,7 @@ async function Footer({ lang }: { lang: Lang }) {
         </div>
       </div>
       <div className="shell flex flex-wrap justify-between gap-2 border-t border-white/10 py-5 text-xs text-pine-300">
-        <span>© {new Date().getFullYear()} YatraKhoj</span><span className="flex gap-4"><ConsentReset label={T("Analytics choice")} /><span>Uttarakhand, India</span></span>
+        <span className="flex gap-4"><span>© {new Date().getFullYear()} YatraKhoj</span><Link href="/about" className="hover:text-orange-300">{T("About")}</Link><Link href="/contact" className="hover:text-orange-300">{T("Contact")}</Link></span><span className="flex gap-4"><ConsentReset label={T("Analytics choice")} /><span>Uttarakhand, India</span></span>
       </div>
     </footer>
   );

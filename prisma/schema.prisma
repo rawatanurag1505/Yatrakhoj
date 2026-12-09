@@ -711,3 +711,16 @@ model BookingPayment {
   createdAt         DateTime @default(now())
   paidAt            DateTime?
 }
+
+// The contact page form: read in /admin/messages
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String
+  phone     String   @default("")
+  reason    String
+  subject   String
+  message   String
+  handled   Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
