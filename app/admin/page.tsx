@@ -52,7 +52,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   return (
     <main className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
+        <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Dashboard</h1>
         <div className="flex gap-2 text-sm">{PERIODS.map((d) => <Link key={d} href={`/admin?days=${d}`} className={`rounded border px-3 py-1 ${d === days ? "bg-gray-900 text-white" : ""}`}>{d} days</Link>)}</div>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

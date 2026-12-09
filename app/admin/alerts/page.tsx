@@ -46,7 +46,7 @@ export default async function Alerts({ searchParams }: { searchParams: Promise<{
   const where = (id: number | null) => dests.find((d) => d.id === id)?.name ?? "All destinations";
   return (
     <main className="space-y-8">
-      <div><h1 className="text-2xl font-semibold tracking-tight">Travel alerts</h1>
+      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Travel alerts</h1>
         <p className="text-sm text-gray-600">Shown as a banner on the destination&apos;s pages and its listings between the two times. Alerts for all destinations also show on the home page.</p></div>
       {msg && <p className="notice">{msg}</p>}
 

@@ -51,7 +51,19 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   // DASH-11: the user's other businesses (same list as My businesses, so admins don't get every listing)
   const mine = await db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } });
   return (
-    <main className="shell max-w-5xl space-y-12 py-10">
+    <main className="shell max-w-7xl gap-8 py-10 lg:grid lg:grid-cols-[230px_minmax(0,1fr)]">
+      <aside className="mb-6 lg:sticky lg:top-28 lg:mb-0 lg:self-start">
+        <p className="mb-2 text-[10px] font-extrabold tracking-[0.15em] text-gray-500 uppercase max-lg:hidden">Workspace</p>
+        <nav aria-label="Business sections" className="flex gap-1 overflow-x-auto rounded-2xl bg-pine-800 p-2 text-sm text-pine-100 lg:grid lg:overflow-visible lg:p-3">
+        <a href="#analytics" className="rounded-lg px-3 py-2.5 whitespace-nowrap hover:bg-white/10 hover:text-white">Performance</a>
+        {can.has("staff") && <a href="#campaigns" className="rounded-lg px-3 py-2.5 whitespace-nowrap hover:bg-white/10 hover:text-white">Campaigns</a>}
+        {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["photos", "#videos", "Videos"], ["staff", "#details", "Details"], ["staff", "#verification", "Verification"], ["staff", "#social", "Social"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
+          <a key={h} href={h} className="rounded-lg px-3 py-2.5 whitespace-nowrap hover:bg-white/10 hover:text-white">{l}</a>
+        ))}
+        {can.has("reviews") && <a href={`/business/${b.slug}#reviews`} className="rounded-lg px-3 py-2.5 whitespace-nowrap hover:bg-white/10 hover:text-white">Reply to reviews</a>}
+      </nav>
+      </aside>
+      <div className="min-w-0 space-y-12">
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-ink"><ArrowLeft size={14} />My businesses</Link>
@@ -66,7 +78,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         </div>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
-            <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">{b.name}</h1>
+            <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{b.name}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <StatusPill status={b.status} />
               <span className="rounded-full bg-gray-100 px-2.5 py-0.5 capitalize">{b.plan} plan{b.planExpiresAt && <span className="text-gray-500"> · until {b.planExpiresAt.toLocaleDateString("en-IN")}</span>}</span>
@@ -78,14 +90,6 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             {can.has("staff") && <Link href={`/dashboard/${b.id}/billing`} className="btn-primary h-10"><CreditCard size={16} />Plan & billing</Link>}
           </div>
         </div>
-        <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200 text-sm">
-          <a href="#analytics" className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Performance</a>
-          {can.has("staff") && <a href="#campaigns" className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Campaigns</a>}
-          {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["photos", "#videos", "Videos"], ["staff", "#details", "Details"], ["staff", "#verification", "Verification"], ["staff", "#social", "Social"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
-            <a key={h} href={h} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">{l}</a>
-          ))}
-          {can.has("reviews") && <a href={`/business/${b.slug}#reviews`} className="-mb-px border-b-2 border-transparent px-3 py-2.5 whitespace-nowrap text-gray-600 hover:border-gray-400 hover:text-ink">Reply to reviews</a>}
-        </nav>
       </div>
       {msg && <p className="notice">{msg}</p>}
       {dead.length > 0 && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{dead.map((d) => d.name).join(", ")} stopped working. <a href="#social" className="font-medium underline">Reconnect</a> to keep posting from YatraKhoj.</p>}
@@ -146,6 +150,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       {can.has("staff") && <Units b={b} />}
       {can.has("staff") && <Locality b={b} />}
       {can.has("staff") && <Staff id={b.id} />}
+      </div>
     </main>
   );
 }

@@ -27,7 +27,7 @@ export default async function Referrals() {
   const count = (s: string) => list.filter((r) => r.status === s).length;
   return (
     <div className="space-y-6">
-      <div><h1 className="text-2xl font-semibold tracking-tight">Referrals</h1>
+      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Referrals</h1>
         <p className="text-sm text-gray-600">{count("pending")} waiting, {count("earned")} credits ready, {count("used")} spent, {count("void")} voided. Latest 200 shown.</p></div>
       <table className="w-full text-left text-sm">
         <thead className="text-xs text-gray-500 uppercase"><tr><th className="py-2">Referrer</th><th>Referred business</th><th>Entered</th><th>Status</th><th>Credit earned</th><th /></tr></thead>

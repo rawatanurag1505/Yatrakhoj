@@ -29,7 +29,7 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
   return (
     <main className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="text-3xl font-semibold tracking-tighter">Pipeline</h1>
+        <div><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">Pipeline</h1>
           <p className="text-sm text-gray-600">{u.isAdmin ? "Every executive's prospects." : "Your prospects."} {open.length} open.</p></div>
         {u.isAdmin && (
           <form className="flex items-center gap-2 text-sm"><label htmlFor="exec" className="text-gray-600">Executive</label>

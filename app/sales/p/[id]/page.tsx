@@ -32,7 +32,7 @@ export default async function ProspectPage({ params, searchParams }: { params: P
         <Link href="/sales" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-ink"><ArrowLeft size={14} />Pipeline</Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1.5">
-            <h1 className="text-3xl font-semibold tracking-tighter">{p.name}</h1>
+            <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">{p.name}</h1>
             <p className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
               <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-ink">{STAGE_LABEL[p.stage as Stage]}</span>
               {p.category.name} · {p.destination.name} · {p.contact} · source {p.source} · {p.assignedTo ? `with ${p.assignedTo.name ?? p.assignedTo.mobile}` : "unassigned"}

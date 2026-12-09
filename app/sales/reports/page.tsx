@@ -37,7 +37,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   return (
     <main className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-3xl font-semibold tracking-tighter">Reports</h1><p className="text-sm text-gray-600">{u.isAdmin ? "Whole team." : "Your prospects and accounts."}</p></div>
+        <div><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">Reports</h1><p className="text-sm text-gray-600">{u.isAdmin ? "Whole team." : "Your prospects and accounts."}</p></div>
         <nav aria-label="Revenue period" className="flex rounded-full border border-gray-200 bg-white p-1 text-sm">
           {[30, 90, 365].map((x) => <a key={x} href={`?d=${x}`} aria-current={x === d ? "page" : undefined} className={`rounded-full px-3 py-1 ${x === d ? "bg-ink text-white" : "text-gray-600"}`}>{x} days</a>)}
         </nav>

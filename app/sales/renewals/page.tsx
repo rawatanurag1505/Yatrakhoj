@@ -20,7 +20,7 @@ export default async function Renewals() {
   const name = new Map(execs.map((e) => [e.id, e.name ?? e.mobile]));
   return (
     <main className="space-y-6">
-      <div><h1 className="text-3xl font-semibold tracking-tighter">Renewals due</h1>
+      <div><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">Renewals due</h1>
         <p className="text-sm text-gray-600">Paid plans ending in the next 60 days, and lapsed ones still in their 7-day grace period. {list.length} in all.</p></div>
       {list.length ? (
         <div className="overflow-x-auto rounded-[1.25rem] border border-gray-200/80 bg-white">

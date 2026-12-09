@@ -20,7 +20,7 @@ export default async function MyEnquiries() {
   const [list, prompts] = await Promise.all([myEnquiries(u.mobile), reviewPrompts(u)]);
   return (
     <main className="shell max-w-3xl space-y-10 py-10">
-      <div className="space-y-2"><p className="eyebrow">Your account</p><h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">My enquiries</h1>
+      <div className="space-y-2"><p className="eyebrow">Your account</p><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">My enquiries</h1>
         <p className="text-sm text-gray-600">Enquiries you sent on WhatsApp through YatraKhoj from {u.mobile}.</p></div>
 
       {/* REV-14: a few days after an enquiry, ask how it went */}

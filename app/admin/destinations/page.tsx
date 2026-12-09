@@ -81,7 +81,7 @@ export default async function Destinations({ searchParams }: { searchParams: Pro
   const [list, regions] = await Promise.all([db.destination.findMany({ orderBy: { name: "asc" }, include: { localities: { orderBy: { name: "asc" }, include: { _count: { select: { businesses: true } } } } } }), db.region.findMany({ orderBy: { name: "asc" } })]);
   return (
     <main className="space-y-8">
-      <div><h1 className="text-2xl font-semibold tracking-tight">Destinations</h1>
+      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Destinations</h1>
         <p className="text-sm text-gray-600">Regions, localities and boundary outlines for destination maps. Draw one at geojson.io, or export an OpenStreetMap boundary, and paste the GeoJSON. OpenStreetMap data needs the credit “© OpenStreetMap contributors”.</p></div>
       {msg && <p className="notice">{msg}</p>}
       <form action={addRegion} className="flex flex-wrap items-end gap-2 rounded-[1.25rem] border border-gray-200/80 bg-white p-4">

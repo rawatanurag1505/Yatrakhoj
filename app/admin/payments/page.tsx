@@ -58,7 +58,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
   const i = "h-9 px-3 text-sm";
   return (
     <main className="space-y-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Payments</h1>
+      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Payments</h1>
       {sp.msg && <p className="notice">{sp.msg}</p>}
       <section className="space-y-2">
         <h2 className="font-semibold">Plan prices (before GST)</h2>

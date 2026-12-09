@@ -18,7 +18,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
   const on = new Set((await db.optIn.findMany({ where: { mobile: u.mobile } })).map((o) => `${o.channel}:${o.purpose}`));
   return (
     <main className="shell max-w-2xl space-y-8 py-10">
-      <div className="space-y-2"><p className="eyebrow">Dashboard</p><h1 className="text-3xl font-semibold tracking-tighter">Notifications</h1></div>
+      <div className="space-y-2"><p className="eyebrow">Dashboard</p><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">Notifications</h1></div>
       {msg && <p role="status" className="notice">{msg}</p>}
       <form action={savePrefs} className="panel space-y-4 p-6">
         <p className="text-sm text-gray-600">Messages go to <b className="font-mono">{u.mobile}</b>. Login codes and payment receipts are not affected by these choices.</p>

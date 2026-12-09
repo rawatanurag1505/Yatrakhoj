@@ -48,7 +48,7 @@ const rows: [string, string, string][] = [
 export default function Developers() {
   return (
     <main className="shell max-w-3xl space-y-10 py-10">
-      <div className="space-y-2"><p className="eyebrow">For developers</p><h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">Public API</h1>
+      <div className="space-y-2"><p className="eyebrow">For developers</p><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">Public API</h1>
         <p className="text-gray-600">Read-only JSON for destinations, categories and approved listings, and a sign-in for apps. Base URL: <code className="font-mono text-sm">{SITE}</code></p></div>
 
       <section className="space-y-3"><h2 className="text-xl font-semibold tracking-tight">Endpoints</h2>

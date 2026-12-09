@@ -26,7 +26,7 @@ export default async function ClaimListing({ params }: { params: Promise<{ slug:
   return (
     <main className="mx-auto w-full max-w-md space-y-6 px-4 py-10 md:px-8">
       <div className="space-y-2"><p className="eyebrow">Claim this business</p>
-        <h1 className="text-3xl font-semibold tracking-tight">{b.name}</h1>
+        <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">{b.name}</h1>
         <p className="text-gray-600">{b.destination.name} · {b.address}</p></div>
       {mine ? <p className="notice">This listing is yours. <Link href={`/dashboard/${b.id}`} className="font-medium underline">Open the dashboard</Link></p>
         : b.ownerId ? <p className="notice">This listing already has an owner.</p>

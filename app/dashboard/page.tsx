@@ -14,7 +14,7 @@ export default async function MyBusinesses({ searchParams }: { searchParams: Pro
   return (
     <main className="shell max-w-5xl space-y-8 py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-2"><p className="eyebrow">Dashboard</p><h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">My businesses</h1>
+        <div className="space-y-2"><p className="eyebrow">Dashboard</p><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">My businesses</h1>
           <p className="text-sm text-gray-600">New here? <Link href="/help" className="font-medium text-pine-700 underline">Read the short guides</Link> (English and हिन्दी).</p></div>
         <Link href="/register" className="btn-primary h-10"><Plus size={16} />List a business</Link>
       </div>

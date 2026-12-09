@@ -28,7 +28,7 @@ export default async function Claim({ params }: { params: Promise<{ token: strin
   const ok = isListedNumber(b, user.mobile);
   return (
     <main className="mx-auto w-full max-w-md space-y-8 px-4 py-10 md:px-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Claim {b.name}</h1>
+      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Claim {b.name}</h1>
       <p className="text-gray-600">{b.destination.name} · {b.address}</p>
       {ok ? (
         <form action={claim}><input type="hidden" name="token" value={token} />

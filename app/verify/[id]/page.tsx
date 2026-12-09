@@ -58,7 +58,7 @@ export default async function Review({ params, searchParams }: { params: Promise
     <main className="space-y-6">
       <div className="space-y-2">
         <Link href="/verify" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-ink"><ArrowLeft size={14} />Queue</Link>
-        <h1 className="text-3xl font-semibold tracking-tighter">{b.name}</h1>
+        <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">{b.name}</h1>
         <p className="text-sm text-gray-600">{b.category.name} · {b.destination.name} · <span className="capitalize">{b.status}</span> · {verified ? <b className="text-pine-700">Verified until {day(b.verifiedUntil!)}</b> : "Not verified"}</p>
         <p className="text-sm text-gray-600">{b.address} · <a href={maps} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-pine-700 underline">Check on Google Maps<ArrowSquareOut size={12} /></a></p>
         {/* VER-04: the owner signed in by OTP; matching numbers means the listed phone is under their control */}

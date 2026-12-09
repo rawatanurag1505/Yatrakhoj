@@ -25,7 +25,7 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
   return (
     <main className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-3xl font-semibold tracking-tighter">Promotion requests</h1>
+        <div><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">Promotion requests</h1>
           <p className="text-sm text-gray-600">Premium owners asking us to run a promotion. Agree the plan and payment with them, then mark it done with a note they will see.</p></div>
         <a href={all ? "?" : "?all=1"} className="btn-ghost h-9 text-sm">{all ? "Open only" : "Show all"}</a>
       </div>

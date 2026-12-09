@@ -13,7 +13,7 @@ export default async function Trips({ searchParams }: { searchParams: Promise<{ 
   const [{ msg }, trips, lang] = await Promise.all([searchParams, myTrips(u.id), getLang()]);
   return (
     <main className="shell max-w-3xl space-y-8 py-10">
-      <div className="space-y-2"><p className="eyebrow">Your account</p><h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">My trips</h1>
+      <div className="space-y-2"><p className="eyebrow">Your account</p><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">My trips</h1>
         <p className="text-sm text-gray-600">Group the places you like into trips, e.g. “Chopta - Dec 2026”. Use “Save to a trip” on any listing or destination page.</p></div>
       {msg && <p role="status" className="notice">{msg}</p>}
       {trips.map((t) => (

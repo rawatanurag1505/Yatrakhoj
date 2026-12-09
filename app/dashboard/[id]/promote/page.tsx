@@ -93,7 +93,7 @@ export default async function Promote({ params, searchParams }: { params: Promis
   const head = (title: string, sub: string) => (
     <div className="space-y-3">
       <Link href={`/dashboard/${b.id}#campaigns`} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-ink"><ArrowLeft size={14} />{b.name}</Link>
-      <h1 className="text-3xl font-semibold tracking-tighter">{title}</h1><p className="text-sm text-gray-600">{sub}</p>
+      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">{title}</h1><p className="text-sm text-gray-600">{sub}</p>
       {err && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
       {ok && <p className="notice">{ok}</p>}
     </div>

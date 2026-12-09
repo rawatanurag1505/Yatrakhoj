@@ -77,7 +77,7 @@ export default async function Templates() {
   const now = new Date();
   return (
     <main className="space-y-10">
-      <section className="space-y-4"><h1 className="text-2xl font-semibold tracking-tight">Creative templates</h1>
+      <section className="space-y-4"><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Creative templates</h1>
         <p className="text-sm text-gray-600">Owners on the Business and Premium plans pick from enabled templates for their category. Dates limit a template to a season, such as a festival.</p>
         <div className="rounded-[1.25rem] border border-gray-200/80 bg-white p-5"><h2 className="mb-3 text-sm font-semibold">New template</h2><Fields cats={cats} /></div>
         <ul className="divide-y divide-gray-200 rounded-[1.25rem] border border-gray-200/80 bg-white">

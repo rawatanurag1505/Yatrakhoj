@@ -42,7 +42,7 @@ export default async function Broadcast({ searchParams }: { searchParams: Promis
   const n = (id: number, s: string) => counts.find((c) => c.broadcastId === id && c.status === s)?._count ?? 0;
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Broadcast</h1>
+      <h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Broadcast</h1>
       {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}
       <form action={create} className="panel grid max-w-2xl gap-4 p-6">
         <p className="text-sm text-gray-600">Only people who opted in to offers receive it, at most one offer a week each. WhatsApp sends the approved <b>yk_update</b> template with your text.</p>

@@ -10,7 +10,7 @@ export default async function Posts({ searchParams }: { searchParams: Promise<{ 
   const now = new Date(), state = (p: { status: string; publishedAt: Date | null }) => (p.status !== "published" ? "Draft" : p.publishedAt! > now ? "Scheduled" : "Published");
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between"><h1 className="text-2xl font-semibold tracking-tight">Posts</h1><Link href="/admin/posts/new" className="btn-primary h-10">New post</Link></div>
+      <div className="flex items-center justify-between"><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Posts</h1><Link href="/admin/posts/new" className="btn-primary h-10">New post</Link></div>
       {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}
       <table className="w-full text-left text-sm">
         <thead className="text-xs text-gray-500 uppercase"><tr><th className="py-2">Title</th><th>Language</th><th>Status</th><th>Hindi version</th></tr></thead>

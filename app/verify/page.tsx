@@ -29,7 +29,7 @@ export default async function Queue() {
   const box = "divide-y divide-gray-200 rounded-[1.25rem] border border-gray-200/80 bg-white text-sm";
   return (
     <main className="space-y-10">
-      <section className="space-y-3"><h1 className="text-2xl font-semibold tracking-tight">Documents waiting <span className="font-mono text-base text-gray-500">{pending.length}</span></h1>
+      <section className="space-y-3"><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Documents waiting <span className="font-mono text-base text-gray-500">{pending.length}</span></h1>
         {pending.length ? <ul className={box}>{pending.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div><Link href={`/verify/${b.id}`} className="font-medium hover:underline">{b.name}</Link><span className="text-gray-500"> · {b.category.name} · {b.destination.name} · <span className="capitalize">{b.status}</span></span></div>

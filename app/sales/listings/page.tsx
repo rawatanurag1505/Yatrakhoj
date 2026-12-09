@@ -33,7 +33,7 @@ export default async function Sales({ searchParams }: { searchParams: Promise<{ 
   const i = "input";
   return (
     <main className="max-w-3xl space-y-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Assisted listings</h1>
+      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Assisted listings</h1>
       {msg && <p className="notice">{msg}</p>}
       <section className="space-y-2">
         <h2 className="font-semibold">My listings ({list.length})</h2>

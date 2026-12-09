@@ -15,7 +15,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
   const i = "h-9 px-3 text-sm";
   return (
     <main className="space-y-3">
-      <h1 className="text-3xl font-semibold tracking-tight">Audit log</h1>
+      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Audit log</h1>
       <form className="flex flex-wrap gap-2">
         <input name="actor" defaultValue={actor} placeholder="Admin mobile" className={i} />
         <input name="action" defaultValue={action} placeholder="Action, e.g. business. or user.block" className={i} />

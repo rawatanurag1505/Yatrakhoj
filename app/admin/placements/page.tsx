@@ -52,7 +52,7 @@ export default async function Placements({ searchParams }: { searchParams: Promi
 
   return (
     <main className="space-y-8">
-      <div><h1 className="text-2xl font-semibold tracking-tight">Placements</h1>
+      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Placements</h1>
         <p className="text-sm text-gray-600">Paid top positions. Every one shows a Sponsored label. Premium-plan listings also rotate through their category page without a booking.</p></div>
       {msg && <p className="notice">{msg}</p>}
       {ending.length > 0 && <p className="notice">Ending within 7 days: {ending.map((p) => `${p.business.name} (${SLOTS[p.slot as Slot].label}, ${day(p.endsAt)})`).join("; ")}</p>}

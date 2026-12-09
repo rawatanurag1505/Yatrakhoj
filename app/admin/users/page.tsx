@@ -51,7 +51,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   const i = "h-9 px-3 text-sm";
   return (
     <main className="space-y-3">
-      <h1 className="text-3xl font-semibold tracking-tight">Users</h1>
+      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Users</h1>
       <form className="flex gap-2">
         <input name="q" defaultValue={q} placeholder="Mobile or name" className={`${i} flex-1`} />
         <select name="role" defaultValue={sp.role ?? ""} className={i}>

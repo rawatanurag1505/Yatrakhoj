@@ -45,7 +45,7 @@ export default async function Approvals() {
   const claimants = new Map((await db.user.findMany({ where: { id: { in: claims.map((c) => c.claimById!) } }, select: { id: true, mobile: true, name: true } })).map((u) => [u.id, u]));
   return (
     <main className="space-y-3">
-      <h1 className="text-3xl font-semibold tracking-tight">Pending approvals ({list.length})</h1>
+      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Pending approvals ({list.length})</h1>
       {list.map((b) => (
         <div key={b.id} className="flex items-center justify-between rounded-2xl border border-gray-200/80 bg-white p-4">
           <div><b>{b.name}</b><p className="text-sm">{b.category.name} · {b.destination.name} · {b.whatsapp}</p><a className="text-xs underline" href={`/dashboard/${b.id}`}>dashboard</a>

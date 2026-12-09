@@ -19,7 +19,7 @@ export default async function Messages() {
   const list = await db.contactMessage.findMany({ orderBy: [{ handled: "asc" }, { id: "desc" }], take: 200 });
   return (
     <div className="space-y-6">
-      <div><h1 className="text-2xl font-semibold tracking-tight">Messages</h1>
+      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Messages</h1>
         <p className="text-sm text-gray-600">{list.filter((m) => !m.handled).length} waiting for a reply. Latest 200 shown.</p></div>
       {list.length === 0 && <p className="text-sm text-gray-500">Nothing yet. Messages sent from the contact page show up here.</p>}
       <ul className="space-y-3">{list.map((m) => (

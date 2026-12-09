@@ -17,7 +17,7 @@ export default async function Editor({ params, searchParams }: { params: Promise
   return (
     <div className="max-w-3xl space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{p ? (hi ? "Edit Hindi post" : "Edit post") : "New post"}</h1>
+        <h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">{p ? (hi ? "Edit Hindi post" : "Edit post") : "New post"}</h1>
         {p && p.status === "published" && <Link href={`/blog/${p.slug}`} className="text-sm underline">View live</Link>}
       </div>
       {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}

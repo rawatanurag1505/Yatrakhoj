@@ -29,7 +29,7 @@ export default async function Benchmarks({ searchParams }: { searchParams: Promi
   const [{ msg }, cfg] = await Promise.all([searchParams, benchmarkConfig()]);
   return (
     <div className="space-y-6">
-      <div><h1 className="text-2xl font-semibold tracking-tight">Benchmark thresholds</h1>
+      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Benchmark thresholds</h1>
         <p className="max-w-[65ch] text-sm text-gray-600">Control when an owner sees how they compare with similar listings. Higher numbers mean fewer comparisons but harder to trace to any one business; peers can never go below {FLOOR_PEERS}.</p></div>
       {msg && <p role="status" className="notice">{msg}</p>}
       <form action={save} className="panel grid max-w-2xl gap-4 p-6">

@@ -38,7 +38,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
     <main className="shell max-w-5xl space-y-10 py-10">
       <div className="space-y-3">
         <Link href={`/dashboard/${b.id}`} className="text-sm text-gray-500 hover:text-ink">← {b.name}</Link>
-        <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">Plan & billing</h1>
+        <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">Plan & billing</h1>
       </div>
       {msg && <p className="notice">{msg}</p>}
       <div className={`rounded-[1.5rem] border p-6 ${inGrace ? "border-red-200 bg-red-50" : "border-gray-200/80 bg-white"}`}>

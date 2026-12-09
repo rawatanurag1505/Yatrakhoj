@@ -24,7 +24,7 @@ export default async function Invoice({ params }: { params: Promise<{ number: st
   return (
     <main className="mx-auto max-w-2xl space-y-6 p-8 text-sm">
       <div className="flex items-start justify-between">
-        <div><h1 className="text-3xl font-semibold tracking-tight">Tax invoice</h1><p>No. <b>{inv.number}</b> · {inv.issuedAt.toLocaleDateString("en-IN")}</p></div>
+        <div><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Tax invoice</h1><p>No. <b>{inv.number}</b> · {inv.issuedAt.toLocaleDateString("en-IN")}</p></div>
         <PrintButton />
       </div>
       <div className="grid grid-cols-2 gap-6">

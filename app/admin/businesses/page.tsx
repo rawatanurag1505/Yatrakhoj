@@ -57,7 +57,7 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
   const i = "h-9 px-3 text-sm";
   return (
     <main className="space-y-3">
-      <h1 className="text-3xl font-semibold tracking-tight">Businesses</h1>
+      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Businesses</h1>
       <form className="flex gap-2">
         <input name="q" defaultValue={q} placeholder="Name or mobile" className={`${i} flex-1`} />
         <select name="status" defaultValue={status ?? ""} className={i}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>

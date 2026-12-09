@@ -9,7 +9,7 @@ export default async function Help() {
   return (
     <main className="shell max-w-3xl space-y-10 py-10">
       <div className="space-y-2"><p className="eyebrow">{hi ? "मदद" : "Help"}</p>
-        <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">{hi ? "व्यवसाय मालिकों के लिए गाइड" : "Guides for business owners"}</h1>
+        <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">{hi ? "व्यवसाय मालिकों के लिए गाइड" : "Guides for business owners"}</h1>
         <p className="text-sm text-gray-600">{hi ? "हर काम कुछ आसान कदमों में। ऊपर “English” दबाकर अंग्रेज़ी में पढ़ें।" : "Each task in a few short steps. Tap “हिन्दी” at the top to read these in Hindi."}</p></div>
       <nav aria-label={hi ? "गाइड" : "Guides"} className="flex flex-wrap gap-2">
         {GUIDES.map((g) => <a key={g.id} href={`#${g.id}`} className="chip">{t(g.title)}</a>)}

@@ -10,7 +10,7 @@ export default async function NotFound() {
     <main className="shell grid items-center gap-12 py-16 md:grid-cols-[1.1fr_1fr] md:py-24">
       <div className="space-y-6">
         <p className="eyebrow">404 · off the trail</p>
-        <h1 className="text-4xl font-semibold tracking-tighter md:text-5xl">This path doesn&apos;t go anywhere.</h1>
+        <h1 className="text-pine-800 text-4xl font-extrabold tracking-[-0.035em] md:text-5xl">This path doesn&apos;t go anywhere.</h1>
         <p className="max-w-[50ch] text-gray-600">The page may have moved, or the listing was taken down. Search instead, or pick a destination.</p>
         <SearchBar />
         <div className="flex flex-wrap gap-2">{dests.map((d) => <Link key={d.id} href={`/${d.slug}`} className="chip">{d.name}</Link>)}</div>

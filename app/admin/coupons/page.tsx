@@ -44,7 +44,7 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
   ]);
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Coupons</h1>
+      <h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Coupons</h1>
       {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}
       <form action={create} className="panel grid max-w-2xl gap-4 p-6">
         <div className="grid gap-4 sm:grid-cols-3">
