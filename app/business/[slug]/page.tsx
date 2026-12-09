@@ -69,7 +69,11 @@ export default async function Profile({ params, searchParams }: P) {
   // BIZ-04: only the fields this category has, in their defined order, skipping empty ones
   const fields = attrFields(b.category.groupName), amenityField = fields.find((f) => f.key === "amenities");
   const amenities = Array.isArray(attrs.amenities) ? (attrs.amenities as string[]) : [];
-  const details = fields.filter((f) => f.key !== "amenities").flatMap((f) => { const v = attrs[f.key]; if (v == null) return [];
+  const SECTIONS = ["amenities", "policies", "packages", "itinerary", "inclusions", "exclusions"]; // shown as their own sections below
+  const list = (k: string) => (Array.isArray(attrs[k]) ? (attrs[k] as string[]) : []);
+  const units = b.category.groupName === "Stay" ? await db.unit.findMany({ where: { businessId: b.id }, orderBy: { pricePaise: "asc" } }) : [];
+  const packages = list("packages").map((l) => l.split("|").map((x) => x.trim())), itinerary = list("itinerary").map((l) => { const i = l.indexOf(":"); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
+  const details = fields.filter((f) => !SECTIONS.includes(f.key)).flatMap((f) => { const v = attrs[f.key]; if (v == null) return [];
     return [[f.label, Array.isArray(v) ? v.join(", ") : f.kind === "number" ? (f.unit === "₹" ? `₹${v}` : `${v} ${f.unit ?? ""}`.trim()) : String(v)] as const]; });
   const mine = user && (await db.review.findUnique({ where: { businessId_userId: { businessId: b.id, userId: user.id } } }));
   const can = user ? await permsFor(user, b) : new Set();
@@ -158,6 +162,58 @@ export default async function Profile({ params, searchParams }: P) {
             <section className="space-y-4">
               <h2 className={H2}>{amenityField?.label ?? "Highlights"}</h2>
               <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">{amenities.map((a) => <li key={a} className="flex items-center gap-2.5 rounded-xl border border-gray-200 px-3.5 py-3 text-sm font-semibold text-pine-800"><Check size={16} weight="bold" className="shrink-0 text-green-600" />{a}</li>)}</ul>
+            </section>
+          )}
+
+          {!!units.length && (
+            <section id="rooms" className="scroll-mt-24 space-y-4">
+              <h2 className={H2}>Choose your room</h2>
+              <div className="grid gap-4 sm:grid-cols-2">{units.map((u) => (
+                <div key={u.id} className="flex flex-col justify-between gap-4 rounded-[1.125rem] border border-gray-200 p-5">
+                  <div><h3 className="font-bold text-pine-800">{u.name}</h3><p className="text-sm text-gray-500">Up to {u.capacity} guest{u.capacity === 1 ? "" : "s"}</p></div>
+                  <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2"><p className="text-sm text-gray-500"><b className="text-xl font-extrabold text-pine-800">₹{(u.pricePaise / 100).toLocaleString("en-IN")}</b> per night</p>
+                    <a href="#enquire" className="btn-primary h-10 px-4">Enquire</a></div>
+                </div>))}</div>
+            </section>
+          )}
+
+          {!!packages.length && (
+            <section id="packages" className="scroll-mt-24 space-y-4">
+              <h2 className={H2}>Popular tour packages</h2>
+              <p className="text-sm text-gray-500">Starting prices are indicative. The final quote depends on dates, group size and route.</p>
+              <div className="grid gap-4 sm:grid-cols-2">{packages.map(([name, len, cost]) => (
+                <div key={name} className="flex flex-col justify-between gap-3 rounded-[1.125rem] border border-gray-200 p-5">
+                  <div><h3 className="font-bold text-pine-800">{name}</h3>{len && <p className="text-sm text-gray-500">{len}</p>}</div>
+                  <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">{Number(cost) > 0 ? <p className="text-sm text-gray-500">From <b className="text-lg font-extrabold text-pine-800">₹{Number(cost).toLocaleString("en-IN")}</b>/person</p> : <span />}
+                    <a href="#enquire" className="text-sm font-bold whitespace-nowrap text-pine-800 hover:underline">Ask about it →</a></div>
+                </div>))}</div>
+            </section>
+          )}
+
+          {!!itinerary.length && (
+            <section id="itinerary" className="scroll-mt-24 space-y-4">
+              <h2 className={H2}>Sample itinerary</h2>
+              <ol className="space-y-3">{itinerary.map(([title, text], i) => (
+                <li key={i} className="grid gap-1 rounded-[1.125rem] border border-gray-200 p-5 sm:grid-cols-[90px_1fr] sm:gap-4">
+                  <span className="text-xs font-extrabold tracking-[0.12em] text-green-600 uppercase">Day {i + 1}</span>
+                  <div><h3 className="font-bold text-pine-800">{title}</h3>{text && <p className="text-sm text-gray-600">{text}</p>}</div>
+                </li>))}</ol>
+              <p className="text-sm text-gray-500">Routes and timings are confirmed with the operator before you book.</p>
+            </section>
+          )}
+
+          {(!!list("inclusions").length || !!list("exclusions").length) && (
+            <section id="inclusions" className="scroll-mt-24 grid gap-4 sm:grid-cols-2">
+              {([["What's included", "inclusions", "✓", "text-green-600"], ["Not included", "exclusions", "✕", "text-red-600"]] as const).map(([h, k, mark, tone]) => !!list(k).length && (
+                <div key={k} className="space-y-3 rounded-[1.125rem] border border-gray-200 p-5"><h2 className="text-lg font-extrabold text-pine-800">{h}</h2>
+                  <ul className="space-y-2 text-sm text-gray-600">{list(k).map((x) => <li key={x} className="flex gap-2"><span aria-hidden className={`font-bold ${tone}`}>{mark}</span>{x}</li>)}</ul></div>))}
+            </section>
+          )}
+
+          {!!list("policies").length && (
+            <section id="policies" className="scroll-mt-24 space-y-3">
+              <h2 className={H2}>Policies</h2>
+              <ul className="max-w-[65ch] space-y-2 text-sm text-gray-600">{list("policies").map((x) => <li key={x} className="flex gap-2"><span aria-hidden className="font-bold text-green-600">•</span>{x}</li>)}</ul>
             </section>
           )}
 

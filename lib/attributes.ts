@@ -6,7 +6,7 @@ type Field =
   | { key: string; label: string; kind: "one"; options: string[] }
   | { key: string; label: string; kind: "time" }
   | { key: string; label: string; kind: "number"; max: number; unit?: string }
-  | { key: string; label: string; kind: "list"; hint: string };
+  | { key: string; label: string; kind: "list"; hint: string; max?: number }; // max = longest line kept (default 60)
 
 const STAY_AMENITIES = ["Hot water", "Room heater", "Wi-Fi", "Power backup", "Parking", "Meals", "Mountain view", "Family friendly", "Pet friendly"];
 export const FIELDS: Record<string, Field[]> = {
@@ -15,6 +15,7 @@ export const FIELDS: Record<string, Field[]> = {
     { key: "rooms", label: "Room types", kind: "list", hint: "One per line, e.g. Deluxe double, Dormitory bed" },
     { key: "checkIn", label: "Check-in", kind: "time" },
     { key: "checkOut", label: "Check-out", kind: "time" },
+    { key: "policies", label: "Policies and house rules", kind: "list", hint: "One per line, e.g. Free cancellation up to 48 hours before check-in", max: 120 },
   ],
   Transport: [
     { key: "vehicles", label: "Vehicles", kind: "multi", options: ["Hatchback", "Sedan", "SUV", "Tempo Traveller", "Bus"] },
@@ -26,6 +27,10 @@ export const FIELDS: Record<string, Field[]> = {
     { key: "days", label: "Typical trip length", kind: "number", max: 30, unit: "days" },
     { key: "languages", label: "Languages", kind: "multi", options: ["Hindi", "English", "Garhwali"] },
     { key: "amenities", label: "Included", kind: "multi", options: ["Tents", "Meals", "Porter", "Gear on rent", "Permits", "First aid"] },
+    { key: "packages", label: "Tour packages", kind: "list", hint: "One per line: name | length | price per person in ₹, e.g. Himalayan Day Trek | 1 day | 1800", max: 100 },
+    { key: "itinerary", label: "Sample itinerary", kind: "list", hint: "One day per line: title: what happens", max: 220 },
+    { key: "inclusions", label: "What's included", kind: "list", hint: "One per line, e.g. Guide and permits", max: 80 },
+    { key: "exclusions", label: "What's not included", kind: "list", hint: "One per line, e.g. Personal expenses", max: 80 },
   ],
   Food: [
     { key: "cuisine", label: "Food", kind: "multi", options: ["North Indian", "Garhwali", "South Indian", "Chinese", "Snacks", "Tea and coffee"] },
@@ -48,7 +53,7 @@ export function attrsFromForm(group: string, get: (k: string) => string, getAll:
     else if (f.kind === "one") { const v = get(k); if (f.options.includes(v)) out[f.key] = v; }
     else if (f.kind === "time") { const v = get(k); if (/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) out[f.key] = v; }
     else if (f.kind === "number") { const v = Number(get(k)); if (get(k) && Number.isFinite(v) && v > 0 && v <= f.max) out[f.key] = Math.round(v * 10) / 10; }
-    else { const v = get(k).split("\n").map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, 12); if (v.length) out[f.key] = v; }
+    else { const v = get(k).split("\n").map((x) => x.trim().slice(0, f.max ?? 60)).filter(Boolean).slice(0, 12); if (v.length) out[f.key] = v; }
   }
   return out;
 }
