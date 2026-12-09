@@ -1,6 +1,9 @@
 import Link from "@/components/L";
 import { ArrowUpRight, Compass, Handshake, Leaf, Lightbulb, MagnifyingGlass, Mountains } from "@phosphor-icons/react/dist/ssr";
+import { iconFor } from "@/components/categoryIcon";
 import Ridges from "@/components/Ridges";
+import { db } from "@/lib/db";
+import { nm } from "@/lib/i18n";
 import { alternates } from "@/lib/langurl";
 import { getLang } from "@/lib/lang";
 
@@ -16,7 +19,8 @@ const VALUES = [[Handshake, "Local connections", "Help travellers discover the p
 const STEPS = [["Explore services", "Browse travel categories and discover businesses, stays, rides, tours and experiences for your destination."], ["Compare & enquire", "Review the available information, clarify your requirements and contact providers to ask about services and pricing."], ["Plan with confidence", "Confirm details directly with the provider, including availability, inclusions, payment and cancellation terms."]];
 const FAQ = [["What is YatraKhoj?", "A travel discovery directory that helps travellers find local travel businesses and contact them directly."], ["Which services can travellers discover?", "Hotels, homestays, taxis, tour operators, trekking services, guides, restaurants and other local travel experiences."], ["How can a traveller confirm a booking?", "Contact the provider to confirm availability, final pricing, payment methods, inclusions and cancellation terms."], ["Can a local business join YatraKhoj?", "Yes. Use “List your business” to create a listing, or contact the team to learn about listing options."]];
 
-export default function About() {
+export default async function About() {
+  const [lang, cats] = [await getLang(), await db.category.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { businesses: { where: { status: "approved" } } } } } })];
   return (
     <main className="space-y-20 pb-6">
       <section className="shell grid items-center gap-10 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-14">
@@ -41,7 +45,8 @@ export default function About() {
           <p className="eyebrow">Our story</p>
           <h2 className={h2}>Travel is better when you discover the people behind the place.</h2>
           <p>Every destination has a story. It lives in the homestay hosted by a local family, the driver who knows the mountain roads, the guide who shares a hidden trail, and the restaurant serving regional flavours.</p>
-          <p>YatraKhoj helps travellers discover these local services in one place, and enquire directly with the people who run them.</p>
+          <p>YatraKhoj is designed to help travellers discover these local services in one place. We bring together travel-related businesses and people planning their next journey, making it easier to explore options and enquire directly with the people who run them.</p>
+          <p>Inspired by the spirit of the Himalayas (warm hospitality, rich culture and memorable journeys), our ambition is to make local travel discovery easier across destinations.</p>
           <blockquote className="rounded-2xl border border-gray-200 bg-snow p-5 text-sm"><span lang="hi" className="font-bold text-pine-800">“हर यात्रा की सही खोज”</span> — helping every traveller find a better way to discover, connect and explore.</blockquote>
         </div>
       </section>
@@ -60,6 +65,22 @@ export default function About() {
       </section>
 
       <section id="services" className="shell scroll-mt-32 space-y-8">
+        <Head k="Explore with YatraKhoj" t="One platform. Many ways to travel." p="Discover the services that can help bring your trip together." />
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 lg:grid-cols-7">
+          {cats.map((c, i) => {
+            const I = iconFor(c.name);
+            return (
+              <Link key={c.id} href={`/search?q=${encodeURIComponent(c.name)}`} className="lift rounded-[1.125rem] border border-gray-200 bg-white px-3 py-5 text-center">
+                <span className={`mx-auto mb-3 grid size-[52px] place-items-center rounded-2xl ${i % 2 ? "bg-orange-100 text-orange-600" : "bg-green-50 text-green-600"}`}><I size={26} /></span>
+                <h3 className="text-sm font-bold text-pine-800">{nm(lang, c)}</h3>
+                <p className="mt-1 text-[11px] text-gray-500">{c._count.businesses} listing{c._count.businesses === 1 ? "" : "s"}</p>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="shell scroll-mt-32 space-y-8">
         <Head k="How it works" t="From discovery to connection" p="A simple journey for travellers and local service providers." />
         <ol className="grid gap-4 md:grid-cols-3">{STEPS.map(([t, p], i) => <li key={t} className="rounded-[1.125rem] border border-gray-200 p-6"><span className="grid size-9 place-items-center rounded-full bg-orange-100 font-mono font-bold text-orange-700">{i + 1}</span><h3 className="mt-3 font-bold text-pine-800">{t}</h3><p className="mt-2 text-sm leading-relaxed text-gray-600">{p}</p></li>)}</ol>
       </section>

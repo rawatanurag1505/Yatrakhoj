@@ -1,5 +1,5 @@
 import Link from "@/components/L";
-import { ArrowUpRight, Briefcase, ChatCircleText, Clock, Envelope, MapPin, Suitcase } from "@phosphor-icons/react/dist/ssr";
+import { ArrowUpRight, Briefcase, Buildings, ChatCircleText, Clock, Envelope, MapPin, Suitcase } from "@phosphor-icons/react/dist/ssr";
 import Ridges from "@/components/Ridges";
 import { alternates } from "@/lib/langurl";
 import { getLang } from "@/lib/lang";
@@ -52,6 +52,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
       <section id="contact" className="scroll-mt-32 space-y-6">
         <div className="space-y-2"><p className="eyebrow">Send us a message</p><h2 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800">How can we help you?</h2>
           <p className="max-w-[60ch] text-gray-600">Choose the reason for your enquiry and share a few details so we can direct it to the right team.</p></div>
+        <div className="grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
         {sent ? <div role="status" className="rounded-2xl border border-green-200 bg-green-50 px-5 py-4 text-green-800"><b>Thank you, your message is with us.</b> We reply during business hours.</div>
           : <form action={sendMessage} className="panel grid gap-5 p-6 md:grid-cols-2 md:p-8">
             {error && <p role="alert" className="notice md:col-span-2">{ERRORS[error] ?? ERRORS.invalid}</p>}
@@ -65,6 +66,19 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
             <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
             <div className="flex flex-wrap items-center gap-4 md:col-span-2"><button className="btn-primary h-12 px-6">Submit enquiry <ArrowUpRight size={16} /></button><span className="text-xs text-gray-500">We’ll use your details to respond to your enquiry.</span></div>
           </form>}
+          <aside className="panel space-y-5 p-6">
+            <div><h3 className="text-lg font-bold text-pine-800">Contact information</h3><p className="text-sm text-gray-500">Choose the best channel for your enquiry.</p></div>
+            {[[Envelope, "General enquiries", "General questions and traveller assistance", HELLO], [Buildings, "Business & listings", "Hotels, cabs, tours and local services", PARTNERS], [MapPin, "Our roots", "Inspired by Uttarakhand, India. Connecting travellers with local services.", ""], [Clock, "Business hours", HOURS, ""]].map(([I, h, p, mail]) => {
+              const Icon = I as typeof Envelope;
+              return (
+                <div key={h as string} className="flex gap-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-green-50 text-green-600"><Icon size={20} /></span>
+                  <div className="space-y-0.5 text-sm"><h4 className="font-bold text-pine-800">{h as string}</h4>{mail ? <a href={`mailto:${mail}`} className="block font-bold text-green-600 hover:underline">{mail as string}</a> : null}<p className="text-gray-600">{p as string}</p></div></div>
+              );
+            })}
+            <div className="relative aspect-[16/9] overflow-hidden rounded-2xl"><Ridges seed="contact-map" className="size-full" />
+              <p className="absolute inset-x-3 bottom-3 rounded-xl bg-white/95 px-4 py-2.5 text-sm"><b className="block text-pine-800">Rooted in Uttarakhand</b><span className="text-xs text-gray-500">Travel discovery, wherever you go</span></p></div>
+          </aside>
+        </div>
       </section>
 
       <section className="space-y-6">

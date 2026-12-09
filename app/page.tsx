@@ -1,8 +1,9 @@
 import Link from "@/components/L";
 import { alternates } from "@/lib/langurl";
-import { ArrowRight, ArrowUpRight, Bed, ChatCircleText, CheckCircle, Compass, ForkKnife, House, Mountains, Star, Storefront, Taxi, Tent } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, ArrowUpRight, ChatCircleText, CheckCircle, Mountains, Star, Storefront } from "@phosphor-icons/react/dist/ssr";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
 import { coords } from "@/components/DestinationMap";
+import { iconFor } from "@/components/categoryIcon";
 import Ridges from "@/components/Ridges";
 import SearchBar from "@/components/SearchBar";
 import Track from "@/components/Track";
@@ -20,10 +21,6 @@ export async function generateMetadata() {
   return { alternates: alternates(lang, "/"), ...(lang === "hi" && { description: "हिमालय में भरोसेमंद स्थानीय होमस्टे, टैक्सी, ट्रेक और गाइड खोजें", openGraph: { locale: "hi_IN" } }) };
 }
 export const dynamic = "force-dynamic";
-
-// one icon per category, matched on its name; anything new gets the storefront
-const ICONS: [RegExp, typeof Bed][] = [[/hotel/i, Bed], [/homestay/i, House], [/camp/i, Tent], [/taxi/i, Taxi], [/trek/i, Mountains], [/guide/i, Compass], [/restaurant|cafe/i, ForkKnife]];
-const iconFor = (name: string) => ICONS.find(([re]) => re.test(name))?.[1] ?? Storefront;
 
 export default async function Home() {
   const lang = await getLang(), T = (s: string) => tr(lang, s);
