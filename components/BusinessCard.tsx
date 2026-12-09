@@ -15,7 +15,7 @@ export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: numbe
   const lang = await getLang(), cover = b.photos[0];
   return (
     <Link href={`/business/${b.slug}`} {...(slot && { "data-track": "placement_click", "data-bid": b.id, "data-slot": slot })}
-      className={`group rise lift block overflow-hidden rounded-[1.5rem] border bg-white ${slot ? "border-amber-300/80" : "border-gray-200/80"}`} style={{ "--i": i } as React.CSSProperties}>
+      className={`group rise lift block overflow-hidden rounded-[1.125rem] border bg-white ${slot ? "border-amber-300/80" : "border-gray-200"}`} style={{ "--i": i } as React.CSSProperties}>
       <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
         {cover
           ? <img src={photoUrl(cover.file, true)} alt={cover.alt} loading="lazy" className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]" />
@@ -25,7 +25,7 @@ export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: numbe
       </div>
       <div className="space-y-2 p-5">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="leading-snug font-semibold tracking-tight group-hover:text-pine-800">{nm(lang, b)}</h3>
+          <h3 className="leading-snug font-bold tracking-tight text-pine-800 group-hover:text-orange-600">{nm(lang, b)}</h3>
           <Stars b={b} lang={lang} />
         </div>
         <div className="flex items-center justify-between text-sm text-gray-500">

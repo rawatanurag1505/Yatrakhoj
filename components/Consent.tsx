@@ -20,5 +20,5 @@ export function ConsentBanner({ text, accept, decline }: { text: string; accept:
 
 // Footer link: forget the choice and ask again
 export function ConsentReset({ label }: { label: string }) {
-  return <button onClick={() => choose("reset").then(() => location.reload())} className="text-gray-700 hover:text-pine-700">{label}</button>;
+  return <button onClick={() => choose("reset").then(() => location.reload())} className="hover:text-orange-300 hover:underline">{label}</button>;
 }

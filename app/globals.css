@@ -1,48 +1,62 @@
 @import "tailwindcss";
 
-/* One warm neutral (stone) and one accent (pine). "gray" and "green" are remapped onto them so every existing
-   utility in the dashboards and admin picks up the same palette without touching each file. */
+/* Palette from the design files: deep blue (primary, "pine" keeps its name so every existing utility follows), orange (the call
+   to action), a calmer green (kickers, success), snow (alternate section background) and cool slate neutrals. "gray" is remapped,
+   so the dashboards and admin pick the palette up without touching each file. */
 @theme {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --color-paper: oklch(98.4% 0.005 80);
-  --color-ink: oklch(22% 0.008 60);
+  --color-paper: #ffffff;
+  --color-snow: #f7f5ef;
+  --color-ink: #182b3a;
+  --color-navy: #0b2942;
 
-  --color-pine-50: oklch(97.6% 0.014 165);
-  --color-pine-100: oklch(94.6% 0.028 165);
-  --color-pine-200: oklch(89% 0.048 165);
-  --color-pine-300: oklch(80% 0.07 165);
-  --color-pine-400: oklch(68% 0.085 165);
-  --color-pine-500: oklch(57% 0.085 165);
-  --color-pine-600: oklch(48% 0.076 165);
-  --color-pine-700: oklch(41% 0.065 165);
-  --color-pine-800: oklch(34% 0.054 165);
-  --color-pine-900: oklch(27% 0.042 165);
-  --color-pine-950: oklch(19% 0.03 165);
+  --color-pine-50: #eef5fa;
+  --color-pine-100: #dbe9f3;
+  --color-pine-200: #bcd5e8;
+  --color-pine-300: #8fb6d4;
+  --color-pine-400: #5a90b8;
+  --color-pine-500: #3a7aa8;
+  --color-pine-600: #25618f;
+  --color-pine-700: #1a4d78;
+  --color-pine-800: #123b5d;
+  --color-pine-900: #0b2d4b;
+  --color-pine-950: #071f35;
 
-  --color-green-50: oklch(97.6% 0.014 165);
-  --color-green-100: oklch(94.6% 0.028 165);
-  --color-green-200: oklch(89% 0.048 165);
-  --color-green-300: oklch(80% 0.07 165);
-  --color-green-400: oklch(68% 0.085 165);
-  --color-green-500: oklch(57% 0.085 165);
-  --color-green-600: oklch(48% 0.076 165);
-  --color-green-700: oklch(41% 0.065 165);
-  --color-green-800: oklch(34% 0.054 165);
-  --color-green-900: oklch(27% 0.042 165);
+  --color-green-50: #eaf4ef;
+  --color-green-100: #d3e9de;
+  --color-green-200: #a9d3be;
+  --color-green-300: #7ab99d;
+  --color-green-400: #4f9c7c;
+  --color-green-500: #3a8a68;
+  --color-green-600: #2e7d5b;
+  --color-green-700: #256649;
+  --color-green-800: #1d5038;
+  --color-green-900: #153a29;
 
-  --color-gray-50: oklch(98.5% 0.002 75);
-  --color-gray-100: oklch(96.6% 0.003 75);
-  --color-gray-200: oklch(92.4% 0.004 70);
-  --color-gray-300: oklch(86.8% 0.006 65);
-  --color-gray-400: oklch(70.8% 0.01 60);
-  --color-gray-500: oklch(55.3% 0.012 60);
-  --color-gray-600: oklch(44.5% 0.011 65);
-  --color-gray-700: oklch(37.4% 0.01 65);
-  --color-gray-800: oklch(26.8% 0.008 50);
-  --color-gray-900: oklch(21.6% 0.007 55);
-  --color-gray-950: oklch(15% 0.005 50);
+  --color-orange-50: #fff7ec;
+  --color-orange-100: #fff0df;
+  --color-orange-200: #ffe0bd;
+  --color-orange-300: #ffc16e;
+  --color-orange-400: #f8a64a;
+  --color-orange-500: #f28c28;
+  --color-orange-600: #d86e0a;
+  --color-orange-700: #bd5c06;
+  --color-orange-800: #98600c;
+  --color-orange-900: #6e4308;
+
+  --color-gray-50: #f8fafb;
+  --color-gray-100: #f1f5f7;
+  --color-gray-200: #e7edf1;
+  --color-gray-300: #d6e0e7;
+  --color-gray-400: #9aabb8;
+  --color-gray-500: #657585;
+  --color-gray-600: #4a5d6d;
+  --color-gray-700: #314658;
+  --color-gray-800: #1f3344;
+  --color-gray-900: #182b3a;
+  --color-gray-950: #0e1c27;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -72,15 +86,17 @@
   table { font-variant-numeric: tabular-nums; }
 }
 
-@utility btn { @apply inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap active:scale-[0.98] disabled:opacity-50; }
-@utility btn-primary { @apply btn bg-pine-800 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_24px_-12px_var(--color-pine-800)] hover:bg-pine-700; }
-@utility btn-ghost { @apply btn border border-gray-300 bg-white text-ink hover:border-gray-400; }
+@utility btn { @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold whitespace-nowrap active:scale-[0.98] disabled:opacity-50; }
+/* Orange is the design's call to action. Its text is navy, not white: white on #f28c28 is 2.3:1, navy is 6:1. */
+@utility btn-primary { @apply btn bg-orange-500 text-pine-900 shadow-[0_7px_18px_rgba(242,140,40,0.22)] hover:-translate-y-px hover:bg-orange-600 hover:text-white; }
+@utility btn-blue { @apply btn bg-pine-800 text-white hover:bg-pine-700; }
+@utility btn-ghost { @apply btn border border-gray-300 bg-white text-pine-800 hover:border-pine-800; }
 @utility field { @apply grid gap-2; }
 @utility label { @apply text-sm font-medium text-gray-800; }
 @utility hint { @apply text-xs text-gray-500; }
 @utility input { @apply h-11 w-full px-3.5 text-[15px]; }
-@utility eyebrow { @apply font-mono text-[11px] tracking-[0.18em] text-gray-500 uppercase; }
-@utility panel { @apply rounded-[1.75rem] border border-gray-200/80 bg-white shadow-[0_24px_48px_-28px_oklch(30%_0.03_60/0.28)]; }
+@utility eyebrow { @apply text-xs font-extrabold tracking-[0.13em] text-green-600 uppercase; }
+@utility panel { @apply rounded-[1.125rem] border border-gray-200 bg-white shadow-[0_14px_40px_rgba(18,59,93,0.10)]; }
 @utility chip { @apply inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3.5 py-1.5 text-sm text-gray-700 hover:border-pine-600 hover:text-pine-800; }
 @utility notice { @apply rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900; }
 @utility shell { @apply mx-auto w-full max-w-7xl px-4 md:px-8; }
@@ -97,7 +113,7 @@
 .draw { stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: draw 2.8s var(--ease-out-expo) 0.4s forwards; }
 .breathe { animation: breathe 2.4s ease-in-out infinite; }
 .lift { transition: transform 0.4s var(--ease-out-expo), box-shadow 0.4s var(--ease-out-expo); }
-.lift:hover { transform: translateY(-3px); box-shadow: 0 28px 50px -30px oklch(30% 0.04 60 / 0.4); }
+.lift:hover { transform: translateY(-3px); box-shadow: 0 28px 50px -30px rgba(18, 59, 93, 0.28); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition-duration: 0s !important; }

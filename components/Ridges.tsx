@@ -13,9 +13,9 @@ export function ridge(r: () => number, base: number, amp: number, w: number, h: 
 }
 
 const TONES = [
-  ["oklch(93% 0.02 165)", "oklch(82% 0.045 165)", "oklch(64% 0.06 165)", "oklch(41% 0.065 165)"],
-  ["oklch(95% 0.02 75)", "oklch(85% 0.035 70)", "oklch(66% 0.05 165)", "oklch(34% 0.054 165)"],
-  ["oklch(94% 0.015 230)", "oklch(84% 0.03 210)", "oklch(62% 0.05 175)", "oklch(37% 0.05 170)"],
+  ["#e6f0f7", "#b6cfe2", "#5d8db4", "#123b5d"],
+  ["#fff0df", "#f5cf9f", "#4f9c7c", "#1d5038"],
+  ["#eaf4ef", "#a9d3be", "#3a7aa8", "#0b2d4b"],
 ];
 
 export default function Ridges({ seed, className = "", animate = false, bare = false }: { seed: string; className?: string; animate?: boolean; bare?: boolean }) {

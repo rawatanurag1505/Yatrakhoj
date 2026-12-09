@@ -2,6 +2,8 @@ export type Lang = "en" | "hi";
 
 // Hindi text, keyed by the English text. A missing key shows English, so nothing breaks while translations catch up.
 const hi: Record<string, string> = {
+  "Start exploring": "खोज शुरू करें", "What are you looking for?": "आप क्या खोज रहे हैं?",
+  "Stay": "ठहरें", "Taxi & Travel": "टैक्सी और यात्रा", "Treks & tours": "ट्रेक और टूर", "Explore": "खोजें", "Local stays, taxis, treks and guides across the Garhwal Himalayas": "गढ़वाल हिमालय में स्थानीय स्टे, टैक्सी, ट्रेक और गाइड", "Made for curious travellers · Built for local businesses": "जिज्ञासु यात्रियों के लिए · स्थानीय व्यवसायों के लिए",
   "My businesses": "मेरे व्यवसाय", "Sales": "सेल्स", "Admin": "एडमिन", "My enquiries": "मेरी पूछताछ", "My trips": "मेरी यात्राएँ", "Notifications": "सूचनाएँ", "Travel guides": "यात्रा गाइड", "Log out": "लॉग आउट",
   "We use cookies to count visits and searches so we can improve YatraKhoj and show businesses how travellers find them. Nothing is recorded unless you accept.": "हम विज़िट और खोज गिनने के लिए कुकी का उपयोग करते हैं, ताकि यात्राखोज बेहतर बने और व्यवसायों को पता चले कि यात्री उन्हें कैसे ढूँढते हैं। आप स्वीकार नहीं करते तो कुछ भी दर्ज नहीं होता।",
   "Accept": "स्वीकार करें", "Decline": "मना करें", "Analytics choice": "एनालिटिक्स की पसंद",
