@@ -14,7 +14,7 @@ export default function PageHead({ crumbs, eyebrow, title, children }: { crumbs:
         ))}
       </nav>
       {eyebrow && <p className="eyebrow rise">{eyebrow}</p>}
-      <h1 className="rise text-4xl leading-[1.05] font-semibold tracking-tighter md:text-5xl" style={{ "--i": 1 } as React.CSSProperties}>{title}</h1>
+      <h1 className="rise text-4xl leading-[1.08] font-extrabold tracking-[-0.04em] text-pine-800 md:text-5xl" style={{ "--i": 1 } as React.CSSProperties}>{title}</h1>
       {children && <div className="rise" style={{ "--i": 2 } as React.CSSProperties}>{children}</div>}
     </div>
   );

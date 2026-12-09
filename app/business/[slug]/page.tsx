@@ -1,7 +1,7 @@
 import Link from "@/components/L";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { Camera, Globe, MapPin, NavigationArrow, Phone, SealCheck, Star } from "@phosphor-icons/react/dist/ssr";
+import { Camera, Check, Globe, MapPin, NavigationArrow, Phone, SealCheck, Star } from "@phosphor-icons/react/dist/ssr";
 import { Badges, Stars } from "@/components/BusinessCard";
 import { isVerified } from "@/lib/verification";
 import EnquiryForm from "@/components/EnquiryForm";
@@ -24,6 +24,7 @@ import { currentUser, permsFor } from "@/lib/session";
 import { replyToReview, reportReview, submitReview } from "./actions";
 import { attrFields, kmBetween, parseAttrs, priceText } from "@/lib/attributes";
 export const dynamic = "force-dynamic";
+const H2 = "text-2xl font-extrabold tracking-[-0.03em] text-pine-800";
 
 const load = cache((slug: string) => db.business.findFirst({
   where: { slug, status: "approved" },
@@ -50,6 +51,9 @@ export async function generateMetadata({ params }: P) {
   };
 }
 
+// Tailwind needs whole class names, so these are spelled out: on desktop the strip skips the photos already in the grid
+const HIDE: Record<number, string> = { 1: "md:[&>a:nth-child(-n+1)]:hidden", 2: "md:[&>a:nth-child(-n+2)]:hidden", 3: "md:[&>a:nth-child(-n+3)]:hidden", 4: "md:[&>a:nth-child(-n+4)]:hidden" };
+
 const StarRow = ({ n, size = 14 }: { n: number; size?: number }) => (
   <span className="flex gap-0.5" aria-label={`${n} out of 5`}>{[1, 2, 3, 4, 5].map((s) => <Star key={s} size={size} weight="fill" className={s <= n ? "text-amber-500" : "text-gray-200"} />)}</span>
 );
@@ -63,7 +67,9 @@ export default async function Profile({ params, searchParams }: P) {
   const price = priceText(b.priceFrom, b.priceTo, b.category.groupName), attrs = parseAttrs(b.attrs);
   const km = pinned ? kmBetween({ lat: b.lat!, lng: b.lng! }, b.destination) : null;
   // BIZ-04: only the fields this category has, in their defined order, skipping empty ones
-  const details = attrFields(b.category.groupName).flatMap((f) => { const v = attrs[f.key]; if (v == null) return [];
+  const fields = attrFields(b.category.groupName), amenityField = fields.find((f) => f.key === "amenities");
+  const amenities = Array.isArray(attrs.amenities) ? (attrs.amenities as string[]) : [];
+  const details = fields.filter((f) => f.key !== "amenities").flatMap((f) => { const v = attrs[f.key]; if (v == null) return [];
     return [[f.label, Array.isArray(v) ? v.join(", ") : f.kind === "number" ? (f.unit === "₹" ? `₹${v}` : `${v} ${f.unit ?? ""}`.trim()) : String(v)] as const]; });
   const mine = user && (await db.review.findUnique({ where: { businessId_userId: { businessId: b.id, userId: user.id } } }));
   const can = user ? await permsFor(user, b) : new Set();
@@ -78,7 +84,10 @@ export default async function Profile({ params, searchParams }: P) {
   }).filter(([, , n]) => n > 0);
   const dist = [5, 4, 3, 2, 1].map((s) => [s, b.reviews.filter((r) => r.rating === s).length] as const);
   const [cover, ...gallery] = b.photos;
-  const side = gallery.slice(0, 2), more = gallery.slice(2);
+  const many = gallery.length >= 3, tiles = gallery.slice(0, many ? 4 : 2), more = gallery.slice(tiles.length);
+  const word = b.rating >= 4.5 ? "Excellent" : b.rating >= 4 ? "Very good" : b.rating >= 3 ? "Good" : "Rated";
+  const noun = { Stay: "stay", Transport: "service", Travel: "operator", Food: "place" }[b.category.groupName] ?? "business";
+  const hostWord = { Stay: "Your local host", Travel: "Meet your local operator" }[b.category.groupName] ?? "Meet the owner";
   const crumbs: [string, string][] = [[tr(lang, "Home"), "/"], [nm(lang, b.destination), `/${b.destination.slug}`], [nm(lang, b.category), `/${b.destination.slug}/${b.category.slug}`], [nm(lang, b), `/business/${b.slug}`]];
 
   return (
@@ -103,45 +112,60 @@ export default async function Profile({ params, searchParams }: P) {
 
       <PageHead crumbs={crumbs} eyebrow={`${nm(lang, b.category)} · ${b.locality ? `${nm(lang, b.locality)}, ` : ""}${nm(lang, b.destination)}`} title={nm(lang, b)}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
-          <Stars b={b} lang={lang} />
+          <span className="flex items-center gap-1.5"><MapPin size={16} />{b.address}</span>
+          <a href={map} target="_blank" rel="noopener" className="font-bold text-pine-800 hover:underline">View on map ↗</a>
+          {km != null && <span>{km < 1 ? "under 1" : km.toFixed(1)} km from {nm(lang, b.destination)} centre</span>}
           {/* FEAT-02: a listing in a paid slot right now is labelled on its profile too */}
           <span className="flex gap-1.5"><Badges lang={lang} b={b} sponsored={!!(await db.placement.findFirst({ where: { businessId: b.id, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } } }))} /></span>
           {b.recommended && <Link href="/recommended" className="text-xs text-pine-700 underline">Why recommended?</Link>}
-          {isVerified(b) && <span className="text-xs text-gray-500">Verified {b.verifiedAt!.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}</span>}
-          <span className="flex items-center gap-1.5"><MapPin size={16} />{b.address}</span>
-          {km != null && <span>{km < 1 ? "under 1" : km.toFixed(1)} km from {nm(lang, b.destination)} centre</span>}
-          {price && <b className="font-mono font-medium text-ink">{price}</b>}
         </div>
       </PageHead>
 
-      {/* Gallery: cover + two stacked, the rest below */}
-      <div className={`rise grid gap-3 ${side.length ? "md:grid-cols-[2fr_1fr]" : ""}`} style={{ "--i": 3 } as React.CSSProperties}>
-        <div className={`relative overflow-hidden rounded-[1.75rem] border border-gray-200/80 bg-gray-100 ${cover ? "aspect-[16/10]" : "aspect-[3/1] md:aspect-[5/1]"}`}>
+      {/* Gallery: one large photo and up to four tiles, like the design */}
+      <div className={`rise grid gap-3 ${many ? "md:h-[420px] md:grid-cols-4 md:grid-rows-2" : tiles.length ? "md:grid-cols-[2fr_1fr]" : ""}`} style={{ "--i": 3 } as React.CSSProperties}>
+        <div className={`relative overflow-hidden rounded-[1.125rem] border border-gray-200 bg-gray-100 ${many ? "aspect-[16/10] md:col-span-2 md:row-span-2 md:aspect-auto" : cover ? "aspect-[16/10]" : "aspect-[3/1] md:aspect-[5/1]"}`}>
           {cover ? <img src={photoUrl(cover.file)} alt={cover.alt} className="size-full object-cover" /> : <Ridges seed={b.slug} animate className="size-full" />}
-          {b.photos.length > 0 && <span className="absolute bottom-4 left-4 flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 text-xs font-medium backdrop-blur"><Camera size={14} />{b.photos.length} photo{b.photos.length > 1 ? "s" : ""}</span>}
+          {b.photos.length > 0 && <span className="absolute bottom-4 left-4 flex items-center gap-1.5 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-bold text-pine-800 backdrop-blur"><Camera size={14} />{b.photos.length} photo{b.photos.length > 1 ? "s" : ""}</span>}
         </div>
-        {!!side.length && <div className="hidden gap-3 md:grid md:grid-rows-2">
-          {side.map((p) => <a key={p.id} href={photoUrl(p.file)} className="overflow-hidden rounded-[1.5rem] border border-gray-200/80"><img src={photoUrl(p.file, true)} alt={p.alt} loading="lazy" className="size-full object-cover transition-transform duration-700 hover:scale-105" /></a>)}
+        {!!tiles.length && <div className={many ? "hidden md:contents" : "hidden gap-3 md:grid md:grid-rows-2"}>
+          {tiles.map((p, i) => <a key={p.id} href={photoUrl(p.file)} className={`overflow-hidden rounded-[1.125rem] border border-gray-200 ${many && tiles.length === 3 && i === 2 ? "col-span-2" : ""}`}><img src={photoUrl(p.file, true)} alt={p.alt} loading="lazy" className="size-full object-cover transition-transform duration-700 hover:scale-105" /></a>)}
         </div>}
       </div>
-      {!!(more.length || side.length) && (
-        <div className={`mt-3 flex gap-3 overflow-x-auto pb-1 ${side.length ? "md:[&>a:nth-child(-n+2)]:hidden" : ""}`}>
-          {[...side, ...more].map((p) => <a key={p.id} href={photoUrl(p.file)} className="shrink-0 overflow-hidden rounded-2xl border border-gray-200/80"><img src={photoUrl(p.file, true)} alt={p.alt} loading="lazy" className="h-24 w-32 object-cover" /></a>)}
+      {!!(more.length || tiles.length) && (
+        <div className={`mt-3 flex gap-3 overflow-x-auto pb-1 ${HIDE[tiles.length] ?? ""}`}>
+          {[...tiles, ...more].map((p) => <a key={p.id} href={photoUrl(p.file)} className="shrink-0 overflow-hidden rounded-xl border border-gray-200"><img src={photoUrl(p.file, true)} alt={p.alt} loading="lazy" className="h-24 w-32 object-cover" /></a>)}
         </div>
       )}
+
+      {/* Overview strip: rating, the first few facts, verification */}
+      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[1.125rem] border border-gray-200 bg-snow px-5 py-4">
+        {b.reviewCount
+          ? <a href="#reviews" className="flex items-center gap-3"><span className="rounded-lg bg-pine-800 px-2.5 py-1.5 font-bold text-white">{b.rating.toFixed(1)} ★</span><span><b className="block text-sm text-pine-800">{word}</b><span className="text-xs text-gray-500">Based on {b.reviewCount} review{b.reviewCount > 1 ? "s" : ""}</span></span></a>
+          : <span className="flex items-center gap-3"><Stars b={b} lang={lang} /><span className="text-xs text-gray-500">No reviews yet</span></span>}
+        {amenities.slice(0, 3).map((a) => <span key={a} className="flex items-center gap-1.5 text-sm text-gray-700"><Check size={16} weight="bold" className="text-green-600" />{a}</span>)}
+        {price && <b className="font-mono text-sm font-semibold text-pine-800">{price}</b>}
+        {isVerified(b) && <span className="ml-auto flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-green-600 uppercase"><SealCheck size={16} weight="fill" />Verified {b.verifiedAt!.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", month: "short", year: "numeric" })}</span>}
+      </div>
 
       <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_380px]">
         <div className="min-w-0 space-y-14">
           <section className="space-y-3">
-            <h2 className="eyebrow">About</h2>
-            <p className="max-w-[65ch] text-base leading-relaxed text-gray-700 md:text-lg">{ds(lang, b)}</p>
+            <h2 className={H2}>About this {noun}</h2>
+            <p className="max-w-[65ch] text-base leading-relaxed text-gray-600 md:text-lg">{ds(lang, b)}</p>
           </section>
 
+          {!!amenities.length && (
+            <section className="space-y-4">
+              <h2 className={H2}>{amenityField?.label ?? "Highlights"}</h2>
+              <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">{amenities.map((a) => <li key={a} className="flex items-center gap-2.5 rounded-xl border border-gray-200 px-3.5 py-3 text-sm font-semibold text-pine-800"><Check size={16} weight="bold" className="shrink-0 text-green-600" />{a}</li>)}</ul>
+            </section>
+          )}
+
           {!!details.length && (
-            <section className="space-y-3">
-              <h2 className="eyebrow">Details</h2>
-              <dl className="grid max-w-[65ch] gap-x-8 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
-                {details.map(([k, v]) => <div key={k} className="contents"><dt className="text-gray-500">{k}</dt><dd className="text-gray-800">{v}</dd></div>)}
+            <section className="space-y-4">
+              <h2 className={H2}>Details</h2>
+              <dl className="grid max-w-[65ch] gap-x-8 gap-y-3 rounded-[1.125rem] border border-gray-200 p-5 text-sm sm:grid-cols-[max-content_1fr]">
+                {details.map(([k, v]) => <div key={k} className="contents"><dt className="text-gray-500">{k}</dt><dd className="font-semibold text-pine-800">{v}</dd></div>)}
               </dl>
             </section>
           )}
@@ -149,7 +173,7 @@ export default async function Profile({ params, searchParams }: P) {
           {/* MEDIA-04/05: nothing preloads; uploads stream from our server, links load only on tap */}
           {!!b.videos.length && (
             <section className="space-y-3">
-              <h2 className="eyebrow">{lang === "hi" ? "वीडियो" : "Videos"}</h2>
+              <h2 className={H2}>{lang === "hi" ? "वीडियो" : "Videos"}</h2>
               <div className="grid gap-4 sm:grid-cols-2">{b.videos.map((v) => v.kind === "upload"
                 ? <video key={v.id} src={videoUrl(v.ref)} poster={posterUrl(v.ref)} controls preload="none" playsInline title={v.title} className="aspect-video w-full rounded-2xl border border-gray-200/80 bg-black" />
                 : <VideoEmbed key={v.id} src={embedUrl(v.kind, v.ref)} title={v.title} site={v.kind === "youtube" ? "YouTube" : "Instagram"} />)}</div>
@@ -158,13 +182,13 @@ export default async function Profile({ params, searchParams }: P) {
 
           <section id="reviews" className="scroll-mt-24 space-y-8">
             <div className="flex items-end justify-between gap-4">
-              <h2 className="text-2xl font-semibold tracking-tight">Reviews</h2>
+              <h2 className={H2}>{noun === "stay" ? "Guest reviews" : "Traveller reviews"}</h2>
               {!!b.reviewCount && <span className="font-mono text-sm text-gray-500">{b.reviewCount} published</span>}
             </div>
             {sp.msg && <p className="notice">{sp.msg}</p>}
 
             {!!b.reviewCount && (
-              <div className="grid gap-8 rounded-[1.75rem] border border-gray-200/80 bg-white p-6 md:grid-cols-[auto_1fr_1fr] md:p-8">
+              <div className="grid gap-8 rounded-[1.125rem] border border-gray-200 bg-white p-6 md:grid-cols-[auto_1fr_1fr] md:p-8">
                 <div className="space-y-1">
                   <p className="font-mono text-5xl font-semibold tracking-tighter">{b.rating.toFixed(1)}</p>
                   <StarRow n={Math.round(b.rating)} />
@@ -173,14 +197,14 @@ export default async function Profile({ params, searchParams }: P) {
                 <div className="space-y-1.5 text-sm">
                   {dist.map(([s, n]) => (
                     <div key={s} className="flex items-center gap-3"><span className="w-3 font-mono text-gray-500">{s}</span>
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-amber-400" style={{ width: `${(n / b.reviewCount) * 100}%` }} /></div>
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-orange-500" style={{ width: `${(n / b.reviewCount) * 100}%` }} /></div>
                       <span className="w-5 text-right font-mono text-gray-500">{n}</span></div>
                   ))}
                 </div>
                 {!!aspectAvg.length && <dl className="space-y-2.5 text-sm">
                   {aspectAvg.map(([a, avg]) => (
                     <div key={a}><div className="flex justify-between"><dt className="text-gray-600">{a}</dt><dd className="font-mono">{avg.toFixed(1)}</dd></div>
-                      <div className="mt-1 h-1 rounded-full bg-gray-100"><div className="h-full rounded-full bg-pine-600" style={{ width: `${(avg / 5) * 100}%` }} /></div></div>
+                      <div className="mt-1 h-1 rounded-full bg-gray-100"><div className="h-full rounded-full bg-green-600" style={{ width: `${(avg / 5) * 100}%` }} /></div></div>
                   ))}
                 </dl>}
               </div>
@@ -198,7 +222,7 @@ export default async function Profile({ params, searchParams }: P) {
                   </div>
                   <p className="max-w-[65ch] leading-relaxed text-gray-700">{r.text}</p>
                   {r.photos && <div className="flex gap-2">{r.photos.split(",").map((f) => <a key={f} href={photoUrl(f)} className="overflow-hidden rounded-xl"><img src={photoUrl(f, true)} alt={`Photo from ${r.user.name ?? "a traveller"}'s review of ${b.name}`} loading="lazy" className="h-20 w-24 object-cover" /></a>)}</div>}
-                  {r.reply && <div className="ml-1 max-w-[60ch] rounded-2xl border-l-2 border-pine-600 bg-pine-50/60 px-4 py-3 text-sm text-gray-700"><p className="mb-1 text-xs font-semibold text-pine-800">Reply from the owner</p>{r.reply}</div>}
+                  {r.reply && <div className="ml-1 max-w-[60ch] rounded-2xl border border-pine-100 bg-pine-50 px-4 py-3 text-sm text-gray-700"><p className="mb-1 text-xs font-semibold text-pine-800">Reply from the owner</p>{r.reply}</div>}
                   {isOwner ? (
                     <form action={replyToReview} className="flex max-w-xl gap-2"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="slug" value={b.slug} />
                       <label htmlFor={`reply-${r.id}`} className="sr-only">Public reply</label>
@@ -209,10 +233,10 @@ export default async function Profile({ params, searchParams }: P) {
                 </article>
               ))}
             </div>
-            {!b.reviews.length && <div className="rounded-[1.75rem] border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">No reviews yet. Stayed or travelled with {b.name}? Be the first to say how it went.</div>}
+            {!b.reviews.length && <div className="rounded-[1.125rem] border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">No reviews yet. Stayed or travelled with {b.name}? Be the first to say how it went.</div>}
 
             {!isTeam && (
-              <form action={submitReview} className="space-y-6 rounded-[1.75rem] border border-gray-200/80 bg-white p-6 md:p-8">
+              <form action={submitReview} className="space-y-6 rounded-[1.125rem] border border-gray-200 bg-white p-6 md:p-8">
                 <div className="space-y-1">
                   <h3 className="text-lg font-semibold tracking-tight">{mine ? "Edit your review" : "Write a review"}</h3>
                   {mine?.status === "pending" && <p className="text-sm text-amber-700">Your review is waiting for a quick check.</p>}
@@ -248,6 +272,23 @@ export default async function Profile({ params, searchParams }: P) {
                 <button className="btn-primary">{user ? "Submit review" : "Sign in to review"}</button>
               </form>
             )}
+          </section>
+
+          <section className="space-y-4">
+            <h2 className={H2}>{hostWord}</h2>
+            <div className="flex flex-wrap items-center gap-4 rounded-[1.125rem] border border-gray-200 p-5">
+              <span className="grid size-12 shrink-0 place-items-center rounded-full bg-pine-100 text-lg font-bold text-pine-800">{b.ownerName.slice(0, 1).toUpperCase()}</span>
+              <div className="min-w-0 flex-1"><p className="font-bold text-pine-800">{b.ownerName}</p><p className="text-sm text-gray-500">Owner of {nm(lang, b)} · replies to enquiries on WhatsApp</p></div>
+              <a href="#enquire" className="btn-ghost h-10">Send an enquiry</a>
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <h2 className={H2}>Location</h2>
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[1.125rem] border border-gray-200 bg-snow p-5">
+              <p className="flex items-start gap-2 text-gray-700"><MapPin size={20} className="mt-0.5 shrink-0 text-orange-600" /><span><b className="block text-pine-800">{b.locality ? `${nm(lang, b.locality)}, ` : ""}{nm(lang, b.destination)}</b>{b.address}</span></p>
+              <a href={map} target="_blank" rel="noopener" data-track="directions_click" data-bid={b.id} className="btn-ghost h-10"><NavigationArrow size={16} />Get directions</a>
+            </div>
           </section>
         </div>
 
