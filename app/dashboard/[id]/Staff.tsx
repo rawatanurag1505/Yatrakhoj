@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { currentUser, PERMS } from "@/lib/session";
 import { PERM_LABEL as LABEL, removeStaff as remove, setStaff } from "@/lib/staff";
 
-const back = (id: number, msg: string): never => redirect(`/dashboard/${id}?msg=${encodeURIComponent(msg)}#staff`);
+const back = (id: number, msg: string): never => redirect(`/dashboard/${id}?s=profile&msg=${encodeURIComponent(msg)}#staff`);
 
 // owner-only, and the rules live in lib/staff.ts (the app API shares them)
 async function addStaff(fd: FormData) {

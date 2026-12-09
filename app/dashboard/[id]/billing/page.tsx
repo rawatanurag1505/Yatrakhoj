@@ -35,7 +35,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
   const daysLeft = exp ? Math.ceil((exp.getTime() - now) / 86400_000) : 0;
 
   return (
-    <main className="shell max-w-5xl space-y-10 py-10">
+    <div className="max-w-5xl space-y-10 py-10">
       <div className="space-y-3">
         <Link href={`/dashboard/${b.id}`} className="text-sm text-gray-500 hover:text-ink">← {b.name}</Link>
         <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">Plan & billing</h1>
@@ -116,6 +116,6 @@ export default async function Billing({ params, searchParams }: { params: Promis
         </table></div>
         {!b.payments.length && <p className="text-sm text-gray-500">No payments yet.</p>}
       </section>
-    </main>
+    </div>
   );
 }

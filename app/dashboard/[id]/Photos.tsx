@@ -6,7 +6,7 @@ import { currentUser } from "@/lib/session";
 
 // The rules live in lib/media.ts (the app API shares them); each action there re-loads the business through ownBusinesses() (RBAC-04)
 const myBusiness = async (id: number) => { const user = await currentUser(); return user && mediaOf(user, id); };
-const back = (id: number, msg = ""): never => redirect(`/dashboard/${id}${msg ? `?msg=${encodeURIComponent(msg)}` : ""}#photos`);
+const back = (id: number, msg = ""): never => redirect(`/dashboard/${id}?s=media${msg ? `&msg=${encodeURIComponent(msg)}` : ""}#photos`);
 const done = (id: number, r: { ok: boolean; message: string; notFound?: boolean }): never => { revalidatePath(`/dashboard/${id}`); return back(id, r.notFound ? "" : r.message); };
 
 async function upload(fd: FormData) {

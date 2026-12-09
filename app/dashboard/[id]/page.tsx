@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowSquareOut, CaretDown, CreditCard, Question } from "@phosphor-icons/react/dist/ssr";
+import { ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
 import StatusPill from "@/components/StatusPill";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -35,7 +35,7 @@ async function saveNote(fd: FormData) {
   await updateLead(user, Number(fd.get("id")), fd.get("clear") ? { followUpAt: null } : { note: String(fd.get("note") ?? ""), followUpAt: istInput(String(fd.get("at") ?? "")) });
   revalidatePath(`/dashboard/${fd.get("bid")}`);
 }
-export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string }> }) {
+export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string; s?: string }> }) {
   const id = Number((await params).id);
   const user = await requireUser(`/dashboard/${id}`);
   const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true } }, category: true } });
@@ -48,54 +48,22 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   // SOC-04: a connected account whose access stopped working is flagged at the top until it is reconnected
   const dead = can.has("staff") ? await db.socialAccount.findMany({ where: { businessId: b.id, status: "expired" }, select: { name: true } }) : [];
   const period: Period = p && p in PERIODS ? (p as Period) : "30d";
-  // DASH-11: the user's other businesses (same list as My businesses, so admins don't get every listing)
-  const mine = await db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+  // the screen: home (default), leads, media or profile; the layout's sidebar links to each
+  const { s: screen = "home" } = await searchParams, at = (n: string) => screen === n;
   return (
-    <main className="shell max-w-7xl gap-8 py-10 lg:grid lg:grid-cols-[230px_minmax(0,1fr)]">
-      <aside className="mb-6 lg:sticky lg:top-28 lg:mb-0 lg:self-start">
-        <p className="mb-2 text-[10px] font-extrabold tracking-[0.15em] text-gray-500 uppercase max-lg:hidden">Workspace</p>
-        <nav aria-label="Business sections" className="flex gap-1 overflow-x-auto rounded-2xl bg-pine-800 p-2 text-sm text-pine-100 lg:grid lg:overflow-visible lg:p-3">
-        <a href="#analytics" className="rounded-lg px-3 py-2.5 whitespace-nowrap hover:bg-white/10 hover:text-white">Performance</a>
-        {can.has("staff") && <a href="#campaigns" className="rounded-lg px-3 py-2.5 whitespace-nowrap hover:bg-white/10 hover:text-white">Campaigns</a>}
-        {([["enquiries", "#leads", `Leads (${enquiries.length})`], ["photos", "#photos", "Photos"], ["photos", "#videos", "Videos"], ["staff", "#details", "Details"], ["staff", "#verification", "Verification"], ["staff", "#social", "Social"], ["staff", "#staff", "Staff"]] as const).filter(([p]) => can.has(p)).map(([, h, l]) => (
-          <a key={h} href={h} className="rounded-lg px-3 py-2.5 whitespace-nowrap hover:bg-white/10 hover:text-white">{l}</a>
-        ))}
-        {can.has("reviews") && <a href={`/business/${b.slug}#reviews`} className="rounded-lg px-3 py-2.5 whitespace-nowrap hover:bg-white/10 hover:text-white">Reply to reviews</a>}
-      </nav>
-      </aside>
-      <div className="min-w-0 space-y-12">
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-ink"><ArrowLeft size={14} />My businesses</Link>
-          {mine.length > 1 && (
-            <details className="relative [&[open]>summary_svg]:rotate-180">
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm hover:border-gray-400 [&::-webkit-details-marker]:hidden">Switch business<CaretDown size={12} className="text-gray-500 transition-transform" /></summary>
-              <div className="panel absolute right-0 z-10 mt-2 max-h-80 w-64 overflow-y-auto p-1.5 text-sm">
-                {mine.map((m) => <Link key={m.id} href={`/dashboard/${m.id}`} aria-current={m.id === b.id ? "page" : undefined} className={`block truncate rounded-xl px-3 py-2 hover:bg-gray-100 ${m.id === b.id ? "font-semibold text-pine-800" : ""}`}>{m.name}</Link>)}
-              </div>
-            </details>
-          )}
+    <div className="space-y-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{{ home: "Home", leads: "Leads & enquiries", media: "Photos & videos", profile: "Business profile" }[screen as "home"] ?? "Home"}</h1>
+          <div className="flex flex-wrap items-center gap-2 text-sm"><StatusPill status={b.status} /></div>
         </div>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-2">
-            <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{b.name}</h1>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <StatusPill status={b.status} />
-              <span className="rounded-full bg-gray-100 px-2.5 py-0.5 capitalize">{b.plan} plan{b.planExpiresAt && <span className="text-gray-500"> · until {b.planExpiresAt.toLocaleDateString("en-IN")}</span>}</span>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {b.status === "approved" && <Link href={`/business/${b.slug}`} className="btn-ghost h-10"><ArrowSquareOut size={16} />Public page</Link>}
-            <Link href="/help" className="btn-ghost h-10"><Question size={16} />Help</Link>
-            {can.has("staff") && <Link href={`/dashboard/${b.id}/billing`} className="btn-primary h-10"><CreditCard size={16} />Plan & billing</Link>}
-          </div>
-        </div>
+        {b.status === "approved" && <Link href={`/business/${b.slug}`} className="btn-ghost h-10"><ArrowSquareOut size={16} />Public page</Link>}
       </div>
       {msg && <p className="notice">{msg}</p>}
-      {dead.length > 0 && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{dead.map((d) => d.name).join(", ")} stopped working. <a href="#social" className="font-medium underline">Reconnect</a> to keep posting from YatraKhoj.</p>}
-      <Analytics b={b} period={period} advanced={b.plan === "premium" || user.isAdmin} />
-      {can.has("staff") && <Campaigns b={b} period={period} isAdmin={user.isAdmin} />}
-      {can.has("enquiries") && (
+      {dead.length > 0 && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{dead.map((d) => d.name).join(", ")} stopped working. <a href="?s=profile#social" className="font-medium underline">Reconnect</a> to keep posting from YatraKhoj.</p>}
+      {at("home") && <Analytics b={b} period={period} advanced={b.plan === "premium" || user.isAdmin} />}
+      {at("home") && can.has("staff") && <Campaigns b={b} period={period} isAdmin={user.isAdmin} />}
+      {at("leads") && can.has("enquiries") && (
         <section id="leads" className="scroll-mt-24 space-y-4">
           <div className="flex items-end justify-between"><h2 className="text-xl font-semibold tracking-tight">Lead inbox</h2>
             <span className="font-mono text-xs text-gray-500">{enquiries.filter((e) => e.status === "new").length} new</span></div>
@@ -142,15 +110,14 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
           ) : <p className="rounded-[1.5rem] border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">No enquiries yet. When a traveller taps “Enquire on WhatsApp” on your page, it shows up here so you can track it.</p>}
         </section>
       )}
-      {can.has("photos") && <Photos id={b.id} />}
-      {can.has("photos") && <Videos id={b.id} />}
-      {can.has("staff") && <Verification b={b} />}
-      {can.has("staff") && <Social b={b} />}
-      {can.has("staff") && <Details b={b} />}
-      {can.has("staff") && <Units b={b} />}
-      {can.has("staff") && <Locality b={b} />}
-      {can.has("staff") && <Staff id={b.id} />}
-      </div>
-    </main>
+      {at("media") && can.has("photos") && <Photos id={b.id} />}
+      {at("media") && can.has("photos") && <Videos id={b.id} />}
+      {at("profile") && can.has("staff") && <Verification b={b} />}
+      {at("profile") && can.has("staff") && <Social b={b} />}
+      {at("profile") && can.has("staff") && <Details b={b} />}
+      {at("profile") && can.has("staff") && <Units b={b} />}
+      {at("profile") && can.has("staff") && <Locality b={b} />}
+      {at("profile") && can.has("staff") && <Staff id={b.id} />}
+    </div>
   );
 }

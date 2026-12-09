@@ -9,7 +9,7 @@ async function save(fd: FormData) {
   const bid = Number(fd.get("bid"));
   if (!(await owned(bid))) return;
   const ok = await setLocality(bid, Number(fd.get("localityId")) || null);
-  redirect(`/dashboard/${bid}?msg=${ok ? "Locality saved." : "Pick a locality from the list."}#locality`);
+  redirect(`/dashboard/${bid}?s=profile&msg=${ok ? "Locality saved." : "Pick a locality from the list."}#locality`);
 }
 
 export default async function Locality({ b }: { b: { id: number; destinationId: number; localityId: number | null } }) {

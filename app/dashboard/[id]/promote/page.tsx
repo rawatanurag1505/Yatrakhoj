@@ -99,9 +99,9 @@ export default async function Promote({ params, searchParams }: { params: Promis
     </div>
   );
   if (!canPromote(b.plan, user.isAdmin)) return (
-    <main className="shell max-w-3xl space-y-6 py-10">{head("Promote my business", "Ready-to-post creatives with your logo, offer and WhatsApp button.")}
+    <div className="max-w-3xl space-y-6 py-10">{head("Promote my business", "Ready-to-post creatives with your logo, offer and WhatsApp button.")}
       <p className="flex items-center gap-2 rounded-[1.25rem] border border-dashed border-gray-300 p-5 text-sm text-gray-600"><LockSimple size={18} />Available on the Business and Premium plans. <Link href={`/dashboard/${b.id}/billing`} className="font-medium text-pine-700 underline">Upgrade</Link></p>
-    </main>
+    </div>
   );
   const quota = CREATIVE_QUOTA[b.plan] ?? 0, used = await quotaUsed(b.id);
   const usage = user.isAdmin ? "Admin: no monthly limit" : `${used} of ${quota} creatives used this month`;
@@ -114,7 +114,7 @@ export default async function Promote({ params, searchParams }: { params: Promis
       db.campaign.findMany({ where: { businessId: b.id, templateId: { not: null } }, orderBy: { createdAt: "desc" }, take: 24 }),
     ]);
     return (
-      <main className="shell max-w-5xl space-y-10 py-10">
+      <div className="max-w-5xl space-y-10 py-10">
         {head("Promote my business", `Pick a template, add your offer and download a post for Instagram, Facebook or WhatsApp. ${usage}.`)}
         <section className="space-y-4"><h2 className="text-xl font-semibold tracking-tight">1. Choose a template</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -144,7 +144,7 @@ export default async function Promote({ params, searchParams }: { params: Promis
           </section>
         )}
         <PromoRequests b={b} creatives={history} />
-      </main>
+      </div>
     );
   }
 
@@ -153,7 +153,7 @@ export default async function Promote({ params, searchParams }: { params: Promis
 
   // Step 2-4: photo, offer, CTA with a live preview (PROMO-04, PROMO-07)
   if (c.status === "draft") return (
-    <main className="shell max-w-6xl space-y-8 py-10">
+    <div className="max-w-6xl space-y-8 py-10">
       {head(c.template!.name, `Fill in your offer, check the preview, then generate. ${usage}.`)}
       <div className="grid gap-8 lg:grid-cols-[1fr_440px]">
         <form action={save} className="space-y-6">
@@ -168,7 +168,7 @@ export default async function Promote({ params, searchParams }: { params: Promis
                   <img src={photoUrl(p.file, true)} alt={p.alt} className="aspect-[4/3] w-full object-cover" /></label>
               ))}
             </div>
-            <p className="hint">New photos go in through <Link href={`/dashboard/${b.id}#photos`} className="underline">Photos</Link> on your dashboard.</p>
+            <p className="hint">New photos go in through <Link href={`/dashboard/${b.id}?s=media#photos`} className="underline">Photos</Link> on your dashboard.</p>
           </fieldset>
           <div className="field"><label htmlFor="logo" className="label">Logo {b.logo && <span className="text-gray-400">(uploaded, choose a file to replace it)</span>}</label>
             <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp" className="input" />
@@ -200,14 +200,14 @@ export default async function Promote({ params, searchParams }: { params: Promis
           <p className="hint">Change anything and press “Save and preview” to see it here. Your progress is kept.</p>
         </aside>
       </div>
-    </main>
+    </div>
   );
 
   // Step 5: downloads, caption and tracking link (PROMO-06, PROMO-08, PROMO-09)
   const url = `${SITE}/go/${c.code}`, cap = caption(b, i, url);
   const accounts = c.status === "active" ? await db.socialAccount.findMany({ where: { businessId: b.id, platform: { not: "youtube" } } }) : [];
   return (
-    <main className="shell max-w-6xl space-y-8 py-10">
+    <div className="max-w-6xl space-y-8 py-10">
       {head(c.name, c.status === "removed" ? "This creative was taken down by YatraKhoj and can't be downloaded." : "Download a size, copy the caption, and post it. Every tap on the link shows up under Campaign links on your dashboard.")}
       {c.status !== "removed" && <>
         <div className="grid gap-5 md:grid-cols-[1fr_0.56fr_1fr] md:items-start">
@@ -236,12 +236,12 @@ export default async function Promote({ params, searchParams }: { params: Promis
             return (
               <form key={a.id} action={post}><input type="hidden" name="bid" value={b.id} /><input type="hidden" name="cid" value={c.id} /><input type="hidden" name="aid" value={a.id} />
                 <button disabled={!!why} title={why ?? undefined} className="btn-primary h-10 disabled:opacity-50"><ShareNetwork size={16} />Post feed image to {a.name}</button></form>);
-          })}</div> : <p className="text-sm text-gray-600">Connect Facebook or Instagram under <Link href={`/dashboard/${b.id}#social`} className="underline">Social accounts</Link> to post from here.</p>}
+          })}</div> : <p className="text-sm text-gray-600">Connect Facebook or Instagram under <Link href={`/dashboard/${b.id}?s=profile#social`} className="underline">Social accounts</Link> to post from here.</p>}
           {accounts.some((a) => a.status !== "ok" || !canPublish(a.platform as Platform)) && <p className="hint">Until then, download a size above and post it yourself with the caption.</p>}
         </section>
       )}
       <form action={start} className="border-t border-gray-200 pt-5"><input type="hidden" name="bid" value={b.id} /><input type="hidden" name="from" value={c.id} />
         <button className="btn-ghost h-10"><ArrowsClockwise size={16} />Make another like this</button></form>
-    </main>
+    </div>
   );
 }

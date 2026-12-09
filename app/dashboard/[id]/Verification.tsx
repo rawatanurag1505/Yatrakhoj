@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { docsReady, isVerified, MAX_BYTES, PREMISES, removeDoc, requiredDocs, sniff, storeDoc } from "@/lib/verification";
 import { owned } from "./Social";
 
-const back = (bid: number, msg: string): never => redirect(`/dashboard/${bid}?msg=${encodeURIComponent(msg)}#verification`);
+const back = (bid: number, msg: string): never => redirect(`/dashboard/${bid}?s=profile&msg=${encodeURIComponent(msg)}#verification`);
 const day = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
 
 // VER-05/06: the owner uploads each required document (and optionally a geo-tagged premises photo).

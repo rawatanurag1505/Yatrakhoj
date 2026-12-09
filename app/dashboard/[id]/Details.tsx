@@ -10,7 +10,7 @@ async function save(fd: FormData) {
   const bid = Number(fd.get("bid"));
   if (!(await owned(bid))) return;
   const r = await saveDetails(bid, (k) => String(fd.get(k) ?? "").trim(), (k) => fd.getAll(k).map(String));
-  redirect(`/dashboard/${bid}?msg=${encodeURIComponent(r.message)}#details`);
+  redirect(`/dashboard/${bid}?s=profile&msg=${encodeURIComponent(r.message)}#details`);
 }
 
 export default function Details({ b }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; category: { groupName: string } } }) {

@@ -21,5 +21,5 @@ export async function GET(req: Request) {
     await audit(user!.id, "social.connect", `business:${b.id}`, `${st.platform} · ${a.name}`);
     msg = `Connected ${PLATFORMS[st.platform].label}: ${a.name}.`;
   } catch (e) { msg = `Couldn't connect ${PLATFORMS[st.platform].label}: ${(e as Error).message}`; }
-  redirect(`/dashboard/${b.id}?msg=${encodeURIComponent(msg)}#social`);
+  redirect(`/dashboard/${b.id}?s=profile&msg=${encodeURIComponent(msg)}#social`);
 }

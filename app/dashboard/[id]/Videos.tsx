@@ -6,7 +6,7 @@ import { posterUrl, VIDEO_LIMIT } from "@/lib/videos";
 
 // Same split as Photos: the rules live in lib/media.ts
 const myBusiness = async (id: number) => { const user = await currentUser(); return user && mediaOf(user, id); };
-const back = (id: number, msg = ""): never => redirect(`/dashboard/${id}${msg ? `?msg=${encodeURIComponent(msg)}` : ""}#videos`);
+const back = (id: number, msg = ""): never => redirect(`/dashboard/${id}?s=media${msg ? `&msg=${encodeURIComponent(msg)}` : ""}#videos`);
 const done = (id: number, r: { ok: boolean; message: string; notFound?: boolean }): never => { revalidatePath(`/dashboard/${id}`); return back(id, r.notFound ? "" : r.message); };
 
 async function addLink(fd: FormData) {

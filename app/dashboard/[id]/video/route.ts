@@ -5,7 +5,7 @@ import { currentUser } from "@/lib/session";
 // MEDIA-05: a plain form post, not a server action, so the 100 MB body limit applies here only
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
-  const back = (msg: string) => new Response(null, { status: 303, headers: { Location: `/dashboard/${id}?msg=${encodeURIComponent(msg)}#videos` } });
+  const back = (msg: string) => new Response(null, { status: 303, headers: { Location: `/dashboard/${id}?s=media&msg=${encodeURIComponent(msg)}#videos` } });
   // server actions check Origin themselves; a route handler has to (the session cookie is also SameSite=Lax)
   const origin = req.headers.get("origin");
   if (!origin || new URL(origin).host !== req.headers.get("host")) return new Response("Forbidden", { status: 403 });
