@@ -172,7 +172,7 @@ export default async function Home() {
                 return <li key={i} className="flex gap-3"><I size={22} className="mt-0.5 shrink-0 text-pine-300" /><span className="leading-relaxed">{t as string}</span></li>;
               })}
             </ol>
-            <Link href="/register" className="btn-primary h-12 px-6">{T("List your business")} <ArrowRight size={16} /></Link>
+            <div className="flex flex-wrap gap-3"><Link href="/register" className="btn-primary h-12 px-6">{T("List your business")} <ArrowRight size={16} /></Link><Link href="/for-business#pricing" className="btn h-12 border border-white/40 px-6 text-white hover:bg-white/10">{T("Plans & pricing")}</Link></div>
           </div>
         </div>
       </section>

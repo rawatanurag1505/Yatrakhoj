@@ -96,6 +96,7 @@ async function Footer({ lang }: { lang: Lang }) {
           <p className={h}>{T("For businesses")}</p>
           <Link href="/blog" className={a}>{T("Travel guides")}</Link>
           <Link href="/register" className={a}>{T("List your business")}</Link>
+          <Link href="/for-business#pricing" className={a}>{T("Plans & pricing")}</Link>
           <Link href="/dashboard" className={a}>{T("Owner dashboard")}</Link>
           <Link href="/help" className={a}>{T("Help for owners")}</Link>
         </div>
