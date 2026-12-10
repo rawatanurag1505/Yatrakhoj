@@ -11,7 +11,7 @@ const t = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? "").trim
 
 async function add(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), name = t(fd, "name", 60), slug = slugify(name), groupName = t(fd, "group", 20);
+  const admin = await requireAdmin("categories"), name = t(fd, "name", 60), slug = slugify(name), groupName = t(fd, "group", 20);
   if (!slug || !GROUPS.includes(groupName)) back("Give the category a name and choose a group.");
   if (await db.category.findUnique({ where: { slug } })) back(`There is already a category called ${name}.`);
   const c = await db.category.create({ data: { name, slug, groupName, nameHi: t(fd, "nameHi", 60) || null } });
@@ -22,7 +22,7 @@ async function add(fd: FormData) {
 // The slug stays, so existing links keep working
 async function rename(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), name = t(fd, "name", 60);
+  const admin = await requireAdmin("categories"), id = Number(fd.get("id")), name = t(fd, "name", 60);
   if (!name) back("A category needs a name.");
   await db.category.update({ where: { id }, data: { name, nameHi: t(fd, "nameHi", 60) || null } });
   await audit(admin.id, "category.rename", `category:${id}`, name);
@@ -31,14 +31,14 @@ async function rename(fd: FormData) {
 
 async function toggle(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), active = fd.get("active") === "1";
+  const admin = await requireAdmin("categories"), id = Number(fd.get("id")), active = fd.get("active") === "1";
   const c = await db.category.update({ where: { id }, data: { active } });
   await audit(admin.id, active ? "category.enable" : "category.disable", `category:${id}`, c.name);
   back(`${c.name} ${active ? "is on again" : "is switched off"}.`);
 }
 
 export default async function Categories({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("categories");
   const { msg } = await searchParams, list = await db.category.findMany({ orderBy: [{ groupName: "asc" }, { name: "asc" }], include: { _count: { select: { businesses: true } } } });
   return (
     <main className="space-y-6">

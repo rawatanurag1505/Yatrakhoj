@@ -12,7 +12,7 @@ const date = (v: FormDataEntryValue | null, end = false) => (/^\d{4}-\d{2}-\d{2}
 // PROMO-03: create or edit (same form), duplicate, enable/disable, schedule
 async function save(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")) || 0, s = (k: string) => String(fd.get(k) ?? "").trim();
+  const admin = await requireAdmin("templates"), id = Number(fd.get("id")) || 0, s = (k: string) => String(fd.get(k) ?? "").trim();
   const data = {
     name: s("name").slice(0, 60), eyebrow: s("eyebrow").toUpperCase().slice(0, 30), headline: s("headline").slice(0, 60), category: s("category") || null,
     accent: /^#[0-9a-f]{6}$/i.test(s("accent")) ? s("accent") : "#1f4e46", minPlan: s("minPlan") === "premium" ? "premium" : "business",
@@ -25,7 +25,7 @@ async function save(fd: FormData) {
 }
 async function duplicate(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), t = await db.template.findUnique({ where: { id: Number(fd.get("id")) } });
+  const admin = await requireAdmin("templates"), t = await db.template.findUnique({ where: { id: Number(fd.get("id")) } });
   if (!t) return;
   const { id: _, createdAt: __, ...rest } = t; // eslint-disable-line @typescript-eslint/no-unused-vars
   const n = await db.template.create({ data: { ...rest, name: `${t.name} (copy)`.slice(0, 60), enabled: false } });
@@ -34,7 +34,7 @@ async function duplicate(fd: FormData) {
 }
 async function toggle(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), t = await db.template.findUnique({ where: { id: Number(fd.get("id")) } });
+  const admin = await requireAdmin("templates"), t = await db.template.findUnique({ where: { id: Number(fd.get("id")) } });
   if (!t) return;
   await db.template.update({ where: { id: t.id }, data: { enabled: !t.enabled } });
   await audit(admin.id, t.enabled ? "template.disable" : "template.enable", `template:${t.id}`);
@@ -43,7 +43,7 @@ async function toggle(fd: FormData) {
 // PROMO-11: take down a creative; its images stop rendering and its link stops tracking. Owners can't undo it.
 async function takeDown(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), why = reason(fd);
+  const admin = await requireAdmin("templates"), id = Number(fd.get("id")), why = reason(fd);
   if (!why) return;
   await db.campaign.updateMany({ where: { id, templateId: { not: null } }, data: { status: "removed" } });
   await audit(admin.id, "creative.takedown", `campaign:${id}`, why);
@@ -69,7 +69,7 @@ function Fields({ t, cats }: { t?: Awaited<ReturnType<typeof db.template.findFir
 }
 
 export default async function Templates() {
-  await requireAdmin();
+  await requireAdmin("templates");
   const [templates, cats, creatives] = await Promise.all([
     db.template.findMany({ orderBy: { id: "asc" }, include: { _count: { select: { campaigns: { where: { status: { not: "draft" } } } } } } }),
     db.category.findMany({ select: { slug: true, name: true } }),

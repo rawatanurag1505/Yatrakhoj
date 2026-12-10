@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const ist = (d: Date | null) => (d ? istDay(d) : "");
 
 export default async function Editor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("posts");
   const [{ id }, sp, dests] = await Promise.all([params, searchParams, db.destination.findMany({ orderBy: { name: "asc" } })]);
   const p = id === "new" ? null : await db.post.findUnique({ where: { id: Number(id) || 0 }, include: { translation: true, translationOf: true, revisions: { orderBy: { at: "desc" }, take: 20 } } });
   if (id !== "new" && !p) notFound();

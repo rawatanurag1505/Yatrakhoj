@@ -37,7 +37,7 @@ async function Header({ lang }: { lang: Lang }) {
           {u ? <>
             <Link href="/dashboard" className={`${link} hidden sm:block`}>{T("My businesses")}</Link>
             {(u.isSales || u.isAdmin) && <Link href="/sales" className={`${link} hidden sm:block`}>{T("Sales")}</Link>}
-            {u.isAdmin && <Link href="/admin" className={`${link} hidden sm:block`}>{T("Admin")}</Link>}
+            {(u.isAdmin || u.adminRole) && <Link href="/admin" className={`${link} hidden sm:block`}>{T("Admin")}</Link>}
             <details className="relative [&[open]>summary_svg]:rotate-180">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-gray-300 bg-white py-1 pr-3 pl-1 hover:border-pine-800 [&::-webkit-details-marker]:hidden">
                 <span className="grid size-7 place-items-center overflow-hidden rounded-lg bg-pine-100 font-mono text-[11px] font-semibold text-pine-800">{u.photo ? <img src={photoUrl(u.photo, true)} alt="" className="size-full object-cover" /> : u.name ? u.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : u.mobile.slice(-2)}</span>
@@ -45,7 +45,7 @@ async function Header({ lang }: { lang: Lang }) {
                 <CaretDown size={12} className="text-gray-500 transition-transform" />
               </summary>
               <div className="panel absolute right-0 mt-2 w-56 overflow-hidden p-1.5 text-sm">
-                {[["/dashboard", "My businesses"], ...(u.isSales || u.isAdmin ? [["/sales", "Sales"]] : []), ...(u.isAdmin ? [["/admin", "Admin"]] : [])].map(([h, l]) => (
+                {[["/dashboard", "My businesses"], ...(u.isSales || u.isAdmin ? [["/sales", "Sales"]] : []), ...(u.isAdmin || u.adminRole ? [["/admin", "Admin"]] : [])].map(([h, l]) => (
                   <Link key={h} href={h} className="block rounded-lg px-3 py-2 hover:bg-gray-100 sm:hidden">{l}</Link>
                 ))}
                 <Link href="/account" className="block rounded-lg px-3 py-2 hover:bg-gray-100">{T("My account")}</Link>

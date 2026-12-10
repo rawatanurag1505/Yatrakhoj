@@ -14,7 +14,7 @@ const back = (msg: string) => redirect(`/admin/payments?msg=${encodeURIComponent
 // PAY-01: prices are admin-editable; existing payments keep the amount they were quoted
 async function setPrice(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), key = String(fd.get("key")), rupee = Number(fd.get("price")), months = Number(fd.get("months"));
+  const admin = await requireAdmin("payments"), key = String(fd.get("key")), rupee = Number(fd.get("price")), months = Number(fd.get("months"));
   if (!(rupee >= 0) || !Number.isInteger(months) || months < 1 || months > 36) return back("Enter a price of 0 or more and 1 to 36 months.");
   const before = await db.plan.findUnique({ where: { key } });
   if (!before || key === "free") return;
@@ -26,7 +26,7 @@ async function setPrice(fd: FormData) {
 // PAY-12: offline payments recorded by sales are activated only after an admin approves them
 async function review(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), ok = fd.get("ok") === "1", why = reason(fd);
+  const admin = await requireAdmin("payments"), id = Number(fd.get("id")), ok = fd.get("ok") === "1", why = reason(fd);
   if (ok) {
     if (!(await activate(id, { approvedById: admin.id }))) return back("That payment was already handled.");
     await audit(admin.id, "payment.approve", `payment:${id}`, why || undefined);
@@ -40,7 +40,7 @@ async function review(fd: FormData) {
 
 async function doRefund(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), amount = Math.round(Number(fd.get("amount")) * 100), why = reason(fd);
+  const admin = await requireAdmin("payments"), id = Number(fd.get("id")), amount = Math.round(Number(fd.get("amount")) * 100), why = reason(fd);
   if (!why) return;
   try { await refund(id, amount); } catch (e) { return back((e as Error).message); }
   await audit(admin.id, "payment.refund", `payment:${id}`, `${rupees(amount)}: ${why}`);
@@ -48,7 +48,7 @@ async function doRefund(fd: FormData) {
 }
 
 export default async function Payments({ searchParams }: { searchParams: Promise<{ status?: string; msg?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("payments");
   const sp = await searchParams, status = STATUSES.includes(sp.status ?? "") ? sp.status : undefined;
   const [plans, list] = await Promise.all([
     db.plan.findMany({ orderBy: { sort: "asc" } }),

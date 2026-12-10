@@ -8,7 +8,7 @@ const day = (v: FormDataEntryValue | null) => (/^\d{4}-\d{2}-\d{2}$/.test(String
 
 // create (no id) or edit; returns to the editor so the admin sees what was saved
 export async function save(f: FormData) {
-  const admin = await requireAdmin(), id = Number(f.get("id")) || null, s = (k: string) => String(f.get(k) ?? "");
+  const admin = await requireAdmin("posts"), id = Number(f.get("id")) || null, s = (k: string) => String(f.get(k) ?? "");
   const post = await savePost(id, {
     title: s("title"), slug: s("slug") || s("title"), excerpt: s("excerpt"), body: s("body"),
     destinationId: Number(f.get("destinationId")) || null, status: s("status") === "published" ? "published" : "draft", publishedAt: day(f.get("publishedAt")),
@@ -19,21 +19,21 @@ export async function save(f: FormData) {
 }
 
 export async function hindi(f: FormData) {
-  const admin = await requireAdmin(), p = await startHindi(Number(f.get("id")), admin.id);
+  const admin = await requireAdmin("posts"), p = await startHindi(Number(f.get("id")), admin.id);
   if (!p) redirect(`/admin/posts/${Number(f.get("id"))}?err=Already+has+a+Hindi+version`);
   await audit(admin.id, "post.hindi", `post:${p.id}`, p.title);
   redirect(`/admin/posts/${p.id}`);
 }
 
 export async function restore(f: FormData) {
-  const admin = await requireAdmin(), p = await restoreRevision(Number(f.get("revisionId")), admin.id);
+  const admin = await requireAdmin("posts"), p = await restoreRevision(Number(f.get("revisionId")), admin.id);
   if (!p) redirect("/admin/posts");
   await audit(admin.id, "post.restore", `post:${p.id}`, `revision ${f.get("revisionId")}`);
   redirect(`/admin/posts/${p.id}`);
 }
 
 export async function remove(f: FormData) {
-  const admin = await requireAdmin(), id = Number(f.get("id"));
+  const admin = await requireAdmin("posts"), id = Number(f.get("id"));
   const p = await db.post.findUnique({ where: { id }, include: { translation: true } });
   if (!p) redirect("/admin/posts");
   if (!reason(f)) redirect(`/admin/posts/${id}?err=Say+why`);

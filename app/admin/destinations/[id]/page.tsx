@@ -19,7 +19,7 @@ const AREAS: [string, string, string, string][] = [
 
 async function save(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), d = await db.destination.findUnique({ where: { id } });
+  const admin = await requireAdmin("destinations"), id = Number(fd.get("id")), d = await db.destination.findUnique({ where: { id } });
   if (!d) return;
   const t = (k: string, max: number) => String(fd.get(k) ?? "").trim().slice(0, max);
   const overview = t("overview", 1500);
@@ -44,7 +44,7 @@ async function save(fd: FormData) {
 }
 
 export default async function EditDestination({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("destinations");
   const d = await db.destination.findUnique({ where: { id: Number((await params).id) || 0 } }), { msg } = await searchParams;
   if (!d) notFound();
   const off = hiddenSet(d.hidden), rec = d as unknown as Record<string, string>;

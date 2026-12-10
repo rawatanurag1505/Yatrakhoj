@@ -28,7 +28,7 @@ async function review(fd: FormData) {
 // VER-08: only an admin grants the badge, and only once the checklist is complete (re-checked in grant())
 async function grantBadge(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), bid = Number(fd.get("bid")), notes = String(fd.get("notes") ?? "").trim().slice(0, 1000);
+  const admin = await requireAdmin("super"), bid = Number(fd.get("bid")), notes = String(fd.get("notes") ?? "").trim().slice(0, 1000);
   if (!notes) back(bid, "Add your review notes.");
   const err = await grant(bid, admin.id, String(fd.get("location")), notes);
   if (err) back(bid, err);
@@ -38,7 +38,7 @@ async function grantBadge(fd: FormData) {
 
 async function revoke(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), bid = Number(fd.get("bid")), why = reason(fd);
+  const admin = await requireAdmin("super"), bid = Number(fd.get("bid")), why = reason(fd);
   if (!why) return;
   await endVerification(bid, `Revoked: ${why}`);
   await audit(admin.id, "verify.revoke", `business:${bid}`, why);

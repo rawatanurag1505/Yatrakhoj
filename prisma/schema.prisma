@@ -164,6 +164,8 @@ model User {
   passwordHash String?    // admins only: second factor on top of OTP
   blocked      Boolean    @default(false) // ADM-05: can't sign in, existing sessions stop working
   isVerifier   Boolean    @default(false) // VER-10: may view and accept/reject verification documents (granting the badge stays admin-only)
+  adminRole    AdminRole? @relation(fields: [adminRoleId], references: [id], onDelete: SetNull) // RBAC-02: limited admin access; a super admin (isAdmin) needs none
+  adminRoleId  Int?
   isSales      Boolean    @default(false) // sales executive: assisted registration, sees only listings they created
   staffOf      BusinessStaff[]
   businesses   Business[]
@@ -183,6 +185,15 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    Int
   expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+// RBAC-02: a custom admin role is a named set of admin areas (keys in lib/roles.ts)
+model AdminRole {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  areas     String   // comma-separated area keys
+  users     User[]
   createdAt DateTime @default(now())
 }
 

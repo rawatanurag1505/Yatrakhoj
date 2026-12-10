@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
+import { canAccess, landing } from "@/lib/roles";
 import { db } from "@/lib/db";
 import { range } from "@/lib/analytics";
 import { isStale } from "@/lib/destination";
@@ -12,7 +14,8 @@ const top = (rows: { key: string; n: number }[]) =>
   [...rows.reduce((m, r) => m.set(r.key, (m.get(r.key) ?? 0) + r.n), new Map<string, number>())].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
 export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
-  await requireAdmin();
+  const me = await requireAdmin("any");
+  if (!canAccess(me, "dashboard")) redirect(landing(me)!);
   const asked = Number((await searchParams).days);
   const days = PERIODS.includes(asked) ? asked : 30;
   const since = new Date(Date.now() - days * 86400_000), recent = { createdAt: { gt: since } };

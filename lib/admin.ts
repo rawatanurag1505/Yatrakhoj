@@ -1,12 +1,14 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "./db";
+import { canAccess, type Need } from "./roles";
 import { currentUser } from "./session";
 
-// Every admin page AND server action calls this; the admin layout alone doesn't protect actions
-export async function requireAdmin() {
+// Every admin page AND server action calls this with the area it belongs to; the admin layout alone doesn't protect actions (RBAC-08).
+// "super" = super admins only, "any" = anyone with some admin access (the frame and landing page).
+export async function requireAdmin(need: Need) {
   const u = await currentUser();
   if (!u) redirect("/login?admin=1&next=/admin");
-  if (!u.isAdmin) notFound();
+  if (!canAccess(u, need)) notFound();
   return u;
 }
 

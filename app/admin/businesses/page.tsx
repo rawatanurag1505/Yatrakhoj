@@ -13,7 +13,7 @@ const PLANS = ["free", "starter", "growth", "business", "premium"];
 // VER-11: suspend hides the listing from search and its public page (every public query filters status: "approved")
 async function setStatus(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), status = String(fd.get("status")), why = reason(fd);
+  const admin = await requireAdmin("businesses"), id = Number(fd.get("id")), status = String(fd.get("status")), why = reason(fd);
   if (!["approved", "suspended"].includes(status) || !why) return;
   const b = await db.business.update({ where: { id }, data: { status } });
   if (status === "suspended") await endVerification(id, `Suspended: ${why}`); // VER-09; reinstating doesn't bring the badge back
@@ -25,7 +25,7 @@ async function setStatus(fd: FormData) {
 // PAY-13: manual plan change (comp, correction), reason mandatory. Same plan = extend; free clears the expiry.
 async function setPlan(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), plan = String(fd.get("plan")), months = Number(fd.get("months")), why = reason(fd);
+  const admin = await requireAdmin("businesses"), id = Number(fd.get("id")), plan = String(fd.get("plan")), months = Number(fd.get("months")), why = reason(fd);
   if (!PLANS.includes(plan) || !why || (plan !== "free" && !(Number.isInteger(months) && months >= 1 && months <= 36))) return;
   const before = await db.business.findUnique({ where: { id }, select: { plan: true, planExpiresAt: true } });
   if (!before) return;
@@ -38,7 +38,7 @@ async function setPlan(fd: FormData) {
 // FEAT-01/03/04: Recommended is an editorial flag, set with a reason that goes to the audit log
 async function setRecommended(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), on = fd.get("on") === "1", why = reason(fd);
+  const admin = await requireAdmin("businesses"), id = Number(fd.get("id")), on = fd.get("on") === "1", why = reason(fd);
   if (!why) return;
   const b = await db.business.update({ where: { id }, data: { recommended: on } });
   await audit(admin.id, on ? "business.recommend" : "business.unrecommend", `business:${id}`, why);
@@ -47,7 +47,7 @@ async function setRecommended(fd: FormData) {
 }
 
 export default async function Businesses({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("businesses");
   const sp = await searchParams, q = (sp.q ?? "").trim(), status = STATUSES.includes(sp.status ?? "") ? sp.status : undefined;
   const list = await db.business.findMany({
     where: { status, ...(q && { OR: [{ name: { contains: q } }, { whatsapp: { contains: q } }, { owner: { mobile: { contains: q } } }] }) },

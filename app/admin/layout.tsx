@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Bell } from "@phosphor-icons/react/dist/ssr";
 import { requireAdmin } from "@/lib/admin";
+import { areasOf } from "@/lib/roles";
 import { db } from "@/lib/db";
 import AdminNav from "./AdminNav";
 
@@ -8,8 +9,8 @@ export const metadata = { title: "Admin", robots: { index: false, follow: false 
 
 // Admin frame from the design: a top bar (workspace, approvals bell, who is signed in) over the sidebar and the page.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const u = await requireAdmin();
-  const waiting = await db.business.count({ where: { status: "pending" } });
+  const u = await requireAdmin("any"), areas = areasOf(u);
+  const waiting = areas === "all" || areas.includes("approvals") ? await db.business.count({ where: { status: "pending" } }) : 0;
   return (
     <div className="shell max-w-7xl space-y-6 py-8">
       <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3">
@@ -21,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <span title={u.name ?? u.mobile} className="grid size-10 place-items-center rounded-full bg-pine-800 text-xs font-bold text-white">{(u.name ?? "A").slice(0, 2).toUpperCase()}</span>
       </div>
       <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-8">
-        <aside className="lg:sticky lg:top-28 lg:self-start"><AdminNav /></aside>
+        <aside className="lg:sticky lg:top-28 lg:self-start"><AdminNav areas={areas} /></aside>
         <div className="min-w-0">{children}</div>
       </div>
     </div>

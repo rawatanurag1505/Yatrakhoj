@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 async function setStatus(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), status = String(fd.get("status")), id = Number(fd.get("id"));
+  const admin = await requireAdmin("approvals"), status = String(fd.get("status")), id = Number(fd.get("id"));
   if (!["approved", "rejected"].includes(status)) return;
   await db.business.update({ where: { id }, data: { status } });
   await audit(admin.id, `business.${status === "approved" ? "approve" : "reject"}`, `business:${id}`);
@@ -20,7 +20,7 @@ async function setStatus(fd: FormData) {
 // REV-07/08: publish or reject held and reported reviews; reports are cleared either way
 async function moderateReview(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), status = String(fd.get("status"));
+  const admin = await requireAdmin("approvals"), status = String(fd.get("status"));
   if (!["published", "rejected"].includes(status)) return;
   const r = await db.review.update({ where: { id: Number(fd.get("id")) }, data: { status, reports: 0, holdReason: null } });
   await recomputeRating(r.businessId);
@@ -31,7 +31,7 @@ async function moderateReview(fd: FormData) {
 // BIZ-11: public claims; the claimant already proved the listed number by OTP
 async function claim(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), approve = fd.get("ok") === "1";
+  const admin = await requireAdmin("approvals"), id = Number(fd.get("id")), approve = fd.get("ok") === "1";
   if (await decideClaim(id, Number(fd.get("user")), approve)) await audit(admin.id, `business.claim_${approve ? "approve" : "reject"}`, `business:${id}`, approve ? undefined : reason(fd));
   revalidatePath("/admin/approvals");
 }
@@ -39,7 +39,7 @@ async function claim(fd: FormData) {
 // DASH-05: sensitive edits to live listings
 async function decideChange(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id"));
+  const admin = await requireAdmin("approvals"), id = Number(fd.get("id"));
   if (fd.get("ok") === "1") {
     const err = await approveChange(id);
     await audit(admin.id, "business.change_approve", `business:${id}`, err ?? undefined);
@@ -55,7 +55,7 @@ async function decideChange(fd: FormData) {
 const LABEL: Record<string, string> = { name: "Name", categoryId: "Category", phone: "Phone", whatsapp: "WhatsApp", address: "Address", lat: "Latitude", lng: "Longitude" };
 
 export default async function Approvals() {
-  await requireAdmin();
+  await requireAdmin("approvals");
   const [list, reviews, claims, changes, cats] = await Promise.all([
     db.business.findMany({ where: { status: "pending" }, include: { category: true, destination: true, photos: { orderBy: { position: "asc" } } } }),
     db.review.findMany({ where: { OR: [{ status: "pending" }, { reports: { gt: 0 } }] }, include: { business: true }, orderBy: { reports: "desc" } }),

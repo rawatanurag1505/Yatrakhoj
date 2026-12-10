@@ -13,7 +13,7 @@ const day = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata
 // FEAT-05/06: book a slot for a date range, refused once the slot is full for any day in that range
 async function create(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), slot = String(fd.get("slot")) as Slot, note = reason(fd);
+  const admin = await requireAdmin("placements"), slot = String(fd.get("slot")) as Slot, note = reason(fd);
   const b = await db.business.findFirst({ where: { id: Number(fd.get("businessId")), status: "approved" } });
   const startsAt = ist(fd.get("startsAt")), endsAt = ist(fd.get("endsAt"), true);
   if (!b || !(slot in SLOTS) || !startsAt || !endsAt || endsAt <= startsAt || !note) back("Pick an approved listing, a slot, both dates (end after start) and a note.");
@@ -26,7 +26,7 @@ async function create(fd: FormData) {
 
 async function endNow(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), why = reason(fd);
+  const admin = await requireAdmin("placements"), id = Number(fd.get("id")), why = reason(fd);
   if (!why) return;
   const now = new Date(), p = await db.placement.findUnique({ where: { id } });
   if (!p) return;
@@ -36,7 +36,7 @@ async function endNow(fd: FormData) {
 }
 
 export default async function Placements({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("placements");
   const { msg } = await searchParams, now = new Date(), soon = new Date(now.getTime() + 7 * 86400_000);
   const [list, businesses] = await Promise.all([
     db.placement.findMany({ where: { endsAt: { gte: new Date(now.getTime() - 60 * 86400_000) } }, include: { business: { include: { destination: true, category: true } } }, orderBy: { startsAt: "desc" } }),

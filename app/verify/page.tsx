@@ -10,7 +10,7 @@ const day = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata
 // VER-05: required documents per category, one per line (admin only)
 async function setDocs(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id"));
+  const admin = await requireAdmin("super"), id = Number(fd.get("id"));
   const docs = String(fd.get("docs") ?? "").split("\n").map((x) => x.trim().slice(0, 80)).filter(Boolean).slice(0, 10).join("\n");
   await db.category.update({ where: { id }, data: { docs } });
   await audit(admin.id, "verify.docs", `category:${id}`, docs.replaceAll("\n", "; ") || "(default)");

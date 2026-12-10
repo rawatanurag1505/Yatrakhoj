@@ -7,7 +7,7 @@ export const metadata = { title: "Messages" };
 // The contact page form. Mark one handled once someone has replied; handled ones drop to the bottom.
 async function toggle(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), m = await db.contactMessage.findUnique({ where: { id } });
+  const admin = await requireAdmin("messages"), id = Number(fd.get("id")), m = await db.contactMessage.findUnique({ where: { id } });
   if (!m) return;
   await db.contactMessage.update({ where: { id }, data: { handled: !m.handled } });
   await audit(admin.id, "message.handled", `message:${id}`, m.handled ? "reopened" : "handled");
@@ -15,7 +15,7 @@ async function toggle(fd: FormData) {
 }
 
 export default async function Messages() {
-  await requireAdmin();
+  await requireAdmin("messages");
   const list = await db.contactMessage.findMany({ orderBy: [{ handled: "asc" }, { id: "desc" }], take: 200 });
   return (
     <div className="space-y-6">

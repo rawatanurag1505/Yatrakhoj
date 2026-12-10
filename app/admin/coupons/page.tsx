@@ -12,7 +12,7 @@ const fail = (m: string) => redirect(`/admin/coupons?err=${encodeURIComponent(m)
 
 async function create(f: FormData) {
   "use server";
-  const admin = await requireAdmin(), s = (k: string) => String(f.get(k) ?? "").trim();
+  const admin = await requireAdmin("coupons"), s = (k: string) => String(f.get(k) ?? "").trim();
   const code = normalize(s("code")), kind = s("kind") === "flat" ? "flat" : "percent", n = Number(s("value")), maxUses = Number(s("maxUses")) || null;
   const value = kind === "flat" ? Math.round(n * 100) : Math.round(n); // flat is typed in rupees, stored in paise
   if (!/^[A-Z0-9_-]{3,30}$/.test(code)) fail("Code: 3 to 30 letters, digits, - or _");
@@ -28,7 +28,7 @@ async function create(f: FormData) {
 
 async function toggle(f: FormData) {
   "use server";
-  const admin = await requireAdmin(), c = await db.coupon.findUnique({ where: { id: Number(f.get("id")) } });
+  const admin = await requireAdmin("coupons"), c = await db.coupon.findUnique({ where: { id: Number(f.get("id")) } });
   if (!c) return;
   await db.coupon.update({ where: { id: c.id }, data: { enabled: !c.enabled } });
   await audit(admin.id, c.enabled ? "coupon.disable" : "coupon.enable", `coupon:${c.id}`, c.code);
@@ -38,7 +38,7 @@ async function toggle(f: FormData) {
 const ist = (d: Date | null) => (d ? istDay(d) : "–");
 
 export default async function Coupons({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("coupons");
   const [sp, plans, list, used] = await Promise.all([
     searchParams, db.plan.findMany({ where: { pricePaise: { gt: 0 } }, orderBy: { sort: "asc" } }), db.coupon.findMany({ orderBy: { id: "desc" } }),
     db.payment.groupBy({ by: ["couponId"], where: { couponId: { not: null }, status: { in: ["paid", "pending_approval", "partially_refunded", "refunded"] } }, _count: true, _sum: { discountPaise: true } }),

@@ -8,7 +8,7 @@ export const metadata = { title: "Referrals" };
 // PAY-16: take a referral credit away (fraud, a mistaken code). Reason mandatory, audit-logged. A credit already spent stays spent.
 async function voidReferral(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), why = reason(fd);
+  const admin = await requireAdmin("referrals"), id = Number(fd.get("id")), why = reason(fd);
   if (!why) return;
   const r = await db.referral.findUnique({ where: { id } });
   if (!r || !["pending", "earned"].includes(r.status)) return;
@@ -21,7 +21,7 @@ const STATUS: Record<string, string> = { pending: "waiting for first payment", e
 const date = (d: Date | null) => (d ? d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" }) : "-");
 
 export default async function Referrals() {
-  await requireAdmin();
+  await requireAdmin("referrals");
   const list = await db.referral.findMany({ orderBy: { id: "desc" }, take: 200 });
   const names = new Map((await db.business.findMany({ where: { id: { in: list.flatMap((r) => [r.referrerId, r.referredId]) } }, select: { id: true, name: true } })).map((b) => [b.id, b.name]));
   const count = (s: string) => list.filter((r) => r.status === s).length;

@@ -11,7 +11,7 @@ const back = (m: string) => redirect(`/admin/benchmarks?msg=${encodeURIComponent
 // so peers have a hard floor and every change needs a reason and is audit-logged.
 async function save(f: FormData) {
   "use server";
-  const admin = await requireAdmin(), why = reason(f), n = (k: string) => Number(f.get(k));
+  const admin = await requireAdmin("benchmarks"), why = reason(f), n = (k: string) => Number(f.get(k));
   const [minPeers, minBase, bandPct] = [n("minPeers"), n("minBase"), n("bandPct")];
   if (!why) return back("A reason is required.");
   if (!Number.isInteger(minPeers) || minPeers < FLOOR_PEERS || minPeers > 100) return back(`Peers must be a whole number from ${FLOOR_PEERS} to 100.`);
@@ -25,7 +25,7 @@ async function save(f: FormData) {
 }
 
 export default async function Benchmarks({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("benchmarks");
   const [{ msg }, cfg] = await Promise.all([searchParams, benchmarkConfig()]);
   return (
     <div className="space-y-6">

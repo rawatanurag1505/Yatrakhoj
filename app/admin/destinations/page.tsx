@@ -14,7 +14,7 @@ const back = (msg: string): never => redirect(`/admin/destinations?msg=${encodeU
 // MAP-09: boundary outline for a destination's map
 async function save(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), d = await db.destination.findUnique({ where: { id: Number(fd.get("id")) } });
+  const admin = await requireAdmin("destinations"), d = await db.destination.findUnique({ where: { id: Number(fd.get("id")) } });
   const source = String(fd.get("source") ?? "").trim().slice(0, 120);
   if (!d) return;
   if (!source) back("Add the source credit, e.g. “© OpenStreetMap contributors”.");
@@ -27,7 +27,7 @@ async function save(fd: FormData) {
 
 async function clear(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), why = reason(fd);
+  const admin = await requireAdmin("destinations"), id = Number(fd.get("id")), why = reason(fd);
   if (!why) return;
   await db.destination.update({ where: { id }, data: { boundary: null, boundarySource: null } });
   await audit(admin.id, "destination.boundary.remove", `destination:${id}`, why);
@@ -37,7 +37,7 @@ async function clear(fd: FormData) {
 // DEST-11: regions group destinations; localities are areas within one
 async function addRegion(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), name = String(fd.get("name") ?? "").trim().slice(0, 80), slug = slugify(name);
+  const admin = await requireAdmin("destinations"), name = String(fd.get("name") ?? "").trim().slice(0, 80), slug = slugify(name);
   if (!slug) back("Give the region a name.");
   if (await db.region.findUnique({ where: { slug } })) back(`There is already a region called ${name}.`);
   const r = await db.region.create({ data: { name, slug, nameHi: String(fd.get("nameHi") ?? "").trim().slice(0, 80) || null } });
@@ -47,7 +47,7 @@ async function addRegion(fd: FormData) {
 
 async function setRegion(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), regionId = Number(fd.get("regionId")) || null;
+  const admin = await requireAdmin("destinations"), id = Number(fd.get("id")), regionId = Number(fd.get("regionId")) || null;
   if (regionId && !(await db.region.findUnique({ where: { id: regionId } }))) return;
   const d = await db.destination.update({ where: { id }, data: { regionId } });
   await audit(admin.id, "destination.region", `destination:${id}`, regionId ? `region:${regionId}` : "none");
@@ -56,7 +56,7 @@ async function setRegion(fd: FormData) {
 
 async function addLocality(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), d = await db.destination.findUnique({ where: { id: Number(fd.get("id")) } });
+  const admin = await requireAdmin("destinations"), d = await db.destination.findUnique({ where: { id: Number(fd.get("id")) } });
   const name = String(fd.get("name") ?? "").trim().slice(0, 80), slug = slugify(name);
   if (!d) return;
   if (!slug) back("Give the locality a name.");
@@ -69,7 +69,7 @@ async function addLocality(fd: FormData) {
 // listings tagged with it simply lose the tag (onDelete: SetNull)
 async function removeLocality(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), why = reason(fd);
+  const admin = await requireAdmin("destinations"), id = Number(fd.get("id")), why = reason(fd);
   if (!why) return;
   const l = await db.locality.delete({ where: { id } });
   await audit(admin.id, "locality.remove", `locality:${id}`, `${l.name} · ${why}`);
@@ -79,7 +79,7 @@ async function removeLocality(fd: FormData) {
 // DEST-08: a new destination starts with its name, coordinates and overview; the guide content is filled in on its own page
 async function create(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), name = String(fd.get("name") ?? "").trim().slice(0, 80), slug = slugify(name);
+  const admin = await requireAdmin("destinations"), name = String(fd.get("name") ?? "").trim().slice(0, 80), slug = slugify(name);
   const lat = Number(fd.get("lat")), lng = Number(fd.get("lng")), overview = String(fd.get("overview") ?? "").trim().slice(0, 1500);
   if (!slug || !overview || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180) || fd.get("lat") === "" || fd.get("lng") === "") back("Give the destination a name, an overview and coordinates such as 30.52 and 79.15.");
   if (slug === "hi" || (await db.destination.findUnique({ where: { slug } }))) back(`The address /${slug} is already taken.`);
@@ -89,7 +89,7 @@ async function create(fd: FormData) {
 }
 
 export default async function Destinations({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("destinations");
   const { msg } = await searchParams;
   const [list, regions] = await Promise.all([db.destination.findMany({ orderBy: { name: "asc" }, include: { localities: { orderBy: { name: "asc" }, include: { _count: { select: { businesses: true } } } } } }), db.region.findMany({ orderBy: { name: "asc" } })]);
   return (

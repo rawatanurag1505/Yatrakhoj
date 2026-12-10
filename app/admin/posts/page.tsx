@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Posts" };
 
 export default async function Posts({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("posts");
   const [sp, posts] = await Promise.all([searchParams, db.post.findMany({ orderBy: { id: "desc" }, include: { translation: true, translationOf: true } })]);
   const now = new Date(), state = (p: { status: string; publishedAt: Date | null }) => (p.status !== "published" ? "Draft" : p.publishedAt! > now ? "Scheduled" : "Published");
   return (

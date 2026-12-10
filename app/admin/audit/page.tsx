@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 // ADM-09: filter by who (actor mobile), what (action prefix) and which record (e.g. business:5)
 export default async function Audit({ searchParams }: { searchParams: Promise<{ actor?: string; action?: string; target?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("super");
   const sp = await searchParams, actor = (sp.actor ?? "").trim(), action = (sp.action ?? "").trim(), target = (sp.target ?? "").trim();
   const actorIds = actor ? (await db.user.findMany({ where: { mobile: { contains: actor } }, select: { id: true } })).map((u) => u.id) : undefined;
   const rows = await db.auditLog.findMany({

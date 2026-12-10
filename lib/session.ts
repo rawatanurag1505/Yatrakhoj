@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import type { Prisma, User } from "@prisma/client";
+import type { AdminRole, Prisma, User } from "@prisma/client";
 import { db } from "./db";
 import { digest } from "./auth";
 
@@ -14,10 +14,10 @@ export async function createSession(userId: number) {
   (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires });
 }
 
-export const currentUser = cache(async (): Promise<User | null> => {
+export const currentUser = cache(async (): Promise<(User & { adminRole: AdminRole | null }) | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
-  const s = await db.session.findUnique({ where: { id: digest(token) }, include: { user: true } });
+  const s = await db.session.findUnique({ where: { id: digest(token) }, include: { user: { include: { adminRole: true } } } });
   // ADM-05: a blocked user is treated as signed out everywhere, by every page and action
   return s && s.expiresAt > new Date() && !s.user.blocked ? s.user : null;
 });

@@ -12,7 +12,7 @@ const send = (b: { id: number; channel: string; message: string }, mobile: strin
 
 async function create(f: FormData) {
   "use server";
-  const admin = await requireAdmin();
+  const admin = await requireAdmin("broadcast");
   const segment = String(f.get("segment")), channel = f.get("channel") === "push" ? "push" : "whatsapp", message = String(f.get("message") ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   const valid = segment in SEGMENTS || (segment.startsWith("travellers:") && !!(await db.destination.findUnique({ where: { slug: segment.slice(11) } })));
   if (!valid || !message) redirect("/admin/broadcast?err=Choose+a+segment+and+write+a+message");
@@ -25,7 +25,7 @@ async function create(f: FormData) {
 
 async function retry(f: FormData) {
   "use server";
-  await requireAdmin();
+  await requireAdmin("broadcast");
   const b = await db.broadcast.findUnique({ where: { id: Number(f.get("id")) } });
   if (!b) return;
   for (const n of await db.notification.findMany({ where: { broadcastId: b.id, status: "failed" } })) await send(b, n.mobile);
@@ -33,7 +33,7 @@ async function retry(f: FormData) {
 }
 
 export default async function Broadcast({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("broadcast");
   const [sp, dests, list, counts] = await Promise.all([
     searchParams, db.destination.findMany({ orderBy: { name: "asc" } }),
     db.broadcast.findMany({ orderBy: { id: "desc" }, take: 20 }),

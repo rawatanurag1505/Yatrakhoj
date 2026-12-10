@@ -1,0 +1,69 @@
+import { redirect } from "next/navigation";
+import { audit, reason, requireAdmin } from "@/lib/admin";
+import { db } from "@/lib/db";
+import { AREAS, areasFromForm, roleAreas } from "@/lib/roles";
+import Act from "../Act";
+export const dynamic = "force-dynamic";
+
+// RBAC-02: super admins only. Roles list admin areas; people are given a role on the Users page.
+const back = (msg: string): never => redirect(`/admin/roles?msg=${encodeURIComponent(msg)}`);
+const form = (fd: FormData) => ({ name: String(fd.get("name") ?? "").trim().slice(0, 40), areas: areasFromForm(fd.getAll("area").map(String)) });
+
+async function create(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin("super"), { name, areas } = form(fd);
+  if (!name || !areas) back("Give the role a name and tick at least one area.");
+  if (await db.adminRole.findUnique({ where: { name } })) back(`There is already a role called ${name}.`);
+  const r = await db.adminRole.create({ data: { name, areas } });
+  await audit(admin.id, "role.create", `role:${r.id}`, `${name}: ${areas}`);
+  back(`Role ${name} created.`);
+}
+
+async function update(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin("super"), id = Number(fd.get("id")), { name, areas } = form(fd);
+  if (!name || !areas) back("A role needs a name and at least one area.");
+  const clash = await db.adminRole.findUnique({ where: { name } });
+  if (clash && clash.id !== id) back(`There is already a role called ${name}.`);
+  await db.adminRole.update({ where: { id }, data: { name, areas } });
+  await audit(admin.id, "role.update", `role:${id}`, `${name}: ${areas}`);
+  back("Saved.");
+}
+
+// people holding it simply lose the role (onDelete: SetNull)
+async function remove(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin("super"), id = Number(fd.get("id")), why = reason(fd);
+  if (!why) return;
+  const r = await db.adminRole.delete({ where: { id } });
+  await audit(admin.id, "role.delete", `role:${id}`, `${r.name} · ${why}`);
+  back(`${r.name} deleted.`);
+}
+
+const Boxes = ({ on }: { on: string[] }) => (
+  <div className="flex flex-wrap gap-2">{AREAS.map(([k, label]) => (
+    <label key={k} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-pine-700 has-[:checked]:bg-pine-50"><input type="checkbox" name="area" value={k} defaultChecked={on.includes(k)} />{label}</label>))}</div>
+);
+
+export default async function Roles({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
+  await requireAdmin("super");
+  const { msg } = await searchParams, roles = await db.adminRole.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { users: true } } } });
+  return (
+    <main className="space-y-6">
+      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Admin roles</h1>
+        <p className="text-sm text-gray-600">A role opens only the admin areas you tick. Users, roles, the audit log and verification stay with super admins. Give someone a role from the Users page.</p></div>
+      {msg && <p role="status" className="notice">{msg}</p>}
+      <form action={create} className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-4 text-sm">
+        <label className="label">New role<input name="name" required maxLength={40} placeholder="Content editor" className="input h-9 w-64" /></label>
+        <Boxes on={[]} /><button className="btn-primary h-9 px-4">Create role</button>
+      </form>
+      <ul className="space-y-3">{roles.map((r) => (
+        <li key={r.id} className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-4 text-sm">
+          <form action={update} className="space-y-3"><input type="hidden" name="id" value={r.id} />
+            <div className="flex flex-wrap items-center gap-2"><input name="name" required maxLength={40} defaultValue={r.name} aria-label="Role name" className="input h-9 w-64" /><span className="text-xs text-gray-500">{r._count.users} person(s)</span></div>
+            <Boxes on={roleAreas(r.areas)} /><button className="btn h-9 bg-gray-700 px-4 text-white">Save</button></form>
+          <Act action={remove} fields={{ id: r.id }} ask="Reason to delete" className="bg-red-700">Delete role</Act>
+        </li>))}</ul>
+    </main>
+  );
+}

@@ -18,10 +18,10 @@ export async function verifyCode(mobile: string, code: string, password: string,
   if (!r.ok) return { error: r.error };
   if (r.value.blocked) return { error: "This account has been blocked. Contact YatraKhoj support." };
   // AUTH-06 / ADM-12: admin accounts need a password as a second factor
-  if (r.value.isAdmin && !checkPassword(password, r.value.passwordHash))
+  if ((r.value.isAdmin || r.value.adminRoleId) && !checkPassword(password, r.value.passwordHash))
     return { error: "Admin sign-in needs the password. Use the admin login and request a new code." };
   await createSession(r.value.id);
-  if (r.value.isAdmin) await audit(r.value.id, "admin.login", `user:${r.value.id}`); // RBAC-07
+  if (r.value.isAdmin || r.value.adminRoleId) await audit(r.value.id, "admin.login", `user:${r.value.id}`); // RBAC-07
   redirect(safeNext(next));
 }
 

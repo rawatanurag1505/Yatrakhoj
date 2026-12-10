@@ -11,7 +11,7 @@ const back = (msg: string): never => redirect(`/admin/alerts?msg=${encodeURIComp
 // DEST-10: road closures, yatra status and weather warnings, shown on destination pages between the two times
 async function create(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), s = (k: string) => String(fd.get(k) ?? "").trim();
+  const admin = await requireAdmin("alerts"), s = (k: string) => String(fd.get(k) ?? "").trim();
   const kind = s("kind"), title = s("title").slice(0, 200), titleHi = s("titleHi").slice(0, 200) || null, sourceUrl = s("sourceUrl");
   // "" = all destinations, d:<id> = one destination, r:<id> = every destination in a region (DEST-11)
   const [w, wid] = s("where").split(":"), destinationId = w === "d" ? Number(wid) || -1 : null, regionId = w === "r" ? Number(wid) || -1 : null;
@@ -26,7 +26,7 @@ async function create(fd: FormData) {
 
 async function endNow(fd: FormData) {
   "use server";
-  const admin = await requireAdmin(), id = Number(fd.get("id")), why = reason(fd);
+  const admin = await requireAdmin("alerts"), id = Number(fd.get("id")), why = reason(fd);
   const a = await db.travelAlert.findUnique({ where: { id } });
   if (!a || !why) return;
   const now = new Date();
@@ -36,7 +36,7 @@ async function endNow(fd: FormData) {
 }
 
 export default async function Alerts({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("alerts");
   const { msg } = await searchParams, now = new Date();
   const [list, dests, regions] = await Promise.all([
     db.travelAlert.findMany({ where: { endsAt: { gte: new Date(now.getTime() - 30 * 86400_000) } }, orderBy: { startsAt: "desc" } }),
