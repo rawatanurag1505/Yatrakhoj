@@ -3,6 +3,7 @@ export type Lang = "en" | "hi";
 // Hindi text, keyed by the English text. A missing key shows English, so nothing breaks while translations catch up.
 const hi: Record<string, string> = {
   "Plans & pricing": "प्लान और कीमत",
+  "Choose your room": "अपना कमरा चुनें", "Popular tour packages": "लोकप्रिय टूर पैकेज", "Sample itinerary": "नमूना यात्रा कार्यक्रम", "What's included": "क्या शामिल है", "Not included": "क्या शामिल नहीं है", "Policies": "नीतियाँ", "Free cancellation": "मुफ़्त रद्दीकरण", "Room": "कमरा", "Package": "पैकेज", "Ask about it →": "इसके बारे में पूछें →", "Choose room": "कमरा चुनें", "per night": "प्रति रात", "Up to": "अधिकतम",
   "Travel with confidence": "भरोसे के साथ यात्रा", "Local knowledge. Better journeys.": "स्थानीय जानकारी, बेहतर यात्राएँ।", "Checked listings": "जाँची हुई लिस्टिंग", "Our team approves every business before it goes live.": "हर व्यवसाय लाइव होने से पहले हमारी टीम उसे जाँचती है।", "Connect directly": "सीधे जुड़ें", "Message the owner on WhatsApp or call, with no booking maze.": "मालिक को WhatsApp करें या कॉल करें, बिना किसी झंझट के।", "Traveller reviews": "यात्रियों की समीक्षाएँ", "Real ratings from people who enquired or stayed.": "पूछताछ करने या ठहरने वालों की असली रेटिंग।", "Made for Garhwal": "गढ़वाल के लिए बना", "Stays, taxis, treks and food around the yatra circuit.": "यात्रा मार्ग पर स्टे, टैक्सी, ट्रेक और खाना।", "Ideas for your next journey": "आपकी अगली यात्रा के विचार", "Himalayan travel guides": "हिमालय यात्रा गाइड", "View all guides": "सभी गाइड देखें",
   "Start exploring": "खोज शुरू करें", "What are you looking for?": "आप क्या खोज रहे हैं?",
   "About": "हमारे बारे में", "Contact": "संपर्क करें", "Stay": "ठहरें", "Taxi & Travel": "टैक्सी और यात्रा", "Treks & tours": "ट्रेक और टूर", "Explore": "खोजें", "Local stays, taxis, treks and guides across the Garhwal Himalayas": "गढ़वाल हिमालय में स्थानीय स्टे, टैक्सी, ट्रेक और गाइड", "Made for curious travellers · Built for local businesses": "जिज्ञासु यात्रियों के लिए · स्थानीय व्यवसायों के लिए",
@@ -43,5 +44,5 @@ export const ov = (lang: Lang, d: { overview: string; overviewHi?: string | null
 
 // ENQ-14: the WhatsApp opening line and field names in Hindi
 export const waHi = { hello: (n: string) => `नमस्ते ${n}, मैंने आपको यात्राखोज पर देखा।`, name: "नाम", ref: "संदर्भ" };
-const key: Record<string, string> = { checkin: "चेक-इन", checkout: "चेक-आउट", guests: "मेहमान", pickup: "पिकअप", drop: "ड्रॉप", date: "तारीख़", passengers: "यात्री", groupSize: "समूह का आकार", requirement: "ज़रूरत" };
+const key: Record<string, string> = { checkin: "चेक-इन", checkout: "चेक-आउट", guests: "मेहमान", pickup: "पिकअप", drop: "ड्रॉप", date: "तारीख़", passengers: "यात्री", groupSize: "समूह का आकार", requirement: "ज़रूरत", room: "कमरा", package: "पैकेज" };
 export const waKey = (lang: Lang, k: string) => (lang === "hi" && key[k]) || k;

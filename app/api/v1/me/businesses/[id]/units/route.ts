@@ -14,6 +14,6 @@ export const GET = (_: Request, { params }: Ctx) => mine(async (u) => {
 export const POST = (req: Request, { params }: Ctx) => mine(async (u) => {
   const b = await body(req);
   if (!b) return ownError("Send a JSON body.", 400);
-  const r = await addUnit(u, Number((await params).id), { name: String(b.name ?? ""), capacity: Number(b.capacity), quantity: Number(b.quantity), rupees: Number(b.price) });
+  const r = await addUnit(u, Number((await params).id), { name: String(b.name ?? ""), capacity: Number(b.capacity), quantity: Number(b.quantity), rupees: Number(b.price), bed: String(b.bed ?? ""), size: b.size ? Number(b.size) : undefined, features: String(b.features ?? "") });
   return r.ok ? own({ ok: true, id: r.id }) : ownError(r.message, r.notFound ? 404 : 400);
 });

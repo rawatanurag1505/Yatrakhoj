@@ -1,8 +1,8 @@
 import { waHi, waKey, type Lang } from "./i18n";
 export type Field = { name: string; label: string; type?: string };
-const stay: Field[] = [{ name: "checkin", label: "Check-in", type: "date" }, { name: "checkout", label: "Check-out", type: "date" }, { name: "guests", label: "Guests", type: "number" }];
+const stay: Field[] = [{ name: "checkin", label: "Check-in", type: "date" }, { name: "checkout", label: "Check-out", type: "date" }, { name: "guests", label: "Guests", type: "number" }, { name: "room", label: "Room" }];
 const taxi: Field[] = [{ name: "pickup", label: "Pickup" }, { name: "drop", label: "Drop" }, { name: "date", label: "Date", type: "date" }, { name: "passengers", label: "Passengers", type: "number" }];
-const trip: Field[] = [{ name: "date", label: "Start date", type: "date" }, { name: "groupSize", label: "Group size", type: "number" }];
+const trip: Field[] = [{ name: "date", label: "Start date", type: "date" }, { name: "groupSize", label: "Group size", type: "number" }, { name: "package", label: "Package" }];
 export const fieldsFor = (group: string): Field[] => (group === "Stay" ? stay : group === "Transport" ? taxi : group === "Travel" ? trip : [{ name: "requirement", label: "Requirement" }]);
 
 export function waUrl(biz: { name: string; whatsapp: string }, p: { name: string; ref: string; details: Record<string, string>; lang?: Lang }) {

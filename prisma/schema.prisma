@@ -658,6 +658,9 @@ model Unit {
   capacity   Int       @default(2) // guests per unit
   quantity   Int       @default(1) // how many of it the business has
   pricePaise Int       // per night (stays) or per day (vehicles)
+  bedType    String?   // "1 king bed"; shown on the room card
+  sizeSqft   Int?
+  features   String    @default("") // comma-separated short tags, up to 4: "Mountain view,Balcony"
   days       UnitDay[]
   bookings   Booking[]
   createdAt  DateTime  @default(now())

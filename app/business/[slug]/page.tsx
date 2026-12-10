@@ -37,7 +37,7 @@ const load = cache((slug: string) => db.business.findFirst({
 // schema.org type by category group; everything else is a plain LocalBusiness
 const LD_TYPE: Record<string, string> = { Stay: "LodgingBusiness", Food: "Restaurant", Travel: "TravelAgency" };
 
-type P = { params: Promise<{ slug: string }>; searchParams: Promise<{ msg?: string }> };
+type P = { params: Promise<{ slug: string }>; searchParams: Promise<{ msg?: string; room?: string; package?: string }> };
 
 export async function generateMetadata({ params }: P) {
   const b = await load((await params).slug);
@@ -121,6 +121,7 @@ export default async function Profile({ params, searchParams }: P) {
           {km != null && <span>{km < 1 ? "under 1" : km.toFixed(1)} km from {nm(lang, b.destination)} centre</span>}
           {/* FEAT-02: a listing in a paid slot right now is labelled on its profile too */}
           <span className="flex gap-1.5"><Badges lang={lang} b={b} sponsored={!!(await db.placement.findFirst({ where: { businessId: b.id, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } } }))} /></span>
+          {list("policies").some((x) => /free cancellation/i.test(x)) && <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-bold text-green-700">{tr(lang, "Free cancellation")}</span>}
           {b.recommended && <Link href="/recommended" className="text-xs text-pine-700 underline">Why recommended?</Link>}
         </div>
       </PageHead>
@@ -167,32 +168,34 @@ export default async function Profile({ params, searchParams }: P) {
 
           {!!units.length && (
             <section id="rooms" className="scroll-mt-24 space-y-4">
-              <h2 className={H2}>Choose your room</h2>
+              <h2 className={H2}>{tr(lang, "Choose your room")}</h2>
               <div className="grid gap-4 sm:grid-cols-2">{units.map((u) => (
                 <div key={u.id} className="flex flex-col justify-between gap-4 rounded-[1.125rem] border border-gray-200 p-5">
-                  <div><h3 className="font-bold text-pine-800">{u.name}</h3><p className="text-sm text-gray-500">Up to {u.capacity} guest{u.capacity === 1 ? "" : "s"}</p></div>
-                  <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2"><p className="text-sm text-gray-500"><b className="text-xl font-extrabold text-pine-800">₹{(u.pricePaise / 100).toLocaleString("en-IN")}</b> per night</p>
-                    <a href="#enquire" className="btn-primary h-10 px-4">Enquire</a></div>
+                  <div><h3 className="font-bold text-pine-800">{u.name}</h3>
+                    <p className="text-sm text-gray-500">{[u.bedType, `${tr(lang, "Up to")} ${u.capacity} ${lang === "hi" ? "मेहमान" : `guest${u.capacity === 1 ? "" : "s"}`}`, u.sizeSqft && `${u.sizeSqft} sq ft`].filter(Boolean).join(" · ")}</p>
+                    {!!u.features && <p className="mt-2 flex flex-wrap gap-1.5">{u.features.split(",").map((f) => <span key={f} className="rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-700">{f}</span>)}</p>}</div>
+                  <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2"><p className="text-sm text-gray-500"><b className="text-xl font-extrabold text-pine-800">₹{(u.pricePaise / 100).toLocaleString("en-IN")}</b> {tr(lang, "per night")}</p>
+                    <a href={`?room=${encodeURIComponent(u.name)}#enquire`} className="btn-primary h-10 px-4">{tr(lang, "Choose room")}</a></div>
                 </div>))}</div>
             </section>
           )}
 
           {!!packages.length && (
             <section id="packages" className="scroll-mt-24 space-y-4">
-              <h2 className={H2}>Popular tour packages</h2>
+              <h2 className={H2}>{tr(lang, "Popular tour packages")}</h2>
               <p className="text-sm text-gray-500">Starting prices are indicative. The final quote depends on dates, group size and route.</p>
               <div className="grid gap-4 sm:grid-cols-2">{packages.map(([name, len, cost]) => (
                 <div key={name} className="flex flex-col justify-between gap-3 rounded-[1.125rem] border border-gray-200 p-5">
                   <div><h3 className="font-bold text-pine-800">{name}</h3>{len && <p className="text-sm text-gray-500">{len}</p>}</div>
                   <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">{Number(cost) > 0 ? <p className="text-sm text-gray-500">From <b className="text-lg font-extrabold text-pine-800">₹{Number(cost).toLocaleString("en-IN")}</b>/person</p> : <span />}
-                    <a href="#enquire" className="text-sm font-bold whitespace-nowrap text-pine-800 hover:underline">Ask about it →</a></div>
+                    <a href={`?package=${encodeURIComponent(name)}#enquire`} className="text-sm font-bold whitespace-nowrap text-pine-800 hover:underline">{tr(lang, "Ask about it →")}</a></div>
                 </div>))}</div>
             </section>
           )}
 
           {!!itinerary.length && (
             <section id="itinerary" className="scroll-mt-24 space-y-4">
-              <h2 className={H2}>Sample itinerary</h2>
+              <h2 className={H2}>{tr(lang, "Sample itinerary")}</h2>
               <ol className="space-y-3">{itinerary.map(([title, text], i) => (
                 <li key={i} className="grid gap-1 rounded-[1.125rem] border border-gray-200 p-5 sm:grid-cols-[90px_1fr] sm:gap-4">
                   <span className="text-xs font-extrabold tracking-[0.12em] text-green-600 uppercase">Day {i + 1}</span>
@@ -205,14 +208,14 @@ export default async function Profile({ params, searchParams }: P) {
           {(!!list("inclusions").length || !!list("exclusions").length) && (
             <section id="inclusions" className="scroll-mt-24 grid gap-4 sm:grid-cols-2">
               {([["What's included", "inclusions", "✓", "text-green-600"], ["Not included", "exclusions", "✕", "text-red-600"]] as const).map(([h, k, mark, tone]) => !!list(k).length && (
-                <div key={k} className="space-y-3 rounded-[1.125rem] border border-gray-200 p-5"><h2 className="text-lg font-extrabold text-pine-800">{h}</h2>
+                <div key={k} className="space-y-3 rounded-[1.125rem] border border-gray-200 p-5"><h2 className="text-lg font-extrabold text-pine-800">{tr(lang, h)}</h2>
                   <ul className="space-y-2 text-sm text-gray-600">{list(k).map((x) => <li key={x} className="flex gap-2"><span aria-hidden className={`font-bold ${tone}`}>{mark}</span>{x}</li>)}</ul></div>))}
             </section>
           )}
 
           {!!list("policies").length && (
             <section id="policies" className="scroll-mt-24 space-y-3">
-              <h2 className={H2}>Policies</h2>
+              <h2 className={H2}>{tr(lang, "Policies")}</h2>
               <ul className="max-w-[65ch] space-y-2 text-sm text-gray-600">{list("policies").map((x) => <li key={x} className="flex gap-2"><span aria-hidden className="font-bold text-green-600">•</span>{x}</li>)}</ul>
             </section>
           )}
@@ -355,7 +358,7 @@ export default async function Profile({ params, searchParams }: P) {
               <p className="text-sm text-gray-500">{price ? <span className="font-mono text-lg font-semibold text-ink">{price}</span> : "Ask for prices"}</p>
               <Stars b={b} lang={lang} />
             </div>
-            <EnquiryForm lang={lang} businessId={b.id} fields={fieldsFor(b.category.groupName).map((f) => ({ ...f, label: tr(lang, f.label) }))} name={user?.name ?? ""} mobile={user?.mobile ?? ""} />
+            <EnquiryForm lang={lang} businessId={b.id} fields={fieldsFor(b.category.groupName).map((f) => ({ ...f, label: tr(lang, f.label) }))} name={user?.name ?? ""} mobile={user?.mobile ?? ""} prefill={{ room: sp.room, package: sp.package }} />
             <SaveToTrip kind="business" refId={b.id} back={`/business/${b.slug}`} />
             <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-5">
               <a href={`tel:${b.phone}`} data-track="call_click" data-bid={b.id} className="btn-ghost"><Phone size={16} />Call</a>

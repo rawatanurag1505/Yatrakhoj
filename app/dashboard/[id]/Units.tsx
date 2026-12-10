@@ -11,7 +11,7 @@ const back = (bid: number, m: string): never => redirect(`/dashboard/${bid}?s=pr
 async function add(fd: FormData) {
   "use server";
   const bid = Number(fd.get("bid")), user = await currentUser();
-  if (user) back(bid, (await addUnit(user, bid, { name: String(fd.get("name") ?? ""), capacity: Number(fd.get("capacity")), quantity: Number(fd.get("quantity")), rupees: Number(fd.get("price")) })).message);
+  if (user) back(bid, (await addUnit(user, bid, { name: String(fd.get("name") ?? ""), capacity: Number(fd.get("capacity")), quantity: Number(fd.get("quantity")), rupees: Number(fd.get("price")), bed: String(fd.get("bed") ?? ""), size: fd.get("size") ? Number(fd.get("size")) : undefined, features: String(fd.get("features") ?? "") })).message);
 }
 async function remove(fd: FormData) {
   "use server";
@@ -56,6 +56,10 @@ export default async function Units({ b }: { b: { id: number; category: { groupN
           <label className="space-y-1">Guests<input name="capacity" type="number" min={1} max={50} defaultValue={2} required className="input h-10 w-20" /></label>
           <label className="space-y-1">How many<input name="quantity" type="number" min={1} max={500} defaultValue={1} required className="input h-10 w-24" /></label>
           <label className="space-y-1">Price ₹ {stay ? "per night" : "per day"}<input name="price" type="number" min={1} required className="input h-10 w-32" /></label>
+          {stay && <>
+          <label className="space-y-1">Bed<input name="bed" maxLength={40} placeholder="1 king bed" className="input h-10 w-36" /></label>
+          <label className="space-y-1">Size (sq ft)<input name="size" type="number" min={1} max={5000} className="input h-10 w-24" /></label>
+          <label className="space-y-1">Features<input name="features" maxLength={100} placeholder="Mountain view, Balcony" className="input h-10 w-52" /></label></>}
           <button className="btn-primary h-10 px-4">Add</button>
         </form>
       </div>

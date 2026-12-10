@@ -4,7 +4,7 @@ import { WhatsappLogo } from "@phosphor-icons/react";
 import type { Field } from "@/lib/enquiry";
 import { tr, type Lang } from "@/lib/i18n";
 import { track, trafficSource } from "./Track";
-export default function EnquiryForm({ businessId, fields, name, mobile, lang }: { businessId: number; fields: Field[]; name: string; mobile: string; lang: Lang }) {
+export default function EnquiryForm({ businessId, fields, name, mobile, lang, prefill = {} }: { businessId: number; fields: Field[]; name: string; mobile: string; lang: Lang; prefill?: Record<string, string | undefined> }) {
   const T = (s: string) => tr(lang, s);
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -29,7 +29,7 @@ export default function EnquiryForm({ businessId, fields, name, mobile, lang }: 
           <input id="enq-mobile" name="mobile" required pattern="[0-9]{10}" inputMode="numeric" autoComplete="tel-national" defaultValue={mobile} placeholder={T("10 digits")} className="input font-mono" /></div>
         {fields.map((f) => (
           <div key={f.name} className="field"><label htmlFor={`enq-${f.name}`} className="label">{f.label}</label>
-            <input id={`enq-${f.name}`} name={f.name} type={f.type ?? "text"} className="input" /></div>
+            <input id={`enq-${f.name}`} name={f.name} type={f.type ?? "text"} defaultValue={prefill[f.name]?.slice(0, 100)} className="input" /></div>
         ))}
       </div>
       {err && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
