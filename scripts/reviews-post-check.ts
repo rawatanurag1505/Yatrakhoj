@@ -1,4 +1,4 @@
-// Self-check for postReview, the one function behind the website form and POST /api/v1/businesses/<slug>/reviews.
+// Self-check for postReview.
 // Throwaway user, removed at the end. Run: npx tsx --env-file=.env scripts/reviews-post-check.ts
 import assert from "node:assert/strict";
 import { db } from "../lib/db";

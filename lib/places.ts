@@ -15,3 +15,7 @@ export async function setLocality(businessId: number, localityId: number | null)
   await db.business.update({ where: { id: businessId }, data: { localityId } });
   return true;
 }
+
+// "30.52° N, 79.15° E", shown on destination cards and pages
+const fmt = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? pos : neg}`;
+export const coords = (lat: number, lng: number) => `${fmt(lat, "N", "S")}, ${fmt(lng, "E", "W")}`;

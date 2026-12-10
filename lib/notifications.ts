@@ -1,5 +1,6 @@
 // NOT-01/03/04/05/06/08/09: one place that decides whether a message may go, sends it, and logs it.
 import { db } from "./db";
+import { istDate } from "./ist";
 import { sendEmail } from "./email";
 import { sendPush, type PushMsg } from "./push";
 import { sendWhatsApp, type WaTemplate } from "./whatsapp";
@@ -9,9 +10,9 @@ export type Channel = "whatsapp" | "push" | "email";
 // summary = the weekly performance email (ANL-07)
 export type Purpose = "alerts" | "marketing" | "summary";
 
-const DAY = 86400_000, IST = 5.5 * 3600_000;
+const DAY = 86400_000;
 export const MARKETING_CAP_PER_WEEK = 1; // NOT-06
-export const quietHours = (now = new Date()) => { const h = new Date(now.getTime() + IST).getUTCHours(); return h >= 21 || h < 8; }; // NOT-08, IST
+export const quietHours = (now = new Date()) => { const h = istDate(now).getUTCHours(); return h >= 21 || h < 8; }; // NOT-08, IST
 
 export const hasOptIn = async (mobile: string, channel: Channel, purpose: Purpose) =>
   !!(await db.optIn.findUnique({ where: { mobile_channel_purpose: { mobile, channel, purpose } } }));

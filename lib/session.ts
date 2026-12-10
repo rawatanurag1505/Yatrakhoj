@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { cache } from "react";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Prisma, User } from "@prisma/client";
 import { db } from "./db";
@@ -8,33 +8,18 @@ import { digest } from "./auth";
 
 const COOKIE = "yk_session", DAYS = 30;
 
-// A session is the same row whether it travels as the browser cookie or as an app's "Authorization: Bearer" token
-export async function newSession(userId: number) {
-  const token = randomBytes(32).toString("base64url");
-  const expires = new Date(Date.now() + DAYS * 86400_000);
-  await db.session.create({ data: { id: digest(token), userId, expiresAt: expires } });
-  return { token, expires };
-}
-
 export async function createSession(userId: number) {
-  const { token, expires } = await newSession(userId);
+  const token = randomBytes(32).toString("base64url"), expires = new Date(Date.now() + DAYS * 86400_000);
+  await db.session.create({ data: { id: digest(token), userId, expiresAt: expires } });
   (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires });
 }
 
-export async function userFromToken(token: string): Promise<User | null> {
+export const currentUser = cache(async (): Promise<User | null> => {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
   const s = await db.session.findUnique({ where: { id: digest(token) }, include: { user: true } });
   // ADM-05: a blocked user is treated as signed out everywhere, by every page and action
   return s && s.expiresAt > new Date() && !s.user.blocked ? s.user : null;
-}
-
-// An explicit bearer header wins over the cookie. Only the cookie is ambient, so cross-site requests can only ever use the cookie.
-const sessionToken = async () => {
-  const h = (await headers()).get("authorization");
-  return h?.toLowerCase().startsWith("bearer ") ? h.slice(7).trim() : (await cookies()).get(COOKIE)?.value;
-};
-export const currentUser = cache(async (): Promise<User | null> => {
-  const token = await sessionToken();
-  return token ? userFromToken(token) : null;
 });
 
 export async function requireUser(next: string) {
@@ -45,7 +30,7 @@ export async function requireUser(next: string) {
 
 export async function endSession(allDevices: boolean) {
   const jar = await cookies();
-  const token = await sessionToken();
+  const token = jar.get(COOKIE)?.value;
   if (token) {
     const s = await db.session.findUnique({ where: { id: digest(token) } });
     if (s) await db.session.deleteMany({ where: allDevices ? { userId: s.userId } : { id: s.id } });

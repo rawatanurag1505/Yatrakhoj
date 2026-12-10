@@ -4,7 +4,7 @@ import { db } from "./db";
 import { confirmLink, sendEmail } from "./email";
 import { pushReady } from "./push";
 
-// A signed-in user's notification choices (NOT-05, ANL-07) and push devices (NOT-04), for the dashboard page and the app API.
+// A signed-in user's notification choices (NOT-05, ANL-07) and push devices (NOT-04).
 // Opt-ins are recorded against the user's own OTP-verified mobile; removing the row is the opt-out.
 export const OPT_KEYS = ["whatsapp:alerts", "whatsapp:marketing", "push:alerts", "push:marketing"] as const;
 export type OptKey = (typeof OPT_KEYS)[number];

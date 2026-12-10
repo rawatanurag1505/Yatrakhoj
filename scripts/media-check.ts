@@ -1,4 +1,4 @@
-// Self-check for lib/media.ts (photos and videos, shared by the dashboard and /api/v1/me/businesses/<id>/...).
+// Self-check for lib/media.ts (photos and videos).
 // Throwaway users; the business is borrowed and restored. Run: npx tsx --env-file=.env scripts/media-check.ts
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";

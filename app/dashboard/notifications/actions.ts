@@ -5,7 +5,7 @@ import { dropPushSub as drop, OPT_KEYS, saveEmailPref, savePrefs as save, savePu
 import { pushReady } from "@/lib/push";
 import { requireUser } from "@/lib/session";
 
-// The rules live in lib/preferences.ts (the app API shares them)
+// The rules live in lib/preferences.ts
 // NOT-05: each ticked box is a recorded opt-in for this user's own (OTP-verified) mobile; unticked removes it
 export async function savePrefs(f: FormData) {
   const u = await requireUser("/dashboard/notifications");

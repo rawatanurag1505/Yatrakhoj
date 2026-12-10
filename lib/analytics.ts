@@ -5,8 +5,8 @@ export const VIEW_TYPES = ["search_impression", "profile_view", "destination_vie
 export const CLICK_TYPES = ["call_click", "whatsapp_click", "directions_click", "website_click", "link_click", "placement_click"] as const; // link_click: server-side only, from /go/<code>
 const TYPES = new Set<string>([...VIEW_TYPES, ...CLICK_TYPES]);
 
-const IST = 330 * 60_000;
-export const istDay = (t: number | Date) => new Date(+t + IST).toISOString().slice(0, 10);
+import { istDay } from "./ist";
+export { istDay };
 export const isBot = (ua: string) => !ua || /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|curl|wget|python|node-fetch/i.test(ua);
 export const device = (ua: string) => (/ipad|tablet/i.test(ua) ? "tablet" : /mobi|android|iphone/i.test(ua) ? "mobile" : "desktop");
 

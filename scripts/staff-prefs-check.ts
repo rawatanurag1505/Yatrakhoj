@@ -1,4 +1,4 @@
-// Self-check for lib/staff.ts and lib/preferences.ts (shared by the dashboard and /api/v1/me/...).
+// Self-check for lib/staff.ts and lib/preferences.ts .
 // Throwaway users; the business is borrowed and restored. Run: npx tsx --env-file=.env scripts/staff-prefs-check.ts
 import assert from "node:assert/strict";
 import { db } from "../lib/db";

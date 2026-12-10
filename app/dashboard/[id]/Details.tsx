@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import { attrFields, parseAttrs, PRICE_UNIT } from "@/lib/attributes";
 import { saveDetails } from "@/lib/details";
+import { DAYS, DAY_NAME, parseHours } from "@/lib/hours";
 import HereButton from "./HereButton";
 import { owned } from "./Social";
 
-// Owner (or admin), like Locality. The rules live in lib/details.ts so the app API shares them.
+// Owner (or admin), like Locality. The rules live in lib/details.ts.
 async function save(fd: FormData) {
   "use server";
   const bid = Number(fd.get("bid"));
@@ -13,8 +14,8 @@ async function save(fd: FormData) {
   redirect(`/dashboard/${bid}?s=profile&msg=${encodeURIComponent(r.message)}#details`);
 }
 
-export default function Details({ b }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; category: { groupName: string } } }) {
-  const group = b.category.groupName, a = parseAttrs(b.attrs);
+export default function Details({ b }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; hours: string; category: { groupName: string } } }) {
+  const group = b.category.groupName, a = parseAttrs(b.attrs), hrs = parseHours(b.hours) ?? {};
   const has = (k: string, v: string) => Array.isArray(a[k]) && (a[k] as string[]).includes(v);
   return (
     <section id="details" className="scroll-mt-24 space-y-2">
@@ -42,6 +43,16 @@ export default function Details({ b }: { b: { id: number; nameHi: string | null;
             : <><textarea name={`a_${f.key}`} rows={3} defaultValue={Array.isArray(a[f.key]) ? (a[f.key] as string[]).join("\n") : ""} aria-label={f.label} className="w-full px-3 py-2" /><p className="hint">{f.hint}</p></>}
           </fieldset>
         ))}
+        <fieldset className="space-y-2"><legend className="font-medium">Opening hours <span className="font-normal text-gray-500">(India time)</span></legend>
+          <div className="space-y-2">{DAYS.map((d) => { const w = hrs[d], t = w && w !== "24h" ? w.split("-") : ["09:00", "18:00"]; return (
+            <div key={d} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <label className="flex w-32 items-center gap-2"><input type="checkbox" name={`h_${d}_on`} value="1" defaultChecked={!!w} className="size-4" />{DAY_NAME[d]}</label>
+              <input type="time" name={`h_${d}_open`} defaultValue={t[0]} aria-label={`${DAY_NAME[d]} opens`} className="input h-9 w-32" />
+              <span className="text-gray-500">to</span>
+              <input type="time" name={`h_${d}_close`} defaultValue={t[1]} aria-label={`${DAY_NAME[d]} closes`} className="input h-9 w-32" />
+              <label className="flex items-center gap-1.5 text-gray-600"><input type="checkbox" name={`h_${d}_all`} value="1" defaultChecked={w === "24h"} className="size-4" />24 hours</label>
+            </div>); })}</div>
+          <p className="hint">Tick the days you are open. Shown on your page with an Open now label, and used by the Open now search filter. Leave every day unticked to show no hours.</p></fieldset>
         <fieldset className="space-y-2"><legend className="font-medium">In Hindi <span className="font-normal text-gray-500">(optional)</span></legend>
           <input name="nameHi" lang="hi" maxLength={100} defaultValue={b.nameHi ?? ""} placeholder="व्यवसाय का नाम" aria-label="Business name in Hindi" className="input h-10 w-full" />
           <textarea name="descriptionHi" lang="hi" rows={3} maxLength={2000} defaultValue={b.descriptionHi ?? ""} placeholder="विवरण" aria-label="Description in Hindi" className="w-full px-3 py-2" />

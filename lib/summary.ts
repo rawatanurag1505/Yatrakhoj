@@ -4,13 +4,13 @@
 import { istDay, range, summary } from "./analytics";
 import { benchmarks, fmtRate, gapText } from "./benchmarks";
 import { db } from "./db";
+import { istDate } from "./ist";
 import { notify } from "./notifications";
 
 const SITE = () => process.env.SITE_URL ?? "http://localhost:3000";
-const IST = 5.5 * 3600_000;
 const change = (n: number, before: number) => (before ? `${n >= before ? "up" : "down"} ${Math.abs(Math.round(((n - before) / before) * 100))}%` : n ? "new" : "no change");
 
-export const isMonday = (now: Date) => new Date(now.getTime() + IST).getUTCDay() === 1;
+export const isMonday = (now: Date) => istDate(now).getUTCDay() === 1;
 
 export async function summaryText(b: { id: number; categoryId: number; destinationId: number; name: string }) {
   const [s, bench] = await Promise.all([summary(b.id, "7d", true), benchmarks(b, range(7), range(7, 7))]);

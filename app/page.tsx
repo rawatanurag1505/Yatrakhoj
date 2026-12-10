@@ -2,7 +2,7 @@ import Link from "@/components/L";
 import { alternates } from "@/lib/langurl";
 import { ArrowRight, ArrowUpRight, ChatCircleText, CheckCircle, Mountains, Star, Storefront } from "@phosphor-icons/react/dist/ssr";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
-import { coords } from "@/components/DestinationMap";
+import { coords } from "@/lib/places";
 import { iconFor } from "@/components/categoryIcon";
 import Ridges from "@/components/Ridges";
 import SearchBar from "@/components/SearchBar";

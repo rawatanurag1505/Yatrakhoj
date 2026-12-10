@@ -4,7 +4,7 @@ import { setClosed, todayIst } from "./bookings";
 import type { Result } from "./media";
 import { ownBusinesses } from "./session";
 
-// What a business rents out (rooms, vehicles) and the dates it has closed (Phase 3 groundwork), for the dashboard and the app API.
+// What a business rents out (rooms, vehicles) and the dates it has closed (Phase 3 groundwork).
 // Owner or admin only, like the other business-level settings; food businesses have nothing to rent. Money is stored in paise.
 const NOT_FOUND: Result = { ok: false, message: "Not found.", notFound: true };
 const fail = (message: string): Result => ({ ok: false, message });

@@ -1,4 +1,4 @@
-// Self-check for lib/units.ts (rooms/vehicles and closed dates, shared by the dashboard and /api/v1/me/businesses/<id>/units).
+// Self-check for lib/units.ts (rooms/vehicles and closed dates).
 // Throwaway users; the business is borrowed and restored. Run: npx tsx --env-file=.env scripts/units-check.ts
 import assert from "node:assert/strict";
 import { db } from "../lib/db";
@@ -55,6 +55,7 @@ async function main() {
     assert.equal(await db.unitDay.count({ where: { unitId: added.id } }), 0);
   } finally {
     await db.unit.deleteMany({ where: { businessId: stay.id } });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- id is dropped so the row is recreated with a new one
     for (const { days, id: _id, ...k } of kept) await db.unit.create({ data: { ...k, days: { create: days.map(({ day, quantity }) => ({ day, quantity })) } } });
     await db.businessStaff.deleteMany({ where: { businessId: stay.id, userId: staff.id } });
     await db.business.update({ where: { id: stay.id }, data: was });

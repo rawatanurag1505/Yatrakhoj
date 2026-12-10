@@ -5,7 +5,7 @@ import { PERM_LABEL as LABEL, removeStaff as remove, setStaff } from "@/lib/staf
 
 const back = (id: number, msg: string): never => redirect(`/dashboard/${id}?s=profile&msg=${encodeURIComponent(msg)}#staff`);
 
-// owner-only, and the rules live in lib/staff.ts (the app API shares them)
+// owner-only, and the rules live in lib/staff.ts
 async function addStaff(fd: FormData) {
   "use server";
   const id = Number(fd.get("bid")), user = await currentUser();

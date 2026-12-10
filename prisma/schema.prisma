@@ -75,6 +75,7 @@ model Business {
   priceTo       Int?        // rupees; optional top of the range (lib/attributes.ts)
   lat           Float?      // exact pin, set by the owner or our team; must be within 60 km of the destination
   lng           Float?
+  hours         String      @default("") // weekly opening hours JSON, see lib/hours.ts; empty = never set
   attrs         String      @default("{}") // BIZ-04: amenities and category details as JSON, see lib/attributes.ts
   logo          String?     // uploads/<logo>.webp, used on promotional creatives (PROMO-05)
   website       String?     // SOC-01: http(s) only, shown on the profile
@@ -112,7 +113,6 @@ model Business {
   campaigns     Campaign[]
   promoRequests PromoRequest[]
   units         Unit[]
-  bookings      Booking[]
   createdById   Int?        // account owner in sales: the executive who created it or was assigned it (RBAC-05, CRM-07)
   prospect      Prospect?
   claimToken    String?     @unique // BIZ-08: secret claim link for sales-created listings; cleared once claimed
@@ -662,7 +662,6 @@ model Unit {
   sizeSqft   Int?
   features   String    @default("") // comma-separated short tags, up to 4: "Mountain view,Balcony"
   days       UnitDay[]
-  bookings   Booking[]
   createdAt  DateTime  @default(now())
 }
 
@@ -675,44 +674,6 @@ model UnitDay {
   quantity Int    // available that day
 
   @@unique([unitId, day])
-}
-
-// Status machine and availability maths live in lib/bookings.ts
-model Booking {
-  id         Int              @id @default(autoincrement())
-  ref        String           @unique
-  business   Business         @relation(fields: [businessId], references: [id])
-  businessId Int
-  unit       Unit?            @relation(fields: [unitId], references: [id], onDelete: SetNull)
-  unitId     Int?
-  userId     Int?             // the traveller, if signed in
-  name       String
-  mobile     String
-  checkIn    String           // yyyy-mm-dd
-  checkOut   String           // yyyy-mm-dd, the morning they leave
-  guests     Int
-  units      Int              @default(1)
-  totalPaise Int
-  status     String           @default("requested") // requested|confirmed|declined|cancelled|completed
-  payments   BookingPayment[]
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
-
-  @@index([businessId, status])
-}
-
-// The booking ledger, kept apart from Payment (plan subscriptions): the two never share invoices, GST treatment or refunds.
-model BookingPayment {
-  id                Int      @id @default(autoincrement())
-  booking           Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  bookingId         Int
-  kind              String   // advance|balance|refund
-  amountPaise       Int      // always positive; kind says which way the money went
-  status            String   @default("created") // created|paid|failed
-  razorpayOrderId   String?  @unique
-  razorpayPaymentId String?  @unique
-  createdAt         DateTime @default(now())
-  paidAt            DateTime?
 }
 
 // The contact page form: read in /admin/messages

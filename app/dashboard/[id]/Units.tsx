@@ -7,7 +7,7 @@ import { addUnit, closeDates, removeUnit } from "@/lib/units";
 const back = (bid: number, m: string): never => redirect(`/dashboard/${bid}?s=profile&msg=${encodeURIComponent(m)}#units`);
 
 // Phase 3 groundwork: owners list what they rent out and close dates. Travellers can't book from this yet; it is shown on the listing later.
-// The rules live in lib/units.ts (the app API shares them).
+// The rules live in lib/units.ts.
 async function add(fd: FormData) {
   "use server";
   const bid = Number(fd.get("bid")), user = await currentUser();

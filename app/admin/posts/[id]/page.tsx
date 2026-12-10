@@ -2,11 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
+import { istDay } from "@/lib/ist";
 import Act from "../../Act";
 import { hindi, remove, restore, save } from "../actions";
 export const dynamic = "force-dynamic";
 
-const ist = (d: Date | null) => (d ? new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10) : "");
+const ist = (d: Date | null) => (d ? istDay(d) : "");
 
 export default async function Editor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   await requireAdmin();

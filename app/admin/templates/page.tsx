@@ -2,10 +2,11 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
+import { istDay } from "@/lib/ist";
 import Act from "../Act";
 export const dynamic = "force-dynamic";
 
-const day = (d: Date | null) => (d ? new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10) : "");
+const day = (d: Date | null) => (d ? istDay(d) : "");
 const date = (v: FormDataEntryValue | null, end = false) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? new Date(`${v}T${end ? "23:59:59.999" : "00:00:00"}+05:30`) : null);
 
 // PROMO-03: create or edit (same form), duplicate, enable/disable, schedule

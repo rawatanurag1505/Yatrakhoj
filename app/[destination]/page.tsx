@@ -2,7 +2,7 @@ import Link from "@/components/L";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
-import { coords } from "@/components/DestinationMap";
+import { coords } from "@/lib/places";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
 import SaveToTrip from "@/components/SaveToTrip";

@@ -36,7 +36,7 @@ export async function recomputeRating(businessId: number) {
 
 const EDIT_DAYS = 30;
 
-// Writes or edits one traveller's review of a business. The website's form and the app API both call this, so the rules live in one place.
+// Writes or edits one traveller's review of a business. The rules for it live here.
 // Returns the message to show; `error` means nothing was saved.
 export async function postReview(user: User, o: { slug: string; rating: number; text: string; get: (k: string) => unknown; files: File[]; ip: string; ua: string }) {
   const { slug, rating, text, files } = o;

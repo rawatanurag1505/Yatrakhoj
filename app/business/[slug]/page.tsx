@@ -20,6 +20,7 @@ import { photoUrl } from "@/lib/photos";
 import { embedUrl, posterUrl, videoUrl } from "@/lib/videos";
 import VideoEmbed from "@/components/VideoEmbed";
 import { aspectsFor, MAX_REVIEW_PHOTOS } from "@/lib/reviews";
+import { DAYS, DAY_NAME, openLabel, parseHours, windowText } from "@/lib/hours";
 import { currentUser, permsFor } from "@/lib/session";
 import { replyToReview, reportReview, submitReview } from "./actions";
 import { attrFields, kmBetween, parseAttrs, priceText } from "@/lib/attributes";
@@ -75,6 +76,7 @@ export default async function Profile({ params, searchParams }: P) {
   const packages = list("packages").map((l) => l.split("|").map((x) => x.trim())), itinerary = list("itinerary").map((l) => { const i = l.indexOf(":"); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
   const details = fields.filter((f) => !SECTIONS.includes(f.key)).flatMap((f) => { const v = attrs[f.key]; if (v == null) return [];
     return [[f.label, Array.isArray(v) ? v.join(", ") : f.kind === "number" ? (f.unit === "₹" ? `₹${v}` : `${v} ${f.unit ?? ""}`.trim()) : String(v)] as const]; });
+  const hours = parseHours(b.hours), openNow = openLabel(hours);
   const mine = user && (await db.review.findUnique({ where: { businessId_userId: { businessId: b.id, userId: user.id } } }));
   const can = user ? await permsFor(user, b) : new Set();
   const isOwner = can.has("reviews"); // owner, admin, or staff allowed to reply
@@ -121,6 +123,7 @@ export default async function Profile({ params, searchParams }: P) {
           {km != null && <span>{km < 1 ? "under 1" : km.toFixed(1)} km from {nm(lang, b.destination)} centre</span>}
           {/* FEAT-02: a listing in a paid slot right now is labelled on its profile too */}
           <span className="flex gap-1.5"><Badges lang={lang} b={b} sponsored={!!(await db.placement.findFirst({ where: { businessId: b.id, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } } }))} /></span>
+          {openNow && <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${openNow.open ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>{openNow.text}</span>}
           {list("policies").some((x) => /free cancellation/i.test(x)) && <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-bold text-green-700">{tr(lang, "Free cancellation")}</span>}
           {b.recommended && <Link href="/recommended" className="text-xs text-pine-700 underline">Why recommended?</Link>}
         </div>
@@ -217,6 +220,16 @@ export default async function Profile({ params, searchParams }: P) {
             <section id="policies" className="scroll-mt-24 space-y-3">
               <h2 className={H2}>{tr(lang, "Policies")}</h2>
               <ul className="max-w-[65ch] space-y-2 text-sm text-gray-600">{list("policies").map((x) => <li key={x} className="flex gap-2"><span aria-hidden className="font-bold text-green-600">•</span>{x}</li>)}</ul>
+            </section>
+          )}
+
+          {openNow && hours && (
+            <section id="hours" className="scroll-mt-24 space-y-4">
+              <h2 className={H2}>{tr(lang, "Opening hours")}</h2>
+              <dl className="grid max-w-md gap-x-8 gap-y-2 rounded-[1.125rem] border border-gray-200 p-5 text-sm sm:grid-cols-[max-content_1fr]">
+                {DAYS.map((d) => <div key={d} className="contents"><dt className="text-gray-500">{DAY_NAME[d]}</dt><dd className={`font-semibold ${hours[d] ? "text-pine-800" : "text-gray-400"}`}>{windowText(hours[d])}</dd></div>)}
+              </dl>
+              <p className="text-xs text-gray-500">India time.</p>
             </section>
           )}
 

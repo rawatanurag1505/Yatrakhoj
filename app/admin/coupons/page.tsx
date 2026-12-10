@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { audit, requireAdmin } from "@/lib/admin";
 import { describe, normalize } from "@/lib/coupons";
 import { db } from "@/lib/db";
+import { istDay } from "@/lib/ist";
 import Act from "../Act";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Coupons" };
@@ -34,7 +35,7 @@ async function toggle(f: FormData) {
   redirect("/admin/coupons");
 }
 
-const ist = (d: Date | null) => (d ? new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10) : "–");
+const ist = (d: Date | null) => (d ? istDay(d) : "–");
 
 export default async function Coupons({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   await requireAdmin();

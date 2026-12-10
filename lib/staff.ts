@@ -4,7 +4,7 @@ import { db } from "./db";
 import type { Result } from "./media";
 import { ownBusinesses, PERMS, type Perm } from "./session";
 
-// Who else may work on a business (RBAC-04/07), for the dashboard and the app API. Owner or admin only: staff can't see or change the staff list.
+// Who else may work on a business (RBAC-04/07). Owner or admin only: staff can't see or change the staff list.
 export const PERM_LABEL: Record<Perm, string> = { enquiries: "Leads", photos: "Photos", reviews: "Review replies" };
 const NOT_FOUND: Result = { ok: false, message: "Not found.", notFound: true };
 const fail = (message: string): Result => ({ ok: false, message });
