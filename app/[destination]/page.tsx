@@ -14,26 +14,35 @@ import TravelAlerts from "@/components/TravelAlerts";
 import Sponsored from "@/components/Sponsored";
 import { placed } from "@/lib/placements";
 import { db } from "@/lib/db";
+import { photoUrl } from "@/lib/photos";
+import { currentUser } from "@/lib/session";
 import { score } from "@/lib/enquiry";
 import { getLang } from "@/lib/lang";
 import { nm, ov, tr } from "@/lib/i18n";
 import { alternates } from "@/lib/langurl";
 export const dynamic = "force-dynamic";
 
-const load = cache((slug: string) =>
-  db.destination.findUnique({ where: { slug }, include: { businesses: { where: { status: "approved" }, include: cardInclude }, localities: { orderBy: { name: "asc" } } } }));
+// DEST-08: a draft destination is only visible to admins. BIZ-05: listings based elsewhere that also serve it are included.
+const load = cache(async (slug: string) => {
+  const d = await db.destination.findUnique({ where: { slug }, include: { localities: { orderBy: { name: "asc" } } } });
+  if (!d || (!d.published && !(await currentUser())?.isAdmin)) return null;
+  const businesses = await db.business.findMany({ where: { status: "approved", OR: [{ destinationId: d.id }, { alsoIn: { some: { id: d.id } } }] }, include: cardInclude });
+  return { ...d, businesses };
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ destination: string }> }) {
   const d = await load((await params).destination);
   if (!d) return {};
   const lang = await getLang();
-  return lang === "hi"
+  const m = lang === "hi"
     ? { title: `${nm(lang, d)} यात्रा गाइड: होटल, टैक्सी, ट्रेक और सुझाव`, description: ov(lang, d).slice(0, 160), alternates: alternates(lang, `/${d.slug}`), openGraph: { locale: "hi_IN" } }
     : {
       title: `${d.name} Travel Guide: Hotels, Taxi, Treks and Tips`,
       description: `${d.overview} Find trusted local stays, taxis, treks and guides in ${d.name} and enquire on WhatsApp.`.slice(0, 160),
       alternates: alternates(lang, `/${d.slug}`),
     };
+  // DEST-08: SEO overrides, and drafts stay out of search engines
+  return { ...m, ...(d.metaTitle && { title: d.metaTitle }), ...(d.metaDescription && { description: d.metaDescription }), ...(!d.published && { robots: { index: false } }) };
 }
 
 export default async function Destination({ params, searchParams }: { params: Promise<{ destination: string }>; searchParams: Promise<{ area?: string }> }) {
@@ -58,8 +67,8 @@ export default async function Destination({ params, searchParams }: { params: Pr
           <SaveToTrip kind="destination" refId={d.id} back={`/${d.slug}`} />
         </PageHead>
         {/* MAP-09: the real boundary when an admin has added one (also on phones, since it's information); else the illustration */}
-        <div className={`rise relative mb-10 aspect-[16/10] overflow-hidden rounded-[1.75rem] border border-gray-200/80 ${d.boundary ? "bg-white" : "hidden lg:block"}`} style={{ "--i": 2 } as React.CSSProperties}>
-          {d.boundary ? <BoundaryMap name={dn} lat={d.lat} lng={d.lng} boundary={d.boundary} source={d.boundarySource} /> : <Ridges seed={d.slug} animate className="size-full" />}
+        <div className={`rise relative mb-10 aspect-[16/10] overflow-hidden rounded-[1.75rem] border border-gray-200/80 ${d.boundary || d.hero ? "bg-white" : "hidden lg:block"}`} style={{ "--i": 2 } as React.CSSProperties}>
+          {d.boundary ? <BoundaryMap name={dn} lat={d.lat} lng={d.lng} boundary={d.boundary} source={d.boundarySource} /> : d.hero ? <img src={photoUrl(d.hero)} alt={dn} className="size-full object-cover" /> : <Ridges seed={d.slug} animate className="size-full" />}
           <span className="absolute bottom-4 left-5 rounded-full bg-white/80 px-3 py-1 font-mono text-[11px] text-gray-700 backdrop-blur">{all.length} {lang === "hi" ? "यहाँ सूचीबद्ध" : "listed here"}</span>
         </div>
       </div>

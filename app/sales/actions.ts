@@ -17,7 +17,7 @@ const log = (prospectId: number, userId: number, kind: string, text: string, sta
 
 export async function addProspect(fd: FormData) {
   const u = await requireSales(), mobile = cleanMobile(s(fd, "mobile")), name = s(fd, "name").slice(0, 80);
-  const [cat, dest] = await Promise.all([db.category.findUnique({ where: { id: Number(fd.get("category")) } }), db.destination.findUnique({ where: { id: Number(fd.get("destination")) } })]);
+  const [cat, dest] = await Promise.all([db.category.findFirst({ where: { id: Number(fd.get("category")), active: true } }), db.destination.findFirst({ where: { id: Number(fd.get("destination")), published: true } })]);
   if (!name || !mobile || !cat || !dest) back("/sales", "Add a name, a 10-digit mobile, a category and a destination.");
   const dup = await duplicate(mobile!);
   if (dup) back("/sales", `That number is ${dup}.`);

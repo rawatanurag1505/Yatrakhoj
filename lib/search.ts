@@ -49,8 +49,10 @@ export async function searchBusinesses<I extends Prisma.BusinessInclude>(f: Filt
   const inc = { ...include, destination: true };
   const run = async (match: Prisma.BusinessWhereInput) => (await db.business.findMany({
     where: {
-      status: "approved", ...(f.cat && { category: { slug: f.cat } }), ...(f.dest && { destination: { slug: f.dest } }),
-      ...(f.rating && { rating: { gte: f.rating } }), ...(f.verified && { verifiedUntil: { gt: new Date() } }), ...match,
+      status: "approved", ...(f.cat && { category: { slug: f.cat } }),
+      ...(f.rating && { rating: { gte: f.rating } }), ...(f.verified && { verifiedUntil: { gt: new Date() } }),
+      // BIZ-05: a listing also shows under the destinations it serves; draft destinations stay out
+      AND: [f.dest ? { OR: [{ destination: { slug: f.dest, published: true } }, { alsoIn: { some: { slug: f.dest, published: true } } }] } : { destination: { published: true } }, match],
     },
     include: inc,
   })) as unknown as (Prisma.BusinessGetPayload<{ include: I }> & { destination: Pt })[]; // destination is always included, for distances

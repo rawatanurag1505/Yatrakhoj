@@ -76,7 +76,7 @@ async function Header({ lang }: { lang: Lang }) {
 
 async function Footer({ lang }: { lang: Lang }) {
   const T = (s: string) => tr(lang, s);
-  const [dests, cats] = await Promise.all([db.destination.findMany({ orderBy: { name: "asc" } }), db.category.findMany({ orderBy: { name: "asc" } })]);
+  const [dests, cats] = await Promise.all([db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }), db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } })]);
   const h = "mb-4 text-sm font-bold text-white", a = "block py-1.5 text-sm text-pine-200 hover:text-orange-300";
   return (
     <footer className="mt-24 bg-navy text-pine-100 print:hidden">

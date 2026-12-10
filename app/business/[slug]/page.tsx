@@ -30,7 +30,7 @@ const H2 = "text-2xl font-extrabold tracking-[-0.03em] text-pine-800";
 const load = cache((slug: string) => db.business.findFirst({
   where: { slug, status: "approved" },
   include: {
-    category: true, destination: true, locality: true, photos: { orderBy: { position: "asc" } }, videos: { where: { status: "ready" }, orderBy: { createdAt: "asc" } },
+    category: true, destination: true, alsoIn: { select: { name: true, nameHi: true, slug: true } }, locality: true, photos: { orderBy: { position: "asc" } }, videos: { where: { status: "ready" }, orderBy: { createdAt: "asc" } },
     reviews: { where: { status: "published" }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true, photo: true } } } },
   },
 }));
@@ -119,6 +119,7 @@ export default async function Profile({ params, searchParams }: P) {
       <PageHead crumbs={crumbs} eyebrow={`${nm(lang, b.category)} · ${b.locality ? `${nm(lang, b.locality)}, ` : ""}${nm(lang, b.destination)}`} title={nm(lang, b)}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
           <span className="flex items-center gap-1.5"><MapPin size={16} />{b.address}</span>
+          {b.alsoIn.length > 0 && <span className="text-sm text-gray-600">{tr(lang, "Also serves")} {b.alsoIn.map((d, i) => <span key={d.slug}>{i > 0 && ", "}<Link href={`/${d.slug}`} className="underline">{nm(lang, d)}</Link></span>)}</span>}
           <a href={map} target="_blank" rel="noopener" className="font-bold text-pine-800 hover:underline">View on map ↗</a>
           {km != null && <span>{km < 1 ? "under 1" : km.toFixed(1)} km from {nm(lang, b.destination)} centre</span>}
           {/* FEAT-02: a listing in a paid slot right now is labelled on its profile too */}

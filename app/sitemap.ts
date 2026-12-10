@@ -9,7 +9,7 @@ const SITE = process.env.SITE_URL ?? "http://localhost:3000";
 // ponytail: one sitemap; split by type with generateSitemaps() before it nears 50,000 URLs (SEO-04)
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [dests, cats, biz, combos, posts] = await Promise.all([
-    db.destination.findMany({ select: { id: true, slug: true } }),
+    db.destination.findMany({ where: { published: true }, select: { id: true, slug: true } }),
     db.category.findMany({ select: { id: true, slug: true } }),
     db.business.findMany({ where: { status: "approved" }, select: { slug: true, createdAt: true } }),
     db.business.groupBy({ by: ["destinationId", "categoryId"], where: { status: "approved" }, _count: true }),

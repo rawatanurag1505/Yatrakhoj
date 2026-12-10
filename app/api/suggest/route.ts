@@ -7,9 +7,9 @@ export async function GET(req: Request) {
   if (q.length < 2) return Response.json({ popular: await popularSearches() });
   const has = { OR: [{ name: { contains: q } }, { nameHi: { contains: q } }] };
   const [destinations, businesses, categories] = await Promise.all([
-    db.destination.findMany({ where: has, select: { name: true, slug: true }, take: 4 }),
+    db.destination.findMany({ where: { ...has, published: true }, select: { name: true, slug: true }, take: 4 }),
     db.business.findMany({ where: { status: "approved", ...has }, select: { name: true, slug: true, destination: { select: { name: true } } }, orderBy: { rating: "desc" }, take: 5 }),
-    db.category.findMany({ where: has, select: { name: true }, take: 4 }),
+    db.category.findMany({ where: { ...has, active: true }, select: { name: true }, take: 4 }),
   ]);
   return Response.json({
     destinations: destinations.map((d) => ({ label: d.name, href: `/${d.slug}` })),

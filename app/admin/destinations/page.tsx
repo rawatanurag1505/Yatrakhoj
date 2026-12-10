@@ -83,9 +83,9 @@ async function create(fd: FormData) {
   const lat = Number(fd.get("lat")), lng = Number(fd.get("lng")), overview = String(fd.get("overview") ?? "").trim().slice(0, 1500);
   if (!slug || !overview || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180) || fd.get("lat") === "" || fd.get("lng") === "") back("Give the destination a name, an overview and coordinates such as 30.52 and 79.15.");
   if (slug === "hi" || (await db.destination.findUnique({ where: { slug } }))) back(`The address /${slug} is already taken.`);
-  const d = await db.destination.create({ data: { name, slug, lat, lng, overview } });
+  const d = await db.destination.create({ data: { name, slug, lat, lng, overview, published: false } });
   await audit(admin.id, "destination.create", `destination:${d.id}`, name);
-  redirect(`/admin/destinations/${d.id}?msg=${encodeURIComponent("Created. Add the guide content below.")}`);
+  redirect(`/admin/destinations/${d.id}?msg=${encodeURIComponent("Created as a draft. Add the guide content, then tick Published.")}`);
 }
 
 export default async function Destinations({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
@@ -116,7 +116,7 @@ export default async function Destinations({ searchParams }: { searchParams: Pro
             {d.boundary ? <BoundaryMap name={d.name} lat={d.lat} lng={d.lng} boundary={d.boundary} source={d.boundarySource} /> : <p className="grid size-full place-items-center text-xs text-gray-400">No boundary</p>}
           </div>
           <div className="space-y-2">
-            <p><Link href={`/${d.slug}`} className="font-medium hover:underline">{d.name}</Link> <span className="font-mono text-xs text-gray-500">{d.lat}, {d.lng}</span> · <Link href={`/admin/destinations/${d.id}`} className="text-sm font-bold text-pine-800 hover:underline">Edit guide content</Link>{isStale(d.reviewedAt) && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">Review due</span>}</p>
+            <p><Link href={`/${d.slug}`} className="font-medium hover:underline">{d.name}</Link> <span className="font-mono text-xs text-gray-500">{d.lat}, {d.lng}</span> · <Link href={`/admin/destinations/${d.id}`} className="text-sm font-bold text-pine-800 hover:underline">Edit guide content</Link>{!d.published && <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-700">Draft</span>}{isStale(d.reviewedAt) && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">Review due</span>}</p>
             <form action={save} className="space-y-2">
               <input type="hidden" name="id" value={d.id} />
               <textarea name="geojson" required rows={3} placeholder='{"type":"Polygon","coordinates":[[[79.05,30.72],…]]}' className="input w-full py-2 font-mono text-xs" />

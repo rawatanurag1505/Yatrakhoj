@@ -2,6 +2,8 @@ import { db } from "./db";
 import { attrsFromForm, pinFromForm, priceFromForm } from "./attributes";
 import { hoursFromForm } from "./hours";
 
+export const MAX_ALSO = 4;
+
 // BIZ-04 + Phase 3 groundwork: price range, exact pin, opening hours, structured details, Hindi text. The dashboard form calls this
 // with a way to read each field (get) and each multi-value field (all). Returns the message to show; ok is false when nothing was saved.
 export async function saveDetails(bid: number, g: (k: string) => string, all: (k: string) => string[]): Promise<{ ok: boolean; message: string }> {
@@ -15,6 +17,9 @@ export async function saveDetails(bid: number, g: (k: string) => string, all: (k
   const attrs = attrsFromForm(b.category.groupName, g, all);
   const hours = hoursFromForm(g);
   if (hours === null) return { ok: false, message: "Opening hours: each open day needs an opening time that is before its closing time." };
-  await db.business.update({ where: { id: bid }, data: { ...price, ...pin, ...hi, attrs: JSON.stringify(attrs), hours } });
+  // BIZ-05: other published destinations it serves, at most 4 (never its own)
+  const also = [...new Set(all("also").map(Number))].filter((n) => Number.isInteger(n) && n !== b.destinationId).slice(0, MAX_ALSO);
+  const ok = await db.destination.findMany({ where: { id: { in: also }, published: true }, select: { id: true } });
+  await db.business.update({ where: { id: bid }, data: { ...price, ...pin, ...hi, attrs: JSON.stringify(attrs), hours, alsoIn: { set: ok } } });
   return { ok: true, message: "Details saved." };
 }

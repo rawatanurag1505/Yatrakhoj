@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { attrFields, parseAttrs, PRICE_UNIT } from "@/lib/attributes";
 import { saveDetails } from "@/lib/details";
+import { MAX_ALSO } from "@/lib/details";
 import { DAYS, DAY_NAME, parseHours } from "@/lib/hours";
 import HereButton from "./HereButton";
 import { owned } from "./Social";
@@ -14,7 +15,7 @@ async function save(fd: FormData) {
   redirect(`/dashboard/${bid}?s=profile&msg=${encodeURIComponent(r.message)}#details`);
 }
 
-export default function Details({ b }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; hours: string; category: { groupName: string } } }) {
+export default function Details({ b, dests }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; hours: string; category: { groupName: string }; alsoIn: { id: number }[] }; dests: { id: number; name: string }[] }) {
   const group = b.category.groupName, a = parseAttrs(b.attrs), hrs = parseHours(b.hours) ?? {};
   const has = (k: string, v: string) => Array.isArray(a[k]) && (a[k] as string[]).includes(v);
   return (
@@ -33,6 +34,10 @@ export default function Details({ b }: { b: { id: number; nameHi: string | null;
             <HereButton target="pin" />
           </div>
           <p className="hint">Used for the Directions button and to show how far you are. Stand at your business and tap the button, or paste coordinates from a maps app.</p></fieldset>
+        {dests.length > 0 && <fieldset className="space-y-2"><legend className="font-medium">Also serves</legend>
+          <div className="flex flex-wrap gap-2">{dests.map((d) => (
+            <label key={d.id} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-pine-700 has-[:checked]:bg-pine-50"><input type="checkbox" name="also" value={d.id} defaultChecked={b.alsoIn.some((x) => x.id === d.id)} />{d.name}</label>))}</div>
+          <p className="hint">Up to {MAX_ALSO} other destinations where travellers can find you, such as a taxi that runs between towns.</p></fieldset>}
         {attrFields(group).map((f) => (
           <fieldset key={f.key} className="space-y-2"><legend className="font-medium">{f.label}</legend>
             {f.kind === "multi" ? <div className="flex flex-wrap gap-2">{f.options.map((o) => (

@@ -25,6 +25,11 @@ model Destination {
   emergency  String     @default("") // Kind | Name | Phone | last checked yyyy-mm-dd
   nearby     String     @default("") // destination-slug | km
   hidden     String     @default("") // section keys an admin has switched off, comma-separated
+  published  Boolean    @default(true) // DEST-08: false = draft, visible to admins only
+  hero       String?    // uploads/<id>.webp
+  metaTitle       String? // SEO override for the page title
+  metaDescription String?
+  alsoBusinesses Business[] @relation("AlsoIn") // BIZ-05: listings based elsewhere that also serve this destination
   reviewedAt DateTime   @default(now()) // DEST-09: an admin confirmed the page is still right; due again after 180 days
   updatedAt  DateTime   @default(now()) @updatedAt
   lat        Float
@@ -66,6 +71,7 @@ model Category {
   name       String
   groupName  String
   nameHi     String?
+  active     Boolean    @default(true) // BIZ-03: off = hidden from menus, filters and new listings; existing listings keep it
   docs       String     @default("") // VER-05: required verification documents, one per line; empty = default for groupName (lib/verification.ts)
   businesses Business[]
   prospects  Prospect[]
@@ -112,6 +118,7 @@ model Business {
   locality      Locality?   @relation(fields: [localityId], references: [id], onDelete: SetNull) // DEST-11; must belong to the same destination
   localityId    Int?
   destinationId Int
+  alsoIn        Destination[] @relation("AlsoIn") // BIZ-05: up to 4 other destinations it serves
   category      Category    @relation(fields: [categoryId], references: [id])
   categoryId    Int
   enquiries     Enquiry[]

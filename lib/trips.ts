@@ -11,7 +11,7 @@ const own = (userId: number, id: number) => db.trip.findFirst({ where: { id, use
 // Saves into an existing trip, or creates one when no tripId is given. Saving the same thing twice is fine.
 export async function save(userId: number, o: { tripId?: number; name?: string; kind: string; refId: number }) {
   if (o.kind !== "business" && o.kind !== "destination") return { error: "Can't save that." } as const;
-  const there = o.kind === "business" ? await db.business.count({ where: { id: o.refId, status: "approved" } }) : await db.destination.count({ where: { id: o.refId } });
+  const there = o.kind === "business" ? await db.business.count({ where: { id: o.refId, status: "approved" } }) : await db.destination.count({ where: { id: o.refId, published: true } });
   if (!there) return { error: "That listing isn't available." } as const;
   let trip = o.tripId ? await own(userId, o.tripId) : null;
   if (o.tripId && !trip) return { error: "Trip not found." } as const;

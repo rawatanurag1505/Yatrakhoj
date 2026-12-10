@@ -17,7 +17,7 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
     db.prospect.findMany({ where: { ...scope, stage: { in: ["paid", "lost"] } }, include, orderBy: { updatedAt: "desc" }, take: 30 }),
     // CRM-04: the Today list is every follow-up due by midnight IST, oldest first
     db.prospect.findMany({ where: { ...scope, stage: { in: OPEN }, followUpAt: { lte: eod } }, include, orderBy: { followUpAt: "asc" } }),
-    db.category.findMany({ orderBy: { name: "asc" } }), db.destination.findMany({ orderBy: { name: "asc" } }),
+    db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } }), db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }),
     u.isAdmin ? db.user.findMany({ where: { isSales: true }, orderBy: { name: "asc" } }) : [],
   ]);
   const who = (a: { name: string | null; mobile: string } | null) => (a ? a.name ?? a.mobile : "Unassigned");

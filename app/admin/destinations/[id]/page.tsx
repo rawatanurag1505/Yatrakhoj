@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { audit, requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { hiddenSet, isStale, SECTIONS } from "@/lib/destination";
+import { deletePhotoFiles, photoUrl, processPhoto } from "@/lib/photos";
 export const dynamic = "force-dynamic";
 
 // The text areas, with the format each one reads (lib/destination.ts). A blank area hides its section on the page.
@@ -23,13 +24,21 @@ async function save(fd: FormData) {
   const t = (k: string, max: number) => String(fd.get(k) ?? "").trim().slice(0, max);
   const overview = t("overview", 1500);
   if (!overview) redirect(`/admin/destinations/${id}?msg=${encodeURIComponent("The overview can't be empty.")}`);
+  // DEST-08: hero image (replaces the old one), SEO overrides and draft/published
+  const hero = fd.get("hero");
+  let file: string | undefined;
+  if (hero instanceof File && hero.size) {
+    try { file = await processPhoto(Buffer.from(await hero.arrayBuffer()), 1200); } catch (e) { redirect(`/admin/destinations/${id}?msg=${encodeURIComponent((e as Error).message)}`); }
+  }
   const data = {
+    published: !!fd.get("published"), metaTitle: t("metaTitle", 70) || null, metaDescription: t("metaDescription", 170) || null, ...(file && { hero: file }),
     overview, overviewHi: t("overviewHi", 1500) || null, nameHi: t("nameHi", 80) || null,
     ...Object.fromEntries(AREAS.map(([k]) => [k, t(k, 4000)])),
     hidden: SECTIONS.filter(([k]) => !fd.get(`show_${k}`)).map(([k]) => k).join(","),
     ...(fd.get("reviewed") && { reviewedAt: new Date() }),
   };
   await db.destination.update({ where: { id }, data });
+  if (file && d.hero) await deletePhotoFiles(d.hero);
   await audit(admin.id, "destination.content", `destination:${id}`, `${d.name}${fd.get("reviewed") ? " · marked reviewed" : ""}`);
   redirect(`/admin/destinations/${id}?msg=${encodeURIComponent("Saved.")}`);
 }
@@ -47,6 +56,13 @@ export default async function EditDestination({ params, searchParams }: { params
       {msg && <p role="status" className="notice">{msg}</p>}
       <form action={save} className="panel space-y-5 p-5 text-sm">
         <input type="hidden" name="id" value={d.id} />
+        <label className="flex items-center gap-2 font-medium"><input type="checkbox" name="published" value="1" defaultChecked={d.published} className="size-4" />Published <span className="font-normal text-gray-500">(untick to keep it as a draft that only admins can see)</span></label>
+        <div className="field"><label htmlFor="hero" className="label">Hero image (JPG, PNG or WebP, at least 1200 px)</label>
+          {d.hero && <img src={photoUrl(d.hero, true)} alt="" className="mb-2 h-24 rounded-lg object-cover" />}<input id="hero" name="hero" type="file" accept="image/jpeg,image/png,image/webp" className="text-sm" /></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="field"><label htmlFor="metaTitle" className="label">SEO title (optional)</label><input id="metaTitle" name="metaTitle" maxLength={70} defaultValue={d.metaTitle ?? ""} className="input h-10" /></div>
+          <div className="field"><label htmlFor="metaDescription" className="label">SEO description (optional)</label><input id="metaDescription" name="metaDescription" maxLength={170} defaultValue={d.metaDescription ?? ""} className="input h-10" /></div>
+        </div>
         <div className="field"><label htmlFor="overview" className="label">Overview</label><textarea id="overview" name="overview" required rows={3} maxLength={1500} defaultValue={d.overview} className="w-full px-3 py-2" /></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="field"><label htmlFor="nameHi" className="label">Name in Hindi</label><input id="nameHi" name="nameHi" maxLength={80} defaultValue={d.nameHi ?? ""} className="input h-10" /></div>

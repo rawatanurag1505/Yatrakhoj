@@ -20,7 +20,7 @@ const STEPS = [["Explore services", "Browse travel categories and discover busin
 const FAQ = [["What is YatraKhoj?", "A travel discovery directory that helps travellers find local travel businesses and contact them directly."], ["Which services can travellers discover?", "Hotels, homestays, taxis, tour operators, trekking services, guides, restaurants and other local travel experiences."], ["How can a traveller confirm a booking?", "Contact the provider to confirm availability, final pricing, payment methods, inclusions and cancellation terms."], ["Can a local business join YatraKhoj?", "Yes. Use “List your business” to create a listing, or contact the team to learn about listing options."]];
 
 export default async function About() {
-  const [lang, cats] = [await getLang(), await db.category.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { businesses: { where: { status: "approved" } } } } } })];
+  const [lang, cats] = [await getLang(), await db.category.findMany({ where: { active: true }, orderBy: { name: "asc" }, include: { _count: { select: { businesses: { where: { status: "approved" } } } } } })];
   return (
     <main className="space-y-20 pb-6">
       <section className="shell grid items-center gap-10 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-14">

@@ -9,6 +9,7 @@ import Track from "@/components/Track";
 import Sponsored from "@/components/Sponsored";
 import { placed } from "@/lib/placements";
 import { db } from "@/lib/db";
+import { currentUser } from "@/lib/session";
 import { MIN_INDEXABLE, score } from "@/lib/enquiry";
 import { getLang } from "@/lib/lang";
 import { nm, tr } from "@/lib/i18n";
@@ -17,8 +18,8 @@ export const dynamic = "force-dynamic";
 
 const load = cache(async (dest: string, cat: string) => {
   const [d, c] = await Promise.all([db.destination.findUnique({ where: { slug: dest } }), db.category.findUnique({ where: { slug: cat } })]);
-  if (!d || !c) return null;
-  const list = await db.business.findMany({ where: { status: "approved", destinationId: d.id, categoryId: c.id }, include: cardInclude });
+  if (!d || !c || (!d.published && !(await currentUser())?.isAdmin)) return null;
+  const list = await db.business.findMany({ where: { status: "approved", categoryId: c.id, OR: [{ destinationId: d.id }, { alsoIn: { some: { id: d.id } } }] }, include: cardInclude });
   return { d, c, list: list.sort((a, b) => score(b) - score(a)) };
 });
 

@@ -38,7 +38,7 @@ async function saveNote(fd: FormData) {
 export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string; s?: string }> }) {
   const id = Number((await params).id);
   const user = await requireUser(`/dashboard/${id}`);
-  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true } }, category: true } });
+  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true } }, category: true, alsoIn: { select: { id: true } } } });
   if (!b) notFound(); // same response for "not yours" and "doesn't exist"
   const can = await permsFor(user, b);
   // traveller contact details are only loaded for people allowed to see leads
@@ -114,7 +114,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       {at("media") && can.has("photos") && <Videos id={b.id} />}
       {at("profile") && can.has("staff") && <Verification b={b} />}
       {at("profile") && can.has("staff") && <Social b={b} />}
-      {at("profile") && can.has("staff") && <Details b={b} />}
+      {at("profile") && can.has("staff") && <Details b={b} dests={await db.destination.findMany({ where: { published: true, id: { not: b.destinationId } }, select: { id: true, name: true }, orderBy: { name: "asc" } })} />}
       {at("profile") && can.has("staff") && <Units b={b} />}
       {at("profile") && can.has("staff") && <Locality b={b} />}
       {at("profile") && can.has("staff") && <Staff id={b.id} />}

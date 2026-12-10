@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 
 // The listing fields, shared by /register and /sales
 export default async function BusinessForm({ action, owner = "", whatsapp = "", submit }: { action: (fd: FormData) => Promise<void>; owner?: string; whatsapp?: string; submit: string }) {
-  const [dests, cats] = await Promise.all([db.destination.findMany(), db.category.findMany()]);
+  const [dests, cats] = await Promise.all([db.destination.findMany({ where: { published: true } }), db.category.findMany({ where: { active: true } })]);
   const F = ({ id, label, hint, children, wide }: { id: string; label: string; hint?: string; children: React.ReactNode; wide?: boolean }) => (
     <div className={`field ${wide ? "sm:col-span-2" : ""}`}><label htmlFor={id} className="label">{label}</label>{children}{hint && <p className="hint">{hint}</p>}</div>
   );

@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 
 const GROUPS: [string, [string, string][]][] = [
   ["Overview", [["Dashboard", "/admin"]]],
-  ["Directory", [["Approvals", "/admin/approvals"], ["Businesses", "/admin/businesses"], ["Destinations", "/admin/destinations"], ["Verification", "/verify"]]],
+  ["Directory", [["Approvals", "/admin/approvals"], ["Businesses", "/admin/businesses"], ["Destinations", "/admin/destinations"], ["Categories", "/admin/categories"], ["Verification", "/verify"]]],
   ["Commercial", [["Payments", "/admin/payments"], ["Coupons", "/admin/coupons"], ["Referrals", "/admin/referrals"], ["Placements", "/admin/placements"]]],
   ["Growth", [["Templates", "/admin/templates"], ["Broadcast", "/admin/broadcast"], ["Posts", "/admin/posts"], ["Alerts", "/admin/alerts"], ["Benchmarks", "/admin/benchmarks"], ["Messages", "/admin/messages"]]],
   ["Platform", [["Users", "/admin/users"], ["Audit log", "/admin/audit"]]],

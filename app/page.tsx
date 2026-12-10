@@ -25,8 +25,8 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const lang = await getLang(), T = (s: string) => tr(lang, s);
   const [dests, cats, listed, sponsored, guides] = await Promise.all([
-    db.destination.findMany({ include: { _count: { select: { businesses: { where: { status: "approved" } } } } } }),
-    db.category.findMany({ include: { _count: { select: { businesses: { where: { status: "approved" } } } } } }),
+    db.destination.findMany({ where: { published: true }, include: { _count: { select: { businesses: { where: { status: "approved" } } } } } }),
+    db.category.findMany({ where: { active: true }, include: { _count: { select: { businesses: { where: { status: "approved" } } } } } }),
     db.business.findMany({ where: { status: "approved" }, include: cardInclude }),
     placed("home"),
     indexFor(lang).then((p) => p.slice(0, 3)),

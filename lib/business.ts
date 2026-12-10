@@ -7,8 +7,8 @@ export async function businessFromForm(fd: FormData): Promise<Prisma.BusinessUnc
   const g = (k: string) => String(fd.get(k) ?? "").trim();
   const name = g("name"), wa = g("whatsapp");
   const [dest, cat] = await Promise.all([
-    db.destination.findUnique({ where: { id: Number(g("destination")) } }),
-    db.category.findUnique({ where: { id: Number(g("category")) } }),
+    db.destination.findFirst({ where: { id: Number(g("destination")), published: true } }),
+    db.category.findFirst({ where: { id: Number(g("category")), active: true } }),
   ]);
   if (!name || !dest || !cat || !/^\d{10}$/.test(wa) || !g("address")) return null;
   return {

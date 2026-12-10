@@ -16,7 +16,7 @@ export const metadata = { title: "Search", robots: { index: false, follow: true 
 type SP = { q?: string; sort?: string; cat?: string; dest?: string; rating?: string; max?: string; verified?: string; am?: string | string[]; open?: string; near?: string; radius?: string; bbox?: string };
 export default async function Search({ searchParams }: { searchParams: Promise<SP> }) {
   const f = parseFilters(await searchParams), q = f.q, lang = await getLang(), T = (s: string) => tr(lang, s);
-  const [list, dests, cats] = await Promise.all([searchBusinesses(f, cardInclude), db.destination.findMany({ orderBy: { name: "asc" } }), db.category.findMany({ orderBy: { name: "asc" } })]);
+  const [list, dests, cats] = await Promise.all([searchBusinesses(f, cardInclude), db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }), db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } })]);
   // only listings that match the query can take the search slot
   const sponsored = q ? await placed("search", { among: list.map((b) => b.id) }) : [], organic = list.filter((b) => !sponsored.some((s) => s.id === b.id));
   const maybe = !list.length && q ? didYouMean(q, await vocabulary()) : null, popular = list.length ? [] : await popularSearches();
