@@ -137,6 +137,7 @@ model User {
   id           Int        @id @default(autoincrement())
   mobile       String     @unique // 10 digits
   name         String?
+  photo        String?    // TRV-01: profile photo id (uploads/), shown in the header and on reviews
   email        String?    // ANL-07: for the weekly summary; only used once emailVerifiedAt is set (the owner clicked the link we mailed)
   emailVerifiedAt DateTime?
   isAdmin      Boolean    @default(false)

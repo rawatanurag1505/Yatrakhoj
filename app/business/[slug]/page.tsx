@@ -31,7 +31,7 @@ const load = cache((slug: string) => db.business.findFirst({
   where: { slug, status: "approved" },
   include: {
     category: true, destination: true, locality: true, photos: { orderBy: { position: "asc" } }, videos: { where: { status: "ready" }, orderBy: { createdAt: "asc" } },
-    reviews: { where: { status: "published" }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
+    reviews: { where: { status: "published" }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true, photo: true } } } },
   },
 }));
 
@@ -286,7 +286,7 @@ export default async function Profile({ params, searchParams }: P) {
               {b.reviews.map((r) => (
                 <article key={r.id} className="space-y-3 py-6 first:pt-0">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                    <span className="grid size-9 place-items-center rounded-full bg-pine-100 font-semibold text-pine-800">{(r.user.name ?? "T").slice(0, 1).toUpperCase()}</span>
+                    <span className="grid size-9 place-items-center overflow-hidden rounded-full bg-pine-100 font-semibold text-pine-800">{r.user.photo ? <img src={photoUrl(r.user.photo, true)} alt="" className="size-full object-cover" /> : (r.user.name ?? "T").slice(0, 1).toUpperCase()}</span>
                     <span className="font-medium">{r.user.name ?? "Traveller"}</span>
                     <StarRow n={r.rating} size={13} />
                     <span className="font-mono text-xs text-gray-500">{r.createdAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>

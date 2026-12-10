@@ -2,6 +2,7 @@ import { ConsentReset } from "@/components/Consent";
 import Link from "@/components/L";
 import { CaretDown, List, SignOut } from "@phosphor-icons/react/dist/ssr";
 import { db } from "@/lib/db";
+import { photoUrl } from "@/lib/photos";
 import { currentUser } from "@/lib/session";
 import Logo from "@/components/Logo";
 import LangSwitch from "@/components/LangSwitch";
@@ -39,7 +40,7 @@ async function Header({ lang }: { lang: Lang }) {
             {u.isAdmin && <Link href="/admin" className={`${link} hidden sm:block`}>{T("Admin")}</Link>}
             <details className="relative [&[open]>summary_svg]:rotate-180">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-gray-300 bg-white py-1 pr-3 pl-1 hover:border-pine-800 [&::-webkit-details-marker]:hidden">
-                <span className="grid size-7 place-items-center rounded-lg bg-pine-100 font-mono text-[11px] font-semibold text-pine-800">{u.name ? u.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : u.mobile.slice(-2)}</span>
+                <span className="grid size-7 place-items-center overflow-hidden rounded-lg bg-pine-100 font-mono text-[11px] font-semibold text-pine-800">{u.photo ? <img src={photoUrl(u.photo, true)} alt="" className="size-full object-cover" /> : u.name ? u.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : u.mobile.slice(-2)}</span>
                 <span className="hidden font-mono text-xs text-gray-600 sm:inline">{u.mobile.slice(0, 5)} {u.mobile.slice(5)}</span>
                 <CaretDown size={12} className="text-gray-500 transition-transform" />
               </summary>
@@ -47,6 +48,7 @@ async function Header({ lang }: { lang: Lang }) {
                 {[["/dashboard", "My businesses"], ...(u.isSales || u.isAdmin ? [["/sales", "Sales"]] : []), ...(u.isAdmin ? [["/admin", "Admin"]] : [])].map(([h, l]) => (
                   <Link key={h} href={h} className="block rounded-lg px-3 py-2 hover:bg-gray-100 sm:hidden">{l}</Link>
                 ))}
+                <Link href="/account" className="block rounded-lg px-3 py-2 hover:bg-gray-100">{T("My account")}</Link>
                 <Link href="/enquiries" className="block rounded-lg px-3 py-2 hover:bg-gray-100">{T("My enquiries")}</Link>
                 <Link href="/trips" className="block rounded-lg px-3 py-2 hover:bg-gray-100">{T("My trips")}</Link>
                 <Link href="/dashboard/notifications" className="block rounded-lg px-3 py-2 hover:bg-gray-100">{T("Notifications")}</Link>

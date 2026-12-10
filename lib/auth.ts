@@ -29,8 +29,8 @@ export async function requestOtp(mobile: string): Promise<Result<null>> {
   return { ok: true, value: null };
 }
 
-// On success returns the user, creating the account on first login. Messages never reveal whether an account exists (AUTH-08).
-export async function verifyOtp(mobile: string, code: string) {
+// Checks (and consumes) the code sent to a mobile. Shared by sign-in and the change-number flow.
+export async function checkOtp(mobile: string, code: string) {
   const now = Date.now();
   const o = await db.otp.findUnique({ where: { mobile } });
   if (!o) return { ok: false, error: "Request a new code." } as const;
@@ -43,8 +43,14 @@ export async function verifyOtp(mobile: string, code: string) {
   }
   if (o.expiresAt.getTime() < now) return { ok: false, error: "Code expired. Request a new one." } as const;
   await db.otp.delete({ where: { mobile } });
-  const user = await db.user.upsert({ where: { mobile }, create: { mobile }, update: {} });
-  return { ok: true, value: user } as const;
+  return { ok: true } as const;
+}
+
+// On success returns the user, creating the account on first login. Messages never reveal whether an account exists (AUTH-08).
+export async function verifyOtp(mobile: string, code: string) {
+  const r = await checkOtp(mobile, code);
+  if (!r.ok) return r;
+  return { ok: true, value: await db.user.upsert({ where: { mobile }, create: { mobile }, update: {} }) } as const;
 }
 
 export function hashPassword(pw: string) {
