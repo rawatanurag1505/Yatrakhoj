@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { decideClaim } from "@/lib/claim";
+import { approveChange, FIELDS, parseFields, rejectChange } from "@/lib/changes";
 import { db } from "@/lib/db";
 import { photoUrl } from "@/lib/photos";
 import { recomputeRating } from "@/lib/reviews";
@@ -35,13 +36,34 @@ async function claim(fd: FormData) {
   revalidatePath("/admin/approvals");
 }
 
+// DASH-05: sensitive edits to live listings
+async function decideChange(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin(), id = Number(fd.get("id"));
+  if (fd.get("ok") === "1") {
+    const err = await approveChange(id);
+    await audit(admin.id, "business.change_approve", `business:${id}`, err ?? undefined);
+  } else {
+    const why = reason(fd);
+    if (!why) return;
+    await rejectChange(id, why);
+    await audit(admin.id, "business.change_reject", `business:${id}`, why);
+  }
+  revalidatePath("/admin/approvals");
+}
+
+const LABEL: Record<string, string> = { name: "Name", categoryId: "Category", phone: "Phone", whatsapp: "WhatsApp", address: "Address", lat: "Latitude", lng: "Longitude" };
+
 export default async function Approvals() {
   await requireAdmin();
-  const [list, reviews, claims] = await Promise.all([
+  const [list, reviews, claims, changes, cats] = await Promise.all([
     db.business.findMany({ where: { status: "pending" }, include: { category: true, destination: true, photos: { orderBy: { position: "asc" } } } }),
     db.review.findMany({ where: { OR: [{ status: "pending" }, { reports: { gt: 0 } }] }, include: { business: true }, orderBy: { reports: "desc" } }),
     db.business.findMany({ where: { ownerId: null, claimById: { not: null } }, include: { destination: true }, orderBy: { claimAt: "asc" } }),
+    db.businessChange.findMany({ where: { status: "pending" }, include: { business: true }, orderBy: { updatedAt: "asc" } }),
+    db.category.findMany({ select: { id: true, name: true } }),
   ]);
+  const catName = new Map(cats.map((c) => [c.id, c.name]));
   const claimants = new Map((await db.user.findMany({ where: { id: { in: claims.map((c) => c.claimById!) } }, select: { id: true, mobile: true, name: true } })).map((u) => [u.id, u]));
   return (
     <main className="space-y-3">
@@ -56,6 +78,14 @@ export default async function Approvals() {
             <Act action={setStatus} fields={{ id: b.id, status: "rejected" }} className="bg-red-600">Reject</Act></div>
         </div>
       ))}
+      <h2 className="pt-4 text-xl font-bold">Edited listings ({changes.length})</h2>
+      {changes.map((c) => { const p = parseFields(c.fields) as Record<string, unknown>, b = c.business as unknown as Record<string, unknown>, show = (k: string, v: unknown) => (k === "categoryId" ? catName.get(Number(v)) : v) ?? "none"; return (
+        <div key={c.id} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4 text-sm">
+          <p><a className="font-bold underline" href={`/dashboard/${c.businessId}`}>{c.business.name}</a></p>
+          <ul className="space-y-1">{FIELDS.filter((k) => k in p).map((k) => <li key={k}><span className="text-gray-500">{LABEL[k]}:</span> <s className="text-gray-400">{String(show(k, b[k]))}</s> → <b>{String(show(k, p[k]))}</b></li>)}</ul>
+          <div className="flex flex-wrap gap-2"><Act action={decideChange} fields={{ id: c.businessId, ok: 1 }} className="bg-green-700">Approve</Act>
+            <Act action={decideChange} fields={{ id: c.businessId, ok: 0 }} ask="Reason shown to the owner" className="bg-red-600">Reject</Act></div>
+        </div>); })}
       <h2 className="pt-4 text-xl font-bold">Ownership claims ({claims.length})</h2>
       {claims.map((b) => { const u = claimants.get(b.claimById!); return (
         <div key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white p-4">

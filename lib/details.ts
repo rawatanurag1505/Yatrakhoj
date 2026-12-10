@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { attrsFromForm, pinFromForm, priceFromForm } from "./attributes";
+import { proposeChange } from "./changes";
 import { hoursFromForm } from "./hours";
 
 export const MAX_ALSO = 4;
@@ -20,6 +21,8 @@ export async function saveDetails(bid: number, g: (k: string) => string, all: (k
   // BIZ-05: other published destinations it serves, at most 4 (never its own)
   const also = [...new Set(all("also").map(Number))].filter((n) => Number.isInteger(n) && n !== b.destinationId).slice(0, MAX_ALSO);
   const ok = await db.destination.findMany({ where: { id: { in: also }, published: true }, select: { id: true } });
-  await db.business.update({ where: { id: bid }, data: { ...price, ...pin, ...hi, attrs: JSON.stringify(attrs), hours, alsoIn: { set: ok } } });
-  return { ok: true, message: "Details saved." };
+  await db.business.update({ where: { id: bid }, data: { ...price, ...hi, attrs: JSON.stringify(attrs), hours, alsoIn: { set: ok } } });
+  // DASH-05: the map pin is a sensitive field, so on a live listing a new location waits for an admin
+  const moved = await proposeChange(b, pin);
+  return { ok: true, message: moved === "queued" ? "Details saved. The new location will go live once our team approves it." : "Details saved." };
 }

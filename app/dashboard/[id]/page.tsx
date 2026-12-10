@@ -14,6 +14,7 @@ import Photos from "./Photos";
 import Videos from "./Videos";
 import Social from "./Social";
 import Locality from "./Locality";
+import Basics from "./Basics";
 import Details from "./Details";
 import Units from "./Units";
 import Verification from "./Verification";
@@ -114,6 +115,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       {at("media") && can.has("photos") && <Videos id={b.id} />}
       {at("profile") && can.has("staff") && <Verification b={b} />}
       {at("profile") && can.has("staff") && <Social b={b} />}
+      {at("profile") && can.has("staff") && <Basics b={b} />}
       {at("profile") && can.has("staff") && <Details b={b} dests={await db.destination.findMany({ where: { published: true, id: { not: b.destinationId } }, select: { id: true, name: true }, orderBy: { name: "asc" } })} />}
       {at("profile") && can.has("staff") && <Units b={b} />}
       {at("profile") && can.has("staff") && <Locality b={b} />}

@@ -8,6 +8,18 @@ datasource db {
 }
 
 // ponytail: strings instead of enums (SQLite); lat/lng floats instead of PostGIS
+// DASH-05: edits to name, category, phone, WhatsApp, address or the map pin wait here for an admin; the live listing keeps its old values meanwhile
+model BusinessChange {
+  id         Int      @id @default(autoincrement())
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId Int      @unique // one open request per listing; new edits merge into it
+  fields     String   // JSON of the new values, e.g. {"name":"…","lat":30.1}
+  status     String   @default("pending") // pending|rejected (kept so the owner can see why)
+  reason     String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
 model Destination {
   id         Int        @id @default(autoincrement())
   slug       String     @unique
@@ -118,6 +130,7 @@ model Business {
   locality      Locality?   @relation(fields: [localityId], references: [id], onDelete: SetNull) // DEST-11; must belong to the same destination
   localityId    Int?
   destinationId Int
+  change        BusinessChange?
   alsoIn        Destination[] @relation("AlsoIn") // BIZ-05: up to 4 other destinations it serves
   category      Category    @relation(fields: [categoryId], references: [id])
   categoryId    Int
