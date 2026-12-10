@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { range } from "@/lib/analytics";
+import { isStale } from "@/lib/destination";
 import { rupees } from "@/lib/payments";
 export const dynamic = "force-dynamic";
 const PERIODS = [7, 30, 90];
@@ -34,6 +35,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     db.payment.count({ where: { status: "pending_approval" } }),
     db.event.groupBy({ by: ["type"], where: { day: { gte: range(days).from } }, _count: true }),
   ]);
+  const dueReview = (await db.destination.findMany({ select: { reviewedAt: true } })).filter((x) => isStale(x.reviewedAt)).length;
   const e = Object.fromEntries(ev.map((x) => [x.type, x._count])) as Record<string, number>;
   const price = new Map(plans.map((p) => [p.key, p.pricePaise]));
   const planValue = paid.reduce((s, b) => s + (price.get(b.plan) ?? 0), 0);
@@ -51,7 +53,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   ];
   const headline = cards.filter(([l]) => ["Businesses", "Users", `WhatsApp enquiries (${days}d)`, `Collected (${days}d, incl. GST)`].includes(l));
   const rest = cards.filter((c) => !headline.includes(c));
-  const QUICK: [string, string, string][] = [["Review listings", `${pending} waiting for approval`, "/admin/approvals"], ["Offline payments", `${toApprove} to approve`, "/admin/payments?status=pending_approval"], ["Reviews to check", `${queue} in the queue`, "/admin/approvals"], ["Messages", "Contact form inbox", "/admin/messages"]];
+  const QUICK: [string, string, string][] = [["Review listings", `${pending} waiting for approval`, "/admin/approvals"], ["Offline payments", `${toApprove} to approve`, "/admin/payments?status=pending_approval"], ["Reviews to check", `${queue} in the queue`, "/admin/approvals"], ["Destinations", `${dueReview} due for review`, "/admin/destinations"], ["Messages", "Contact form inbox", "/admin/messages"]];
   const tile = ([label, value, href]: (typeof cards)[number], big = false) => {
     const body = <><p className="text-sm text-gray-500">{label}</p><p className={`font-extrabold tracking-tight text-pine-800 ${big ? "text-3xl" : "text-2xl"}`}>{value}</p></>;
     return href ? <Link key={label} href={href} className="panel lift p-4">{body}</Link> : <div key={label} className="panel p-4">{body}</div>;
@@ -68,7 +70,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
       </section>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{headline.map((c) => tile(c, true))}</div>
       <section className="panel space-y-3 p-5"><h2 className="font-bold text-pine-800">Quick actions</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{QUICK.map(([t, d, h]) => <Link key={t} href={h} className="lift rounded-xl border border-gray-200 p-3.5"><b className="block text-sm text-pine-800">{t}</b><span className="text-xs text-gray-500">{d}</span></Link>)}</div></section>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{QUICK.map(([t, d, h]) => <Link key={t} href={h} className="lift rounded-xl border border-gray-200 p-3.5"><b className="block text-sm text-pine-800">{t}</b><span className="text-xs text-gray-500">{d}</span></Link>)}</div></section>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{rest.map((c) => tile(c))}</div>
       <p className="text-xs text-gray-500">Views and clicks are unique per visitor per day, excluding bots, admins and each business&apos;s own team.</p>
       <div className="grid gap-6 sm:grid-cols-2">

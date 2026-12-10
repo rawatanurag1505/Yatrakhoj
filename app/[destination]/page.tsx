@@ -8,6 +8,7 @@ import PageHead from "@/components/PageHead";
 import SaveToTrip from "@/components/SaveToTrip";
 import Ridges from "@/components/Ridges";
 import BoundaryMap from "@/components/BoundaryMap";
+import DestinationGuide from "@/components/DestinationGuide";
 import Track from "@/components/Track";
 import TravelAlerts from "@/components/TravelAlerts";
 import Sponsored from "@/components/Sponsored";
@@ -53,6 +54,7 @@ export default async function Destination({ params, searchParams }: { params: Pr
       <div className="grid items-end gap-8 lg:grid-cols-[1.3fr_1fr]">
         <PageHead crumbs={[[T("Home"), "/"], [dn, `/${d.slug}`]]} eyebrow={coords(d.lat, d.lng)} title={lang === "hi" ? `${dn} यात्रा गाइड` : `${d.name} travel guide`}>
           <p className="max-w-[60ch] text-base leading-relaxed text-gray-600 md:text-lg">{ov(lang, d)}</p>
+          <p className="text-xs text-gray-500">{T("Last updated")} {d.updatedAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
           <SaveToTrip kind="destination" refId={d.id} back={`/${d.slug}`} />
         </PageHead>
         {/* MAP-09: the real boundary when an admin has added one (also on phones, since it's information); else the illustration */}
@@ -78,6 +80,7 @@ export default async function Destination({ params, searchParams }: { params: Pr
       {all.length
         ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{list.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div>
         : <NoListings title={`Nothing listed in ${d.name} yet`}>Run a stay, taxi or guide service here? <Link href="/register" className="font-medium text-pine-700 underline">List it free</Link>.</NoListings>}
+      <DestinationGuide d={d} lang={lang} />
     </main>
   );
 }

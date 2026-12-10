@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { parseBoundary } from "@/lib/boundary";
+import { isStale } from "@/lib/destination";
 import { slugify } from "@/lib/places";
 import { db } from "@/lib/db";
 import BoundaryMap from "@/components/BoundaryMap";
@@ -75,6 +76,18 @@ async function removeLocality(fd: FormData) {
   back(`${l.name} removed.`);
 }
 
+// DEST-08: a new destination starts with its name, coordinates and overview; the guide content is filled in on its own page
+async function create(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin(), name = String(fd.get("name") ?? "").trim().slice(0, 80), slug = slugify(name);
+  const lat = Number(fd.get("lat")), lng = Number(fd.get("lng")), overview = String(fd.get("overview") ?? "").trim().slice(0, 1500);
+  if (!slug || !overview || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180) || fd.get("lat") === "" || fd.get("lng") === "") back("Give the destination a name, an overview and coordinates such as 30.52 and 79.15.");
+  if (slug === "hi" || (await db.destination.findUnique({ where: { slug } }))) back(`The address /${slug} is already taken.`);
+  const d = await db.destination.create({ data: { name, slug, lat, lng, overview } });
+  await audit(admin.id, "destination.create", `destination:${d.id}`, name);
+  redirect(`/admin/destinations/${d.id}?msg=${encodeURIComponent("Created. Add the guide content below.")}`);
+}
+
 export default async function Destinations({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   await requireAdmin();
   const { msg } = await searchParams;
@@ -84,6 +97,13 @@ export default async function Destinations({ searchParams }: { searchParams: Pro
       <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Destinations</h1>
         <p className="text-sm text-gray-600">Regions, localities and boundary outlines for destination maps. Draw one at geojson.io, or export an OpenStreetMap boundary, and paste the GeoJSON. OpenStreetMap data needs the credit “© OpenStreetMap contributors”.</p></div>
       {msg && <p className="notice">{msg}</p>}
+      <form action={create} className="grid gap-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-4 text-sm sm:grid-cols-[1fr_120px_120px]">
+        <label className="label">New destination<input name="name" required maxLength={80} placeholder="Gaurikund" className="input h-9" /></label>
+        <label className="label">Latitude<input name="lat" required inputMode="decimal" placeholder="30.65" className="input h-9" /></label>
+        <label className="label">Longitude<input name="lng" required inputMode="decimal" placeholder="79.02" className="input h-9" /></label>
+        <label className="label sm:col-span-3">Overview<textarea name="overview" required rows={2} maxLength={1500} className="w-full px-3 py-2" /></label>
+        <div className="sm:col-span-3"><button className="btn-primary h-9 px-4">Add destination</button></div>
+      </form>
       <form action={addRegion} className="flex flex-wrap items-end gap-2 rounded-[1.25rem] border border-gray-200/80 bg-white p-4">
         <label className="label">New region<input name="name" required maxLength={80} placeholder="Kedarnath valley" className="input h-9" /></label>
         <label className="label">In Hindi (optional)<input name="nameHi" maxLength={80} className="input h-9" /></label>
@@ -96,7 +116,7 @@ export default async function Destinations({ searchParams }: { searchParams: Pro
             {d.boundary ? <BoundaryMap name={d.name} lat={d.lat} lng={d.lng} boundary={d.boundary} source={d.boundarySource} /> : <p className="grid size-full place-items-center text-xs text-gray-400">No boundary</p>}
           </div>
           <div className="space-y-2">
-            <p><Link href={`/${d.slug}`} className="font-medium hover:underline">{d.name}</Link> <span className="font-mono text-xs text-gray-500">{d.lat}, {d.lng}</span></p>
+            <p><Link href={`/${d.slug}`} className="font-medium hover:underline">{d.name}</Link> <span className="font-mono text-xs text-gray-500">{d.lat}, {d.lng}</span> · <Link href={`/admin/destinations/${d.id}`} className="text-sm font-bold text-pine-800 hover:underline">Edit guide content</Link>{isStale(d.reviewedAt) && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">Review due</span>}</p>
             <form action={save} className="space-y-2">
               <input type="hidden" name="id" value={d.id} />
               <textarea name="geojson" required rows={3} placeholder='{"type":"Polygon","coordinates":[[[79.05,30.72],…]]}' className="input w-full py-2 font-mono text-xs" />

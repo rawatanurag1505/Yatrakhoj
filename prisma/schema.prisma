@@ -16,6 +16,17 @@ model Destination {
   posts      Post[]
   nameHi     String?    // DEST-12: Hindi text; falls back to English when empty (lib/i18n.ts)
   overviewHi String?
+  // DEST-02..09: guide content, one entry per line (formats in lib/destination.ts); an empty field hides its section
+  howToReach String     @default("") // Road | Delhi | 450 km | 10 hours
+  bestTime   String     @default("")
+  places     String     @default("") // Name: why go
+  tips       String     @default("")
+  faqs       String     @default("") // Question | Answer
+  emergency  String     @default("") // Kind | Name | Phone | last checked yyyy-mm-dd
+  nearby     String     @default("") // destination-slug | km
+  hidden     String     @default("") // section keys an admin has switched off, comma-separated
+  reviewedAt DateTime   @default(now()) // DEST-09: an admin confirmed the page is still right; due again after 180 days
+  updatedAt  DateTime   @default(now()) @updatedAt
   lat        Float
   lng        Float
   boundary       String? // MAP-09: [[[lng,lat],...],...] rings, normalised from pasted GeoJSON (lib/boundary.ts)
