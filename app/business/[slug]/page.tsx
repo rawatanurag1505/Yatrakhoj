@@ -5,6 +5,10 @@ import { Camera, Check, Globe, MapPin, NavigationArrow, Phone, SealCheck, Star }
 import { Badges, Stars } from "@/components/BusinessCard";
 import { isVerified } from "@/lib/verification";
 import EnquiryForm from "@/components/EnquiryForm";
+import Nearby from "@/components/Nearby";
+import ReportListing from "@/components/ReportListing";
+import ShareButton from "@/components/ShareButton";
+import { rows } from "@/lib/destination";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
 import TravelAlerts from "@/components/TravelAlerts";
@@ -121,6 +125,8 @@ export default async function Profile({ params, searchParams }: P) {
           <span className="flex items-center gap-1.5"><MapPin size={16} />{b.address}</span>
           {b.alsoIn.length > 0 && <span className="text-sm text-gray-600">{tr(lang, "Also serves")} {b.alsoIn.map((d, i) => <span key={d.slug}>{i > 0 && ", "}<Link href={`/${d.slug}`} className="underline">{nm(lang, d)}</Link></span>)}</span>}
           <a href={map} target="_blank" rel="noopener" className="font-bold text-pine-800 hover:underline">View on map ↗</a>
+          <ShareButton title={nm(lang, b)} />
+          <span className="text-xs text-gray-500">{tr(lang, "Last updated")} {b.infoUpdatedAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
           {km != null && <span>{km < 1 ? "under 1" : km.toFixed(1)} km from {nm(lang, b.destination)} centre</span>}
           {/* FEAT-02: a listing in a paid slot right now is labelled on its profile too */}
           <span className="flex gap-1.5"><Badges lang={lang} b={b} sponsored={!!(await db.placement.findFirst({ where: { businessId: b.id, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } } }))} /></span>
@@ -253,6 +259,15 @@ export default async function Profile({ params, searchParams }: P) {
             </section>
           )}
 
+          {rows(b.faqs).length > 0 && (
+            <section id="faqs" className="scroll-mt-24 space-y-4">
+              <JsonLd data={{ "@type": "FAQPage", mainEntity: rows(b.faqs).map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }} />
+              <h2 className={H2}>{tr(lang, "FAQs")}</h2>
+              <div className="max-w-[65ch] divide-y divide-gray-200 rounded-[1.125rem] border border-gray-200">{rows(b.faqs).map(([q, a], i) => (
+                <details key={i} className="p-4"><summary className="cursor-pointer font-bold text-pine-800">{q}</summary><p className="mt-2 text-sm text-gray-600">{a}</p></details>))}</div>
+            </section>
+          )}
+
           <section id="reviews" className="scroll-mt-24 space-y-8">
             <div className="flex items-end justify-between gap-4">
               <h2 className={H2}>{noun === "stay" ? "Guest reviews" : "Traveller reviews"}</h2>
@@ -342,6 +357,7 @@ export default async function Profile({ params, searchParams }: P) {
                   <input id="review-photos" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple className="text-sm text-gray-600" />
                   <p className="hint">{mine?.photos ? "New photos replace your current ones. " : ""}Reviews with photos are checked before they appear.</p>
                 </div>
+                <p className="text-xs text-gray-500">By posting you agree to our <Link href="/review-guidelines" className="underline">review guidelines</Link>.</p>
                 <button className="btn-primary">{user ? "Submit review" : "Sign in to review"}</button>
               </form>
             )}
@@ -363,6 +379,9 @@ export default async function Profile({ params, searchParams }: P) {
               <a href={map} target="_blank" rel="noopener" data-track="directions_click" data-bid={b.id} className="btn-ghost h-10"><NavigationArrow size={16} />Get directions</a>
             </div>
           </section>
+
+          <Nearby b={b} lang={lang} />
+          {!isTeam && <ReportListing slug={b.slug} photos={b.photos.map((p) => ({ id: p.id, alt: p.alt }))} />}
         </div>
 
         {/* Sticky contact column */}

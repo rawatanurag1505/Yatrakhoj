@@ -3,6 +3,9 @@ import { audit, reason, requireAdmin } from "@/lib/admin";
 import { decideClaim } from "@/lib/claim";
 import { approveChange, FIELDS, parseFields, rejectChange } from "@/lib/changes";
 import { db } from "@/lib/db";
+import { notifyOwner, notifyUsers } from "@/lib/inbox";
+import { removePhoto } from "@/lib/media";
+import { openReports, resolveReports } from "@/lib/reports";
 import { photoUrl } from "@/lib/photos";
 import { recomputeRating } from "@/lib/reviews";
 import Act from "../Act";
@@ -12,7 +15,8 @@ async function setStatus(fd: FormData) {
   "use server";
   const admin = await requireAdmin("approvals"), status = String(fd.get("status")), id = Number(fd.get("id"));
   if (!["approved", "rejected"].includes(status)) return;
-  await db.business.update({ where: { id }, data: { status } });
+  const b = await db.business.update({ where: { id }, data: { status } });
+  await notifyOwner(id, status === "approved" ? `${b.name} is approved and live.` : `${b.name} wasn't approved.`, `/dashboard/${id}`);
   await audit(admin.id, `business.${status === "approved" ? "approve" : "reject"}`, `business:${id}`);
   revalidatePath("/admin/approvals");
 }
@@ -32,7 +36,10 @@ async function moderateReview(fd: FormData) {
 async function claim(fd: FormData) {
   "use server";
   const admin = await requireAdmin("approvals"), id = Number(fd.get("id")), approve = fd.get("ok") === "1";
-  if (await decideClaim(id, Number(fd.get("user")), approve)) await audit(admin.id, `business.claim_${approve ? "approve" : "reject"}`, `business:${id}`, approve ? undefined : reason(fd));
+  const claimant = Number(fd.get("user"));
+  if (await decideClaim(id, claimant, approve)) await notifyUsers([claimant], approve ? "Your ownership claim was approved." : "Your ownership claim wasn't approved.", approve ? `/dashboard/${id}` : "/dashboard");
+  else return;
+  await audit(admin.id, `business.claim_${approve ? "approve" : "reject"}`, `business:${id}`, approve ? undefined : reason(fd));
   revalidatePath("/admin/approvals");
 }
 
@@ -54,6 +61,16 @@ async function decideChange(fd: FormData) {
 
 const LABEL: Record<string, string> = { name: "Name", categoryId: "Category", phone: "Phone", whatsapp: "WhatsApp", address: "Address", lat: "Latitude", lng: "Longitude" };
 
+// PROF-08 / MEDIA-08: dismiss a group of reports, or take the reported photo down
+async function handleReport(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin("approvals"), id = Number(fd.get("id")), photo = Number(fd.get("photo")) || null;
+  if (fd.get("remove") === "1" && photo) await removePhoto({ ...admin, isAdmin: true }, id, photo);
+  await resolveReports(id, photo);
+  await audit(admin.id, fd.get("remove") === "1" ? "report.remove_photo" : "report.dismiss", `business:${id}`, photo ? `photo:${photo}` : undefined);
+  revalidatePath("/admin/approvals");
+}
+
 export default async function Approvals() {
   await requireAdmin("approvals");
   const [list, reviews, claims, changes, cats] = await Promise.all([
@@ -63,6 +80,7 @@ export default async function Approvals() {
     db.businessChange.findMany({ where: { status: "pending" }, include: { business: true }, orderBy: { updatedAt: "asc" } }),
     db.category.findMany({ select: { id: true, name: true } }),
   ]);
+  const reports = await openReports();
   const catName = new Map(cats.map((c) => [c.id, c.name]));
   const claimants = new Map((await db.user.findMany({ where: { id: { in: claims.map((c) => c.claimById!) } }, select: { id: true, mobile: true, name: true } })).map((u) => [u.id, u]));
   return (
@@ -76,6 +94,18 @@ export default async function Approvals() {
           <div className="flex gap-2">
             <Act action={setStatus} fields={{ id: b.id, status: "approved" }} className="bg-green-700">Approve</Act>
             <Act action={setStatus} fields={{ id: b.id, status: "rejected" }} className="bg-red-600">Reject</Act></div>
+        </div>
+      ))}
+      <h2 className="pt-4 text-xl font-bold">Reports ({reports.length})</h2>
+      {reports.map((r) => (
+        <div key={`${r.businessId}:${r.photoId}`} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white p-4 text-sm">
+          <div className="flex items-center gap-3">{r.photo && <img src={photoUrl(r.photo, true)} alt="Reported photo" className="h-14 w-20 rounded object-cover" />}
+            <div><a className="font-bold underline" href={`/business/${r.slug}`}>{r.name}</a> · {r.photoId ? "photo" : "listing"} · {r.count} report(s)
+              <p className="text-gray-600">{Object.entries(r.reasons).map(([k, n]) => `${k} (${n})`).join(", ")}</p>
+              {r.notes.slice(0, 3).map((n, i) => <p key={i} className="text-gray-500">“{n}”</p>)}</div></div>
+          <div className="flex flex-wrap gap-2">
+            {r.photoId && <Act action={handleReport} fields={{ id: r.businessId, photo: r.photoId, remove: 1 }} className="bg-red-600">Remove photo</Act>}
+            <Act action={handleReport} fields={{ id: r.businessId, photo: r.photoId ?? "", remove: 0 }} className="bg-gray-600">Dismiss</Act></div>
         </div>
       ))}
       <h2 className="pt-4 text-xl font-bold">Edited listings ({changes.length})</h2>

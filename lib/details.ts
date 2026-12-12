@@ -1,13 +1,18 @@
 import { db } from "./db";
 import { attrsFromForm, pinFromForm, priceFromForm } from "./attributes";
 import { proposeChange } from "./changes";
+import { rows } from "./destination";
 import { hoursFromForm } from "./hours";
 
 export const MAX_ALSO = 4;
+// PROF-10: how many FAQs each plan may publish
+export const FAQ_LIMIT: Record<string, number> = { free: 3, starter: 5, growth: 10, business: 15, premium: 20 };
+export const faqText = (raw: string, plan: string) =>
+  rows(raw).filter((r) => r[0] && r[1]).slice(0, FAQ_LIMIT[plan] ?? FAQ_LIMIT.free).map((r) => `${r[0].slice(0, 150)} | ${r.slice(1).join(" / ").slice(0, 500)}`).join("\n");
 
 // BIZ-04 + Phase 3 groundwork: price range, exact pin, opening hours, structured details, Hindi text. The dashboard form calls this
 // with a way to read each field (get) and each multi-value field (all). Returns the message to show; ok is false when nothing was saved.
-export async function saveDetails(bid: number, g: (k: string) => string, all: (k: string) => string[]): Promise<{ ok: boolean; message: string }> {
+export async function saveDetails(bid: number, g: (k: string) => string, all: (k: string) => string[], byAdmin = false): Promise<{ ok: boolean; message: string }> {
   const b = await db.business.findUniqueOrThrow({ where: { id: bid }, include: { category: true, destination: true } });
   const price = priceFromForm(g("priceFrom"), g("priceTo"));
   if (!price) return { ok: false, message: "Prices are whole rupees, and “up to” can't be lower than “from”." };
@@ -21,8 +26,11 @@ export async function saveDetails(bid: number, g: (k: string) => string, all: (k
   // BIZ-05: other published destinations it serves, at most 4 (never its own)
   const also = [...new Set(all("also").map(Number))].filter((n) => Number.isInteger(n) && n !== b.destinationId).slice(0, MAX_ALSO);
   const ok = await db.destination.findMany({ where: { id: { in: also }, published: true }, select: { id: true } });
-  await db.business.update({ where: { id: bid }, data: { ...price, ...hi, attrs: JSON.stringify(attrs), hours, alsoIn: { set: ok } } });
+  await db.business.update({ where: { id: bid }, data: {
+    ...price, ...hi, attrs: JSON.stringify(attrs), hours, alsoIn: { set: ok }, infoUpdatedAt: new Date(),
+    faqs: faqText(g("faqs"), b.plan), hiddenPlaces: all("hide_place").join("\n").slice(0, 2000),
+  } });
   // DASH-05: the map pin is a sensitive field, so on a live listing a new location waits for an admin
-  const moved = await proposeChange(b, pin);
+  const moved = await proposeChange(b, pin, byAdmin);
   return { ok: true, message: moved === "queued" ? "Details saved. The new location will go live once our team approves it." : "Details saved." };
 }

@@ -131,6 +131,10 @@ model Business {
   localityId    Int?
   destinationId Int
   change        BusinessChange?
+  faqs          String        @default("") // PROF-10: owner FAQs, "Question | Answer" per line (limit per plan)
+  hiddenPlaces  String        @default("") // PROF-11: destination places the owner hid from the nearby panel, one per line
+  infoUpdatedAt DateTime      @default(now()) // PROF-08: last change to what travellers read (not ratings or plan)
+  reports       Report[]
   alsoIn        Destination[] @relation("AlsoIn") // BIZ-05: up to 4 other destinations it serves
   category      Category    @relation(fields: [categoryId], references: [id])
   categoryId    Int
@@ -175,6 +179,7 @@ model User {
   activities   Activity[]
   pushSubs     PushSub[]
   trips        Trip[]
+  inbox        InboxItem[]
   referralCode String?    @unique // Phase 3 loyalty groundwork: set when traveller referrals are built
   createdAt    DateTime   @default(now())
 }
@@ -195,6 +200,34 @@ model AdminRole {
   areas     String   // comma-separated area keys
   users     User[]
   createdAt DateTime @default(now())
+}
+
+// PROF-08 / MEDIA-08: a visitor's report about a listing or one of its photos, grouped for admins until resolved
+model Report {
+  id         Int       @id @default(autoincrement())
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId Int
+  photoId    Int?      // null = the listing itself
+  reason     String
+  note       String    @default("")
+  ipHash     String    // salted hash, only to stop one visitor flooding the queue
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([resolvedAt])
+}
+
+// NOT-07: the in-app inbox (the Notification model is the log of what was sent out by SMS, WhatsApp or push)
+model InboxItem {
+  id        Int       @id @default(autoincrement())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  text      String
+  href      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
 }
 
 model Otp {

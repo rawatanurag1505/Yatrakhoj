@@ -2,6 +2,7 @@
 import type { Business } from "@prisma/client";
 import { db } from "./db";
 import { kmBetween } from "./attributes";
+import { notifyOwner } from "./inbox";
 
 export const FIELDS = ["name", "categoryId", "phone", "whatsapp", "address", "lat", "lng"] as const;
 export type Field = (typeof FIELDS)[number];
@@ -22,10 +23,10 @@ export async function basicsFromForm(g: (k: string) => string): Promise<Patch | 
 
 // A listing that isn't live yet takes the edit straight away (the admin reviews it all at approval). A live one queues it:
 // values equal to the live ones drop out, so putting something back cancels that part of the request.
-export async function proposeChange(b: Live, patch: Patch): Promise<"applied" | "queued" | "same"> {
-  if (b.status !== "approved") {
+export async function proposeChange(b: Live, patch: Patch, byAdmin = false): Promise<"applied" | "queued" | "same"> {
+  if (byAdmin || b.status !== "approved") { // an admin is the approver, so their own edit needn't wait
     const changed = FIELDS.some((k) => k in patch && patch[k] !== b[k]);
-    if (changed) await db.business.update({ where: { id: b.id }, data: patch });
+    if (changed) await db.business.update({ where: { id: b.id }, data: { ...patch, infoUpdatedAt: new Date() } });
     return changed ? "applied" : "same";
   }
   const row = await db.businessChange.findUnique({ where: { businessId: b.id } });
@@ -49,11 +50,16 @@ export async function approveChange(businessId: number): Promise<string | null> 
   if (!cat) return "That category is switched off.";
   if (p.lat != null && p.lng != null && kmBetween({ lat: p.lat, lng: p.lng }, b.destination) > 60) return "The pin is more than 60 km from the destination.";
   await db.$transaction([
-    db.business.update({ where: { id: businessId }, data: { ...p, ...(cat.groupName !== b.category.groupName && { attrs: "{}" }) } }),
+    db.business.update({ where: { id: businessId }, data: { ...p, infoUpdatedAt: new Date(), ...(cat.groupName !== b.category.groupName && { attrs: "{}" }) } }),
     db.businessChange.delete({ where: { businessId } }),
   ]);
+  await notifyOwner(businessId, "Your listing changes were approved and are now live.", `/dashboard/${businessId}?s=profile`);
   return null;
 }
 
-export const rejectChange = (businessId: number, reason: string) => db.businessChange.updateMany({ where: { businessId, status: "pending" }, data: { status: "rejected", reason } });
+export async function rejectChange(businessId: number, reason: string) {
+  const r = await db.businessChange.updateMany({ where: { businessId, status: "pending" }, data: { status: "rejected", reason } });
+  if (r.count) await notifyOwner(businessId, `Your listing change wasn't approved: ${reason}`, `/dashboard/${businessId}?s=profile`);
+  return r;
+}
 export const dismissChange = (businessId: number) => db.businessChange.deleteMany({ where: { businessId, status: "rejected" } });

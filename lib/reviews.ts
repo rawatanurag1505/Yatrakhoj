@@ -1,3 +1,4 @@
+import { notifyOwner, notifyUsers } from "./inbox";
 import type { User } from "@prisma/client";
 import { digest } from "./auth";
 import { db } from "./db";
@@ -71,10 +72,16 @@ export async function postReview(user: User, o: { slug: string; rating: number; 
   await db.review.upsert({ where: { businessId_userId: { businessId: b.id, userId: user.id } }, create: { businessId: b.id, userId: user.id, ...data }, update: data });
   if (added.length && existing?.photos) await Promise.all(existing.photos.split(",").map(deletePhotoFiles));
   await recomputeRating(b.id); // an edit that goes back to moderation drops out of the average
+  if (!reason && !existing) await notifyOwner(b.id, `New ${rating}-star review of ${b.name}.`, `/business/${b.slug}#reviews`, "reviews");
   return { message: reason ? "Thanks! Your review will appear after a quick check." : "Thanks! Your review is live.", published: !reason, slug } as const;
 }
 
 // REV-06: owner, admin, or staff with the reviews permission can reply; one reply, editable, empty removes it. False when it isn't theirs.
 export async function replyToReview(user: User, reviewId: number, reply: string) {
-  return (await db.review.updateMany({ where: { id: reviewId, business: ownBusinesses(user, "reviews") }, data: { reply: reply.trim().slice(0, 1000) || null } })).count > 0;
+  const text = reply.trim().slice(0, 1000) || null;
+  const old = await db.review.findFirst({ where: { id: reviewId, business: ownBusinesses(user, "reviews") }, include: { business: { select: { name: true, slug: true } } } });
+  if (!old) return false;
+  await db.review.update({ where: { id: reviewId }, data: { reply: text } });
+  if (text && !old.reply) await notifyUsers([old.userId], `${old.business.name} replied to your review.`, `/business/${old.business.slug}#reviews`);
+  return true;
 }

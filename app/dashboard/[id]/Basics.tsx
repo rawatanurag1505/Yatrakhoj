@@ -13,7 +13,7 @@ async function save(fd: FormData) {
   if (!b) return;
   const p = await basicsFromForm((k) => String(fd.get(k) ?? "").trim());
   if (typeof p === "string") return back(bid, p);
-  const r = await proposeChange(b, p);
+  const r = await proposeChange(b, p, u!.isAdmin);
   if (r !== "same") await audit(u!.id, r === "queued" ? "business.change_request" : "business.edit", `business:${bid}`);
   back(bid, r === "queued" ? "Sent to our team. The listing shows the old details until they approve." : r === "applied" ? "Saved." : "Nothing changed.");
 }

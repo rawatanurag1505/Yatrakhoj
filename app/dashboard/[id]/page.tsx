@@ -39,7 +39,7 @@ async function saveNote(fd: FormData) {
 export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string; s?: string }> }) {
   const id = Number((await params).id);
   const user = await requireUser(`/dashboard/${id}`);
-  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true } }, category: true, alsoIn: { select: { id: true } } } });
+  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true, places: true } }, category: true, alsoIn: { select: { id: true } } } });
   if (!b) notFound(); // same response for "not yours" and "doesn't exist"
   const can = await permsFor(user, b);
   // traveller contact details are only loaded for people allowed to see leads

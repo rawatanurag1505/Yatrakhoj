@@ -1,7 +1,8 @@
 import { ConsentReset } from "@/components/Consent";
 import Link from "@/components/L";
-import { CaretDown, List, SignOut } from "@phosphor-icons/react/dist/ssr";
+import { Bell, CaretDown, List, SignOut } from "@phosphor-icons/react/dist/ssr";
 import { db } from "@/lib/db";
+import { unreadCount } from "@/lib/inbox";
 import { photoUrl } from "@/lib/photos";
 import { currentUser } from "@/lib/session";
 import Logo from "@/components/Logo";
@@ -20,7 +21,7 @@ export default async function Template({ children }: { children: React.ReactNode
 const NAV: [string, string][] = [["/#destinations", "Destinations"], ["/search?q=Homestays", "Stay"], ["/search?q=Taxi", "Taxi & Travel"], ["/search?q=Trek%20Operators", "Treks & tours"], ["/blog", "Travel guides"]];
 
 async function Header({ lang }: { lang: Lang }) {
-  const u = await currentUser(), T = (s: string) => tr(lang, s);
+  const u = await currentUser(), T = (s: string) => tr(lang, s), unread = u ? await unreadCount(u.id) : 0;
   const link = "rounded-lg px-3 py-2 font-semibold whitespace-nowrap text-gray-700 hover:text-orange-600";
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur-xl print:hidden">
@@ -38,6 +39,9 @@ async function Header({ lang }: { lang: Lang }) {
             <Link href="/dashboard" className={`${link} hidden sm:block`}>{T("My businesses")}</Link>
             {(u.isSales || u.isAdmin) && <Link href="/sales" className={`${link} hidden sm:block`}>{T("Sales")}</Link>}
             {(u.isAdmin || u.adminRole) && <Link href="/admin" className={`${link} hidden sm:block`}>{T("Admin")}</Link>}
+            <Link href="/notifications" aria-label={`${T("Notifications")}: ${unread} unread`} className="relative grid size-10 place-items-center rounded-xl border border-gray-300 text-pine-800 hover:border-pine-800">
+              <Bell size={18} />{unread > 0 && <span className="absolute -top-1.5 -right-1.5 rounded-full bg-orange-500 px-1.5 text-[10px] font-extrabold text-pine-900">{unread > 9 ? "9+" : unread}</span>}
+            </Link>
             <details className="relative [&[open]>summary_svg]:rotate-180">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-gray-300 bg-white py-1 pr-3 pl-1 hover:border-pine-800 [&::-webkit-details-marker]:hidden">
                 <span className="grid size-7 place-items-center overflow-hidden rounded-lg bg-pine-100 font-mono text-[11px] font-semibold text-pine-800">{u.photo ? <img src={photoUrl(u.photo, true)} alt="" className="size-full object-cover" /> : u.name ? u.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : u.mobile.slice(-2)}</span>

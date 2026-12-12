@@ -1,3 +1,4 @@
+import { notifyOwner } from "@/lib/inbox";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { attributed, CMP_COOKIE } from "@/lib/analytics";
@@ -32,6 +33,7 @@ export async function POST(req: Request) {
       campaignId: cmp?.businessId === businessId ? cmp.id : null },
   }));
   // NOT matrix: new enquiry -> owner on WhatsApp and push. First enquiry only (repeats share one lead); never blocks the traveller.
+  if (!existing) await notifyOwner(businessId, `New enquiry from ${name} for ${biz.name}.`, `/dashboard/${businessId}?s=leads`, "enquiries");
   if (!existing) alertOwner(businessId, "new_enquiry", String(e.id), { template: "yk_new_enquiry", vars: [name, biz.name] }, { title: "New enquiry", body: `${name} asked about ${biz.name}`, url: "/enquiries" }).catch(() => {});
   return Response.json({ ref: e.ref, url: waUrl(biz, { name, ref: e.ref, details, lang: await getLang() }) });
 }
