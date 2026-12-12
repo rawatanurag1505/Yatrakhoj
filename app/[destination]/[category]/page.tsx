@@ -9,6 +9,8 @@ import Track from "@/components/Track";
 import Sponsored from "@/components/Sponsored";
 import { placed } from "@/lib/placements";
 import { db } from "@/lib/db";
+import CategoryFaqs from "@/components/CategoryFaqs";
+import { follow } from "@/lib/redirects";
 import { currentUser } from "@/lib/session";
 import { MIN_INDEXABLE, score } from "@/lib/enquiry";
 import { getLang } from "@/lib/lang";
@@ -39,7 +41,7 @@ export async function generateMetadata({ params }: P) {
 
 export default async function DestinationCategory({ params }: P) {
   const p = await params, r = await load(p.destination, p.category);
-  if (!r) notFound();
+  if (!r) { await follow(`/${p.destination}/${p.category}`); notFound(); }
   const lang = await getLang(), T = (s: string) => tr(lang, s), dn = nm(lang, r.d), cn = nm(lang, r.c);
   const crumbs: [string, string][] = [[T("Home"), "/"], [dn, `/${r.d.slug}`], [cn, `/${r.d.slug}/${r.c.slug}`]];
   const sponsored = await placed("category", { destinationId: r.d.id, categoryId: r.c.id }), list = r.list.filter((b) => !sponsored.some((s) => s.id === b.id));
@@ -55,6 +57,7 @@ export default async function DestinationCategory({ params }: P) {
       {r.list.length
         ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{list.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div>
         : <NoListings title={`No ${r.c.name.toLowerCase()} in ${r.d.name} yet`}><Link href={`/${r.d.slug}`} className="font-medium text-pine-700 underline">See everything in {r.d.name}</Link> or <Link href="/register" className="font-medium text-pine-700 underline">list yours</Link>.</NoListings>}
+      <CategoryFaqs lang={lang} place={dn} kind={cn} list={r.list} />
     </main>
   );
 }

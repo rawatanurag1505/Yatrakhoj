@@ -24,6 +24,13 @@ export const seller = () => ({
   stateCode: process.env.COMPANY_STATE_CODE || "05", sac: process.env.INVOICE_SAC || "998366",
 });
 
+// ADM-11: company details and the invoice prefix an admin saved, falling back to the environment
+export async function company(tx: Pick<typeof db, "setting"> = db) {
+  const rows = await tx.setting.findMany({ where: { key: { startsWith: "company." } } }), get = (k: string) => rows.find((r) => r.key === `company.${k}`)?.value;
+  const env = seller(), prefix = get("prefix");
+  return { seller: { ...env, name: get("name") || env.name, gstin: get("gstin") || env.gstin, address: get("address") || env.address }, prefix: prefix && /^[A-Z]{1,4}$/.test(prefix) ? prefix : "YK" };
+}
+
 // Same state as the seller: CGST + SGST (9% + 9%). Otherwise IGST 18%. Tax rounds to the paisa; CGST takes the smaller half.
 export function gstSplit(amountPaise: number, buyerStateCode: string) {
   const tax = Math.round((amountPaise * GST_RATE) / 100);
@@ -96,11 +103,11 @@ export async function activate(paymentId: number, set: { razorpayPaymentId?: str
     await settleReferrals(tx, p); // PAY-16
     await tx.prospect.updateMany({ where: { businessId: b.id, stage: { not: "paid" } }, data: { stage: "paid", followUpAt: null } }); // CRM-02: Paid is set here, never by hand
 
-    const state = buyerState(p.customerGstin), split = gstSplit(p.amountPaise, state);
+    const state = buyerState(p.customerGstin), split = gstSplit(p.amountPaise, state), co = await company(tx);
     const inv = await tx.invoice.create({ data: { number: `tmp-${p.id}`, paymentId: p.id, data: "{}" } });
-    const number = `YK${fy(now)}-${String(inv.id).padStart(6, "0")}`; // sequential, unique, 13 characters
+    const number = `${co.prefix}${fy(now)}-${String(inv.id).padStart(6, "0")}`; // sequential, unique, at most 15 characters; issued numbers never change
     const data = {
-      seller: seller(), buyer: { name: b.name, owner: b.ownerName, address: b.address, gstin: p.customerGstin, stateCode: state },
+      seller: co.seller, buyer: { name: b.name, owner: b.ownerName, address: b.address, gstin: p.customerGstin, stateCode: state },
       line: { description: `${plan.name} listing plan, ${p.kind === "upgrade" ? "upgrade for the rest of the current term" : `${plan.months} months`}`, sac: seller().sac, taxable: p.amountPaise },
       ...(p.couponId ? { discount: { code: (await tx.coupon.findUnique({ where: { id: p.couponId } }))?.code ?? "", paise: p.discountPaise } } : p.referralCredits ? { discount: { code: "REFERRAL", paise: p.discountPaise } } : {}),
       ...split, total: p.totalPaise, method: p.method, reference: set.razorpayPaymentId ?? p.razorpayPaymentId ?? p.reference,

@@ -24,7 +24,7 @@ export const GUIDES: Guide[] = [
   ] },
   { id: "reviews", title: ["Reviews", "रिव्यू"], steps: [
     ["Travellers who enquired are asked a few days later to review you. Most reviews appear straight away; ones with photos, or that look suspicious, are checked first.", "पूछताछ करने वाले यात्रियों से कुछ दिन बाद रिव्यू माँगा जाता है। ज़्यादातर रिव्यू तुरंत दिखते हैं; फ़ोटो वाले या संदिग्ध लगने वाले रिव्यू पहले जाँचे जाते हैं।"],
-    ["Open “Reply to reviews” and answer every review, good or bad, politely. The next traveller reads your reply too.", "“Reply to reviews” खोलें और हर रिव्यू का, अच्छा हो या बुरा, विनम्रता से जवाब दें। अगला यात्री आपका जवाब भी पढ़ता है।"],
+    ["Open “Reviews ↗” and answer every review, good or bad, politely. The next traveller reads your reply too.", "“Reviews ↗” खोलें और हर रिव्यू का, अच्छा हो या बुरा, विनम्रता से जवाब दें। अगला यात्री आपका जवाब भी पढ़ता है।"],
   ] },
   { id: "verification", title: ["Get the Verified badge", "सत्यापित बैज पाएँ"], steps: [
     ["In “Verification”, upload the documents listed for your category, as PDF or a clear photo.", "“Verification” में अपनी श्रेणी के लिए बताए गए दस्तावेज़ PDF या साफ़ फ़ोटो के रूप में अपलोड करें।"],

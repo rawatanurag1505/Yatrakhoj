@@ -14,6 +14,7 @@ import TravelAlerts from "@/components/TravelAlerts";
 import Sponsored from "@/components/Sponsored";
 import { placed } from "@/lib/placements";
 import { db } from "@/lib/db";
+import { follow } from "@/lib/redirects";
 import { photoUrl } from "@/lib/photos";
 import { currentUser } from "@/lib/session";
 import { score } from "@/lib/enquiry";
@@ -47,7 +48,7 @@ export async function generateMetadata({ params }: { params: Promise<{ destinati
 
 export default async function Destination({ params, searchParams }: { params: Promise<{ destination: string }>; searchParams: Promise<{ area?: string }> }) {
   const d = await load((await params).destination), { area } = await searchParams;
-  if (!d) notFound();
+  if (!d) { await follow(`/${(await params).destination}`); notFound(); }
   const lang = await getLang(), T = (s: string) => tr(lang, s), dn = nm(lang, d);
   const sponsored = await placed("destination", { destinationId: d.id });
   // DEST-11: ?area= narrows to one locality (a filter, not a page: canonical stays /<destination>)

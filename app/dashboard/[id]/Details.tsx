@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { attrFields, parseAttrs, PRICE_UNIT } from "@/lib/attributes";
 import { saveDetails } from "@/lib/details";
+import { MONTHS } from "@/lib/closure";
 import { FAQ_LIMIT, MAX_ALSO } from "@/lib/details";
 import { rows } from "@/lib/destination";
 import { currentUser } from "@/lib/session";
@@ -17,7 +18,7 @@ async function save(fd: FormData) {
   redirect(`/dashboard/${bid}?s=profile&msg=${encodeURIComponent(r.message)}#details`);
 }
 
-export default function Details({ b, dests }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; hours: string; category: { groupName: string }; alsoIn: { id: number }[]; plan: string; faqs: string; hiddenPlaces: string; destination: { places: string } }; dests: { id: number; name: string }[] }) {
+export default function Details({ b, dests }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; hours: string; category: { groupName: string }; alsoIn: { id: number }[]; plan: string; closedMonths: string; tempClosed: boolean; faqs: string; hiddenPlaces: string; destination: { places: string } }; dests: { id: number; name: string }[] }) {
   const group = b.category.groupName, a = parseAttrs(b.attrs), hrs = parseHours(b.hours) ?? {};
   const has = (k: string, v: string) => Array.isArray(a[k]) && (a[k] as string[]).includes(v);
   return (
@@ -40,6 +41,10 @@ export default function Details({ b, dests }: { b: { id: number; nameHi: string 
           <div className="flex flex-wrap gap-2">{dests.map((d) => (
             <label key={d.id} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-pine-700 has-[:checked]:bg-pine-50"><input type="checkbox" name="also" value={d.id} defaultChecked={b.alsoIn.some((x) => x.id === d.id)} />{d.name}</label>))}</div>
           <p className="hint">Up to {MAX_ALSO} other destinations where travellers can find you, such as a taxi that runs between towns.</p></fieldset>}
+        <fieldset className="space-y-2"><legend className="font-medium">Closed for the season</legend>
+          <div className="flex flex-wrap gap-2">{MONTHS.map((m, i) => (
+            <label key={m} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-gray-500 has-[:checked]:bg-gray-100"><input type="checkbox" name="closed_month" value={i + 1} defaultChecked={b.closedMonths.split(",").includes(String(i + 1))} />{m}</label>))}</div>
+          <label className="flex items-center gap-2"><input type="checkbox" name="temp_closed" value="1" defaultChecked={b.tempClosed} className="size-4" />Temporarily closed (until I untick this)</label></fieldset>
         <div className="field"><label htmlFor="faqs" className="label">Questions travellers ask (up to {FAQ_LIMIT[b.plan] ?? FAQ_LIMIT.free} on your plan)</label>
           <textarea id="faqs" name="faqs" rows={4} maxLength={4000} defaultValue={b.faqs} placeholder="Is parking free? | Yes, for guests." className="w-full px-3 py-2" /><p className="hint">One per line: question | answer</p></div>
         {!!b.destination.places && <fieldset className="space-y-2"><legend className="font-medium">Hide nearby attractions</legend>

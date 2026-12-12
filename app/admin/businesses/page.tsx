@@ -1,19 +1,22 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
-import { audit, reason, requireAdmin } from "@/lib/admin";
+import { redirect } from "next/navigation";
+import { audit, reason, requireAdmin, requireAdminFor } from "@/lib/admin";
+import { importListings } from "@/lib/listings";
+import { scopeOf } from "@/lib/roles";
 import { endVerification } from "@/lib/verification";
 import { db } from "@/lib/db";
 import { newExpiry } from "@/lib/payments";
 import Act from "../Act";
 export const dynamic = "force-dynamic";
 
-const STATUSES = ["pending", "approved", "rejected", "suspended"];
+const STATUSES = ["pending", "changes", "approved", "rejected", "suspended"];
 const PLANS = ["free", "starter", "growth", "business", "premium"];
 
 // VER-11: suspend hides the listing from search and its public page (every public query filters status: "approved")
 async function setStatus(fd: FormData) {
   "use server";
-  const admin = await requireAdmin("businesses"), id = Number(fd.get("id")), status = String(fd.get("status")), why = reason(fd);
+  const id = Number(fd.get("id")), admin = await requireAdminFor("businesses", id), status = String(fd.get("status")), why = reason(fd);
   if (!["approved", "suspended"].includes(status) || !why) return;
   const b = await db.business.update({ where: { id }, data: { status } });
   if (status === "suspended") await endVerification(id, `Suspended: ${why}`); // VER-09; reinstating doesn't bring the badge back
@@ -25,7 +28,7 @@ async function setStatus(fd: FormData) {
 // PAY-13: manual plan change (comp, correction), reason mandatory. Same plan = extend; free clears the expiry.
 async function setPlan(fd: FormData) {
   "use server";
-  const admin = await requireAdmin("businesses"), id = Number(fd.get("id")), plan = String(fd.get("plan")), months = Number(fd.get("months")), why = reason(fd);
+  const id = Number(fd.get("id")), admin = await requireAdminFor("businesses", id), plan = String(fd.get("plan")), months = Number(fd.get("months")), why = reason(fd);
   if (!PLANS.includes(plan) || !why || (plan !== "free" && !(Number.isInteger(months) && months >= 1 && months <= 36))) return;
   const before = await db.business.findUnique({ where: { id }, select: { plan: true, planExpiresAt: true } });
   if (!before) return;
@@ -38,7 +41,7 @@ async function setPlan(fd: FormData) {
 // FEAT-01/03/04: Recommended is an editorial flag, set with a reason that goes to the audit log
 async function setRecommended(fd: FormData) {
   "use server";
-  const admin = await requireAdmin("businesses"), id = Number(fd.get("id")), on = fd.get("on") === "1", why = reason(fd);
+  const id = Number(fd.get("id")), admin = await requireAdminFor("businesses", id), on = fd.get("on") === "1", why = reason(fd);
   if (!why) return;
   const b = await db.business.update({ where: { id }, data: { recommended: on } });
   await audit(admin.id, on ? "business.recommend" : "business.unrecommend", `business:${id}`, why);
@@ -46,11 +49,31 @@ async function setRecommended(fd: FormData) {
   revalidatePath(`/business/${b.slug}`);
 }
 
-export default async function Businesses({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
-  await requireAdmin("businesses");
+// ADM-08: what search engines see for this profile; empty falls back to the automatic text
+async function setSeo(fd: FormData) {
+  "use server";
+  const id = Number(fd.get("id")), admin = await requireAdminFor("businesses", id), t = (k: string, max: number) => String(fd.get(k) ?? "").trim().slice(0, max) || null;
+  const b = await db.business.update({ where: { id }, data: { seoTitle: t("seoTitle", 70), seoDescription: t("seoDescription", 170) } });
+  await audit(admin.id, "business.seo", `business:${id}`);
+  revalidatePath(`/business/${b.slug}`);
+  revalidatePath("/admin/businesses");
+}
+
+// BIZ-09: not offered to destination-limited roles, since a file can name any destination
+async function importCsv(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin("businesses"), file = fd.get("file");
+  if (scopeOf(admin) || !(file instanceof File) || !file.size || file.size > 500_000) return;
+  const r = await importListings(await file.text());
+  await audit(admin.id, "business.import", "business:csv", `${r.added} added, ${r.skipped.length} skipped`);
+  redirect(`/admin/businesses?msg=${encodeURIComponent(`${r.added} listing(s) added for approval.${r.skipped.length ? ` Skipped ${r.skipped.length}: ${r.skipped.slice(0, 15).join("; ")}` : ""}`)}`);
+}
+
+export default async function Businesses({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; msg?: string }> }) {
+  const scope = scopeOf(await requireAdmin("businesses"));
   const sp = await searchParams, q = (sp.q ?? "").trim(), status = STATUSES.includes(sp.status ?? "") ? sp.status : undefined;
   const list = await db.business.findMany({
-    where: { status, ...(q && { OR: [{ name: { contains: q } }, { whatsapp: { contains: q } }, { owner: { mobile: { contains: q } } }] }) },
+    where: { status, ...(scope && { destinationId: { in: scope } }), ...(q && { OR: [{ name: { contains: q } }, { whatsapp: { contains: q } }, { owner: { mobile: { contains: q } } }] }) },
     include: { owner: { select: { mobile: true } }, category: true, destination: true, _count: { select: { enquiries: true } } },
     orderBy: { createdAt: "desc" }, take: 100, // ponytail: first 100 only; add paging when the list outgrows it
   });
@@ -63,6 +86,10 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
         <select name="status" defaultValue={status ?? ""} className={i}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
         <button className="btn h-9 bg-gray-900 px-4 text-white">Filter</button>
       </form>
+      {sp.msg && <p role="status" className="notice">{sp.msg}</p>}
+      {!scope && <details className="rounded-2xl border border-gray-200/80 bg-white p-4 text-sm"><summary className="cursor-pointer font-bold">Add listings</summary>
+        <p className="my-2 text-gray-600">One at a time from <Link href="/sales/listings" className="underline">assisted registration</Link>, or upload a CSV with the columns: name, owner, mobile, category, destination, address, description (optional).</p>
+        <form action={importCsv} className="flex flex-wrap items-center gap-2"><input type="file" name="file" accept=".csv,text/csv" required /><button className="btn h-9 bg-gray-800 px-4 text-white">Import</button></form></details>}
       <p className="text-sm text-gray-600">{list.length} shown</p>
       {list.map((b) => (
         <div key={b.id} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4">
@@ -83,6 +110,11 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
               <button className="btn h-9 bg-gray-800 px-4 text-white hover:bg-gray-700">Set plan</button>
             </form>
           </div>
+          <details className="text-sm"><summary className="cursor-pointer text-gray-600">Search engine text</summary>
+            <form action={setSeo} className="mt-2 flex flex-wrap gap-2"><input type="hidden" name="id" value={b.id} />
+              <input name="seoTitle" maxLength={70} defaultValue={b.seoTitle ?? ""} placeholder="Page title (optional)" aria-label="SEO title" className={`${i} w-64`} />
+              <input name="seoDescription" maxLength={170} defaultValue={b.seoDescription ?? ""} placeholder="Description (optional)" aria-label="SEO description" className={`${i} flex-1`} />
+              <button className="btn h-9 bg-gray-700 px-3 text-white">Save</button></form></details>
         </div>
       ))}
     </main>

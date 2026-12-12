@@ -8,6 +8,8 @@ import EnquiryForm from "@/components/EnquiryForm";
 import Nearby from "@/components/Nearby";
 import ReportListing from "@/components/ReportListing";
 import ShareButton from "@/components/ShareButton";
+import { closure } from "@/lib/closure";
+import { follow } from "@/lib/redirects";
 import { rows } from "@/lib/destination";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
@@ -49,9 +51,10 @@ export async function generateMetadata({ params }: P) {
   if (!b) return {};
   const lang = await getLang(), hi = lang === "hi", name = nm(lang, b), description = ds(lang, b).slice(0, 160);
   return {
-    title: hi ? `${name} - ${nm(lang, b.destination)} में ${nm(lang, b.category)}` : `${b.name} - ${b.category.name} in ${b.destination.name}`,
+    title: b.seoTitle ? b.seoTitle : hi ? `${name} - ${nm(lang, b.destination)} में ${nm(lang, b.category)}` : `${b.name} - ${b.category.name} in ${b.destination.name}`,
     description,
     alternates: alternates(lang, `/business/${b.slug}`),
+    ...(b.seoDescription && { description: b.seoDescription }),
     openGraph: { title: name, description, ...(hi && { locale: "hi_IN" }), images: b.photos[0] ? [photoUrl(b.photos[0].file)] : [] },
   };
 }
@@ -65,7 +68,7 @@ const StarRow = ({ n, size = 14 }: { n: number; size?: number }) => (
 
 export default async function Profile({ params, searchParams }: P) {
   const [b, user, sp] = await Promise.all([params.then((p) => load(p.slug)), currentUser(), searchParams]);
-  if (!b) notFound();
+  if (!b) { await follow(`/business/${(await params).slug}`); notFound(); }
   const lang = await getLang();
   const pinned = b.lat != null && b.lng != null;
   const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pinned ? `${b.lat},${b.lng}` : b.name + " " + b.destination.name)}`;
@@ -80,7 +83,8 @@ export default async function Profile({ params, searchParams }: P) {
   const packages = list("packages").map((l) => l.split("|").map((x) => x.trim())), itinerary = list("itinerary").map((l) => { const i = l.indexOf(":"); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
   const details = fields.filter((f) => !SECTIONS.includes(f.key)).flatMap((f) => { const v = attrs[f.key]; if (v == null) return [];
     return [[f.label, Array.isArray(v) ? v.join(", ") : f.kind === "number" ? (f.unit === "₹" ? `₹${v}` : `${v} ${f.unit ?? ""}`.trim()) : String(v)] as const]; });
-  const hours = parseHours(b.hours), openNow = openLabel(hours);
+  // DASH-06: a closure beats the weekly hours
+  const hours = parseHours(b.hours), shut = closure(b), openNow = shut ? { open: false, text: shut } : openLabel(hours);
   const mine = user && (await db.review.findUnique({ where: { businessId_userId: { businessId: b.id, userId: user.id } } }));
   const can = user ? await permsFor(user, b) : new Set();
   const isOwner = can.has("reviews"); // owner, admin, or staff allowed to reply

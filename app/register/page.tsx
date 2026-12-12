@@ -1,3 +1,4 @@
+import FormDraft from "@/components/FormDraft";
 import { redirect } from "next/navigation";
 import { ChatCircleText, CheckCircle, Storefront } from "@phosphor-icons/react/dist/ssr";
 import BusinessForm from "@/components/BusinessForm";
@@ -36,7 +37,7 @@ export default async function Register() {
         </ol>
       </div>
       <div className="panel p-6 md:p-10">
-        <BusinessForm action={create} owner={user.name ?? ""} whatsapp={user.mobile} submit="Submit for approval" />
+        <FormDraft name="yk_register_draft"><BusinessForm action={create} owner={user.name ?? ""} whatsapp={user.mobile} submit="Submit for approval" /></FormDraft>
       </div>
     </main>
   );

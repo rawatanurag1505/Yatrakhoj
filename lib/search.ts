@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { FIELDS, kmBetween, parseAttrs } from "./attributes";
 import { score } from "./enquiry";
+import { closure } from "./closure";
 import { isOpenNow, parseHours } from "./hours";
 import { soundsLike } from "./translit";
 
@@ -67,7 +68,7 @@ export async function searchBusinesses<I extends Prisma.BusinessInclude>(f: Filt
   const [bs, bw, bn, be] = f.bbox ? f.bbox.split(",").map(Number) : [];
   // price and facilities live in the attrs JSON and opening hours in theirs, so these filter here; a listing with no price can't meet a price cap
   const out = list.filter((b) => (!f.max || (b.priceFrom != null && b.priceFrom <= f.max)) && f.am.every((a) => ((parseAttrs(b.attrs).amenities as string[] | undefined) ?? []).includes(a))
-    && (!f.open || isOpenNow(parseHours(b.hours)) === true)
+    && (!f.open || (!closure(b) && isOpenNow(parseHours(b.hours)) === true))
     && (!f.radius || (kmFor(b, f) ?? 0) <= f.radius)
     && (!f.bbox || (b.lat != null && b.lng != null && b.lat >= bs && b.lat <= bn && b.lng >= bw && b.lng <= be)));
   const price = (b: { priceFrom: number | null }, none: number) => b.priceFrom ?? none;

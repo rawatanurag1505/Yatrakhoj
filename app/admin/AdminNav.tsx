@@ -6,7 +6,7 @@ const GROUPS: [string, [string, string, string][]][] = [
   ["Overview", [["Dashboard", "/admin", "dashboard"]]],
   ["Directory", [["Approvals", "/admin/approvals", "approvals"], ["Businesses", "/admin/businesses", "businesses"], ["Destinations", "/admin/destinations", "destinations"], ["Categories", "/admin/categories", "categories"], ["Verification", "/verify", "super"]]],
   ["Commercial", [["Payments", "/admin/payments", "payments"], ["Coupons", "/admin/coupons", "coupons"], ["Referrals", "/admin/referrals", "referrals"], ["Placements", "/admin/placements", "placements"]]],
-  ["Growth", [["Templates", "/admin/templates", "templates"], ["Broadcast", "/admin/broadcast", "broadcast"], ["Posts", "/admin/posts", "posts"], ["Alerts", "/admin/alerts", "alerts"], ["Benchmarks", "/admin/benchmarks", "benchmarks"], ["Messages", "/admin/messages", "messages"]]],
+  ["Growth", [["Templates", "/admin/templates", "templates"], ["Broadcast", "/admin/broadcast", "broadcast"], ["Posts", "/admin/posts", "posts"], ["Alerts", "/admin/alerts", "alerts"], ["Benchmarks", "/admin/benchmarks", "benchmarks"], ["Messages", "/admin/messages", "messages"], ["Redirects", "/admin/redirects", "seo"]]],
   ["Platform", [["Users", "/admin/users", "super"], ["Roles", "/admin/roles", "super"], ["Audit log", "/admin/audit", "super"]]],
 ];
 

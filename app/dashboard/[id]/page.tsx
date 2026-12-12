@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
 import StatusPill from "@/components/StatusPill";
 import { revalidatePath } from "next/cache";
@@ -14,7 +14,9 @@ import Photos from "./Photos";
 import Videos from "./Videos";
 import Social from "./Social";
 import Locality from "./Locality";
+import { completeness } from "@/lib/completeness";
 import Basics from "./Basics";
+import { owned } from "./Social";
 import Details from "./Details";
 import Units from "./Units";
 import Verification from "./Verification";
@@ -36,6 +38,14 @@ async function saveNote(fd: FormData) {
   await updateLead(user, Number(fd.get("id")), fd.get("clear") ? { followUpAt: null } : { note: String(fd.get("note") ?? ""), followUpAt: istInput(String(fd.get("at") ?? "")) });
   revalidatePath(`/dashboard/${fd.get("bid")}`);
 }
+// the owner has made the changes an admin asked for
+async function resubmit(fd: FormData) {
+  "use server";
+  const bid = Number(fd.get("bid"));
+  if (await owned(bid)) await db.business.updateMany({ where: { id: bid, status: "changes" }, data: { status: "pending", reviewNote: null } });
+  redirect(`/dashboard/${bid}?msg=${encodeURIComponent("Sent back to our team.")}`);
+}
+
 export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string; s?: string }> }) {
   const id = Number((await params).id);
   const user = await requireUser(`/dashboard/${id}`);
@@ -61,7 +71,20 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         {b.status === "approved" && <Link href={`/business/${b.slug}`} className="btn-ghost h-10"><ArrowSquareOut size={16} />Public page</Link>}
       </div>
       {msg && <p className="notice">{msg}</p>}
+      {b.status === "changes" && can.has("staff") && (
+        <form action={resubmit} className="space-y-2 rounded-xl border border-orange-500/40 bg-orange-50 p-4 text-sm"><input type="hidden" name="bid" value={b.id} />
+          <p role="alert"><b>Our team asked for changes:</b> {b.reviewNote}</p><p className="text-gray-600">Update your listing, then send it back.</p>
+          <button className="btn-primary h-10 px-4">Send back for approval</button></form>)}
       {dead.length > 0 && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{dead.map((d) => d.name).join(", ")} stopped working. <a href="?s=profile#social" className="font-medium underline">Reconnect</a> to keep posting from YatraKhoj.</p>}
+      {at("home") && can.has("staff") && await (async () => {
+        const c = completeness({ ...b, photos: await db.photo.count({ where: { businessId: b.id } }) });
+        return c.todo.length > 0 && (
+          <section aria-label="Profile completeness" className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-5">
+            <div className="flex items-baseline justify-between"><h2 className="text-lg font-semibold">Your profile is {c.percent}% complete</h2></div>
+            <progress value={c.percent} max={100} className="h-2 w-full accent-[var(--color-green-600)]">{c.percent}%</progress>
+            <ul className="space-y-1 text-sm">{c.todo.slice(0, 3).map((t) => <li key={t.label}><a href={t.href} className="font-bold text-pine-800 hover:underline">{t.label} →</a></li>)}</ul>
+          </section>);
+      })()}
       {at("home") && <Analytics b={b} period={period} advanced={b.plan === "premium" || user.isAdmin} />}
       {at("home") && can.has("staff") && <Campaigns b={b} period={period} isAdmin={user.isAdmin} />}
       {at("leads") && can.has("enquiries") && (

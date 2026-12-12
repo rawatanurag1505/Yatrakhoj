@@ -1,11 +1,13 @@
 import { revalidatePath } from "next/cache";
-import { audit, reason, requireAdmin } from "@/lib/admin";
+import { audit, reason, requireAdmin, requireAdminFor } from "@/lib/admin";
+import { scopeOf } from "@/lib/roles";
 import { decideClaim } from "@/lib/claim";
 import { approveChange, FIELDS, parseFields, rejectChange } from "@/lib/changes";
 import { db } from "@/lib/db";
 import { notifyOwner, notifyUsers } from "@/lib/inbox";
 import { removePhoto } from "@/lib/media";
 import { openReports, resolveReports } from "@/lib/reports";
+import { duplicatesOf } from "@/lib/listings";
 import { photoUrl } from "@/lib/photos";
 import { recomputeRating } from "@/lib/reviews";
 import Act from "../Act";
@@ -13,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 async function setStatus(fd: FormData) {
   "use server";
-  const admin = await requireAdmin("approvals"), status = String(fd.get("status")), id = Number(fd.get("id"));
+  const id = Number(fd.get("id")), admin = await requireAdminFor("approvals", id), status = String(fd.get("status"));
   if (!["approved", "rejected"].includes(status)) return;
   const b = await db.business.update({ where: { id }, data: { status } });
   await notifyOwner(id, status === "approved" ? `${b.name} is approved and live.` : `${b.name} wasn't approved.`, `/dashboard/${id}`);
@@ -24,7 +26,9 @@ async function setStatus(fd: FormData) {
 // REV-07/08: publish or reject held and reported reviews; reports are cleared either way
 async function moderateReview(fd: FormData) {
   "use server";
-  const admin = await requireAdmin("approvals"), status = String(fd.get("status"));
+  const rid = Number(fd.get("id")), target = await db.review.findUnique({ where: { id: rid }, select: { businessId: true } });
+  if (!target) return;
+  const admin = await requireAdminFor("approvals", target.businessId), status = String(fd.get("status"));
   if (!["published", "rejected"].includes(status)) return;
   const r = await db.review.update({ where: { id: Number(fd.get("id")) }, data: { status, reports: 0, holdReason: null } });
   await recomputeRating(r.businessId);
@@ -35,7 +39,7 @@ async function moderateReview(fd: FormData) {
 // BIZ-11: public claims; the claimant already proved the listed number by OTP
 async function claim(fd: FormData) {
   "use server";
-  const admin = await requireAdmin("approvals"), id = Number(fd.get("id")), approve = fd.get("ok") === "1";
+  const id = Number(fd.get("id")), admin = await requireAdminFor("approvals", id), approve = fd.get("ok") === "1";
   const claimant = Number(fd.get("user"));
   if (await decideClaim(id, claimant, approve)) await notifyUsers([claimant], approve ? "Your ownership claim was approved." : "Your ownership claim wasn't approved.", approve ? `/dashboard/${id}` : "/dashboard");
   else return;
@@ -46,7 +50,7 @@ async function claim(fd: FormData) {
 // DASH-05: sensitive edits to live listings
 async function decideChange(fd: FormData) {
   "use server";
-  const admin = await requireAdmin("approvals"), id = Number(fd.get("id"));
+  const id = Number(fd.get("id")), admin = await requireAdminFor("approvals", id);
   if (fd.get("ok") === "1") {
     const err = await approveChange(id);
     await audit(admin.id, "business.change_approve", `business:${id}`, err ?? undefined);
@@ -61,10 +65,22 @@ async function decideChange(fd: FormData) {
 
 const LABEL: Record<string, string> = { name: "Name", categoryId: "Category", phone: "Phone", whatsapp: "WhatsApp", address: "Address", lat: "Latitude", lng: "Longitude" };
 
+// send a new listing back to its owner with what needs fixing
+async function requestChanges(fd: FormData) {
+  "use server";
+  const id = Number(fd.get("id")), admin = await requireAdminFor("approvals", id), why = reason(fd);
+  if (!why) return;
+  const r = await db.business.updateMany({ where: { id, status: "pending" }, data: { status: "changes", reviewNote: why } });
+  if (!r.count) return;
+  await notifyOwner(id, `Please update your listing: ${why}`, `/dashboard/${id}`);
+  await audit(admin.id, "business.request_changes", `business:${id}`, why);
+  revalidatePath("/admin/approvals");
+}
+
 // PROF-08 / MEDIA-08: dismiss a group of reports, or take the reported photo down
 async function handleReport(fd: FormData) {
   "use server";
-  const admin = await requireAdmin("approvals"), id = Number(fd.get("id")), photo = Number(fd.get("photo")) || null;
+  const id = Number(fd.get("id")), admin = await requireAdminFor("approvals", id), photo = Number(fd.get("photo")) || null;
   if (fd.get("remove") === "1" && photo) await removePhoto({ ...admin, isAdmin: true }, id, photo);
   await resolveReports(id, photo);
   await audit(admin.id, fd.get("remove") === "1" ? "report.remove_photo" : "report.dismiss", `business:${id}`, photo ? `photo:${photo}` : undefined);
@@ -72,15 +88,17 @@ async function handleReport(fd: FormData) {
 }
 
 export default async function Approvals() {
-  await requireAdmin("approvals");
+  const scope = scopeOf(await requireAdmin("approvals")), here = scope ? { destinationId: { in: scope } } : {};
   const [list, reviews, claims, changes, cats] = await Promise.all([
-    db.business.findMany({ where: { status: "pending" }, include: { category: true, destination: true, photos: { orderBy: { position: "asc" } } } }),
-    db.review.findMany({ where: { OR: [{ status: "pending" }, { reports: { gt: 0 } }] }, include: { business: true }, orderBy: { reports: "desc" } }),
-    db.business.findMany({ where: { ownerId: null, claimById: { not: null } }, include: { destination: true }, orderBy: { claimAt: "asc" } }),
-    db.businessChange.findMany({ where: { status: "pending" }, include: { business: true }, orderBy: { updatedAt: "asc" } }),
+    db.business.findMany({ where: { status: "pending", ...here }, include: { category: true, destination: true, photos: { orderBy: { position: "asc" } } } }),
+    db.review.findMany({ where: { business: here, OR: [{ status: "pending" }, { reports: { gt: 0 } }] }, include: { business: true }, orderBy: { reports: "desc" } }),
+    db.business.findMany({ where: { ownerId: null, claimById: { not: null }, ...here }, include: { destination: true }, orderBy: { claimAt: "asc" } }),
+    db.businessChange.findMany({ where: { status: "pending", business: here }, include: { business: true }, orderBy: { updatedAt: "asc" } }),
     db.category.findMany({ select: { id: true, name: true } }),
   ]);
-  const reports = await openReports();
+  const mine = scope && new Set((await db.business.findMany({ where: here, select: { id: true } })).map((b) => b.id));
+  const reports = (await openReports()).filter((r) => !mine || mine.has(r.businessId));
+  const dups = new Map(await Promise.all(list.map(async (b) => [b.id, await duplicatesOf(b)] as const))); // BIZ-10
   const catName = new Map(cats.map((c) => [c.id, c.name]));
   const claimants = new Map((await db.user.findMany({ where: { id: { in: claims.map((c) => c.claimById!) } }, select: { id: true, mobile: true, name: true } })).map((u) => [u.id, u]));
   return (
@@ -89,11 +107,13 @@ export default async function Approvals() {
       {list.map((b) => (
         <div key={b.id} className="flex items-center justify-between rounded-2xl border border-gray-200/80 bg-white p-4">
           <div><b>{b.name}</b><p className="text-sm">{b.category.name} · {b.destination.name} · {b.whatsapp}</p><a className="text-xs underline" href={`/dashboard/${b.id}`}>dashboard</a>
+            {!!dups.get(b.id)?.length && <p className="text-xs font-bold text-red-700">Possible duplicate of {dups.get(b.id)!.map((d, i) => <a key={d.id} href={`/dashboard/${d.id}`} className="underline">{i > 0 && ", "}{d.name}</a>)}</p>}
             {/* MEDIA-07: new businesses' photos are checked here, before the listing goes live */}
             <div className="mt-1 flex gap-1">{b.photos.map((p) => <img key={p.id} src={photoUrl(p.file, true)} alt={p.alt} className="h-12 w-16 rounded object-cover" />)}</div></div>
           <div className="flex gap-2">
             <Act action={setStatus} fields={{ id: b.id, status: "approved" }} className="bg-green-700">Approve</Act>
-            <Act action={setStatus} fields={{ id: b.id, status: "rejected" }} className="bg-red-600">Reject</Act></div>
+            <Act action={setStatus} fields={{ id: b.id, status: "rejected" }} className="bg-red-600">Reject</Act>
+            <Act action={requestChanges} fields={{ id: b.id }} ask="What should they change?" className="bg-gray-600">Request changes</Act></div>
         </div>
       ))}
       <h2 className="pt-4 text-xl font-bold">Reports ({reports.length})</h2>

@@ -8,11 +8,16 @@ export const AREAS = [
   ["dashboard", "Overview", "/admin"], ["approvals", "Approvals", "/admin/approvals"], ["businesses", "Businesses", "/admin/businesses"], ["destinations", "Destinations", "/admin/destinations"],
   ["categories", "Categories", "/admin/categories"], ["payments", "Payments", "/admin/payments"], ["coupons", "Coupons", "/admin/coupons"], ["referrals", "Referrals", "/admin/referrals"],
   ["placements", "Placements", "/admin/placements"], ["templates", "Templates", "/admin/templates"], ["broadcast", "Broadcast", "/admin/broadcast"], ["posts", "Posts", "/admin/posts"],
-  ["alerts", "Alerts", "/admin/alerts"], ["benchmarks", "Benchmarks", "/admin/benchmarks"], ["messages", "Messages", "/admin/messages"],
+  ["alerts", "Alerts", "/admin/alerts"], ["benchmarks", "Benchmarks", "/admin/benchmarks"], ["messages", "Messages", "/admin/messages"], ["seo", "Redirects", "/admin/redirects"],
 ] as const;
 export type Area = (typeof AREAS)[number][0];
 export type Need = Area | "super" | "any";
-type Who = Pick<User, "isAdmin"> & { adminRole?: Pick<AdminRole, "areas"> | null };
+type Who = Pick<User, "isAdmin"> & { adminRole?: (Pick<AdminRole, "areas"> & { destinations?: string }) | null };
+
+// RBAC-03: a role can be limited to some destinations. Only the areas that are filtered by destination may be in such a role.
+export const SCOPABLE: Area[] = ["approvals", "businesses"];
+// null = every destination
+export const scopeOf = (u: Who): number[] | null => (u.isAdmin || !u.adminRole?.destinations ? null : u.adminRole.destinations.split(",").map(Number));
 
 export const roleAreas = (csv: string): Area[] => csv.split(",").filter((a): a is Area => AREAS.some(([k]) => k === a));
 export const areasOf = (u: Who): Area[] | "all" => (u.isAdmin ? "all" : u.adminRole ? roleAreas(u.adminRole.areas) : []);

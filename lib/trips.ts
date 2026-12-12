@@ -26,6 +26,15 @@ export async function save(userId: number, o: { tripId?: number; name?: string; 
   return { trip } as const;
 }
 
+// TRV-03: the heart keeps listings in one list called "Saved"; tapping again takes it out of every list
+export const SAVED = "Saved";
+export const savedIds = async (userId: number) => new Set((await db.tripItem.findMany({ where: { kind: "business", trip: { userId } }, select: { refId: true } })).map((i) => i.refId));
+export async function toggleSaved(userId: number, businessId: number) {
+  if ((await db.tripItem.deleteMany({ where: { kind: "business", refId: businessId, trip: { userId } } })).count) return false;
+  const list = await db.trip.findFirst({ where: { userId, name: SAVED } });
+  return !("error" in (await save(userId, { tripId: list?.id, name: SAVED, kind: "business", refId: businessId })));
+}
+
 export async function rename(userId: number, tripId: number, name: string) {
   const n = clean(name);
   if (!n) return { error: "A trip needs a name." } as const;
@@ -39,12 +48,12 @@ export async function myTrips(userId: number) {
   const trips = await db.trip.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, include: { items: { orderBy: { id: "asc" } } } });
   const ids = (k: Kind) => [...new Set(trips.flatMap((t) => t.items.filter((i) => i.kind === k).map((i) => i.refId)))];
   const [bs, ds] = await Promise.all([
-    db.business.findMany({ where: { id: { in: ids("business") }, status: "approved" }, select: { id: true, slug: true, name: true, nameHi: true, destination: { select: { name: true } } } }),
+    db.business.findMany({ where: { id: { in: ids("business") }, status: "approved" }, select: { id: true, slug: true, name: true, nameHi: true, destination: { select: { name: true } }, category: { select: { slug: true, name: true, nameHi: true } } } }),
     db.destination.findMany({ where: { id: { in: ids("destination") } }, select: { id: true, slug: true, name: true, nameHi: true } }),
   ]);
   return trips.map((t) => ({ ...t, items: t.items.map((i) => {
     const b = i.kind === "business" ? bs.find((x) => x.id === i.refId) : undefined, d = i.kind === "destination" ? ds.find((x) => x.id === i.refId) : undefined;
     const entry = b ? { name: b.name, nameHi: b.nameHi, href: `/business/${b.slug}`, where: b.destination.name } : d ? { name: d.name, nameHi: d.nameHi, href: `/${d.slug}`, where: null } : null;
-    return { id: i.id, kind: i.kind as Kind, entry };
+    return { id: i.id, kind: i.kind as Kind, entry, category: b?.category ?? null };
   }) }));
 }

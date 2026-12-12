@@ -5,6 +5,7 @@ import { photoUrl } from "@/lib/photos";
 import { nm, tr, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import Ridges from "./Ridges";
+import SaveHeart from "./SaveHeart";
 
 // every list that renders cards uses this include, so the cover photo is always there
 export const cardInclude = { category: true, destination: true, photos: { orderBy: { position: "asc" }, take: 1 } } as const;
@@ -14,6 +15,7 @@ type B = { id: number; slug: string; name: string; nameHi?: string | null; recom
 export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: number; slot?: string }) {
   const lang = await getLang(), cover = b.photos[0];
   return (
+    <div className="relative">
     <Link href={`/business/${b.slug}`} {...(slot && { "data-track": "placement_click", "data-bid": b.id, "data-slot": slot })}
       className={`group rise lift block overflow-hidden rounded-[1.125rem] border bg-white ${slot ? "border-amber-300/80" : "border-gray-200"}`} style={{ "--i": i } as React.CSSProperties}>
       <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
@@ -34,6 +36,8 @@ export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: numbe
         </div>
       </div>
     </Link>
+    <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/3]"><SaveHeart id={b.id} slug={b.slug} name={b.name} /></div>
+    </div>
   );
 }
 

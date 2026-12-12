@@ -12,7 +12,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   return (
     <main className="shell max-w-3xl space-y-10 py-10">
       <div className="space-y-2"><p className="eyebrow">Your account</p><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">My account</h1>
-        <p className="text-sm text-gray-600">Signed in as +91 {u.mobile}. <Link href="/trips" className="underline">My trips</Link> · <Link href="/enquiries" className="underline">My enquiries</Link></p></div>
+        <p className="text-sm text-gray-600">Signed in as +91 {u.mobile}. <Link href="/trips" className="underline">My trips</Link> · <Link href="/dashboard/notifications" className="underline">Alert preferences</Link> · <Link href="/enquiries" className="underline">My enquiries</Link></p></div>
       {msg && <p role="status" className="notice">{msg}</p>}
 
       <section className="panel space-y-4 p-5"><h2 className="text-lg font-semibold">Profile</h2>

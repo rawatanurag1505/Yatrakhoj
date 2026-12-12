@@ -123,7 +123,7 @@ model Business {
   autoRenewPlan   String?
   autoRenewStatus String    @default("") // created|authenticated|active|halted|cancelled|completed
   payments      Payment[]
-  status        String      @default("pending") // pending|approved|rejected|suspended
+  status        String      @default("pending") // pending|changes|approved|rejected|suspended
   rating        Float       @default(0)
   reviewCount   Int         @default(0)
   destination   Destination @relation(fields: [destinationId], references: [id])
@@ -131,6 +131,11 @@ model Business {
   localityId    Int?
   destinationId Int
   change        BusinessChange?
+  closedMonths  String        @default("") // DASH-06: months (1-12) it is shut every year, comma-separated
+  tempClosed    Boolean       @default(false) // DASH-06: shut until the owner switches it back
+  reviewNote    String? // why an admin asked for changes (status "changes")
+  seoTitle      String? // ADM-08 overrides for the profile page
+  seoDescription String?
   faqs          String        @default("") // PROF-10: owner FAQs, "Question | Answer" per line (limit per plan)
   hiddenPlaces  String        @default("") // PROF-11: destination places the owner hid from the nearby panel, one per line
   infoUpdatedAt DateTime      @default(now()) // PROF-08: last change to what travellers read (not ratings or plan)
@@ -198,6 +203,7 @@ model AdminRole {
   id        Int      @id @default(autoincrement())
   name      String   @unique
   areas     String   // comma-separated area keys
+  destinations String @default("") // RBAC-03: destination ids it is limited to, comma-separated; empty = all
   users     User[]
   createdAt DateTime @default(now())
 }
@@ -228,6 +234,13 @@ model InboxItem {
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt])
+}
+
+// ADM-08: an old address that would now 404 is sent to a new one
+model Redirect {
+  from      String   @id
+  to        String
+  createdAt DateTime @default(now())
 }
 
 model Otp {

@@ -20,6 +20,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
   // only listings that match the query can take the search slot
   const sponsored = q ? await placed("search", { among: list.map((b) => b.id) }) : [], organic = list.filter((b) => !sponsored.some((s) => s.id === b.id));
   const maybe = !list.length && q ? didYouMean(q, await vocabulary()) : null, popular = list.length ? [] : await popularSearches();
+  const popularListings = list.length ? [] : await db.business.findMany({ where: { status: "approved", destination: { published: true } }, include: cardInclude, orderBy: [{ reviewCount: "desc" }, { rating: "desc" }], take: 3 });
   // each applied filter, as a chip that removes just that one (SRCH-10)
   const chips: [string, string][] = [
     ...(f.cat ? [[cats.find((c) => c.slug === f.cat)?.name ?? f.cat, searchHref(f, { cat: "" })] as [string, string]] : []),
@@ -33,7 +34,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
     ...f.am.map((a) => [a, searchHref(f, { am: f.am.filter((x) => x !== a) })] as [string, string]),
   ];
   const NONE = { cat: "", dest: "", rating: 0, max: 0, verified: false, am: [], open: false, near: "", radius: 0, bbox: "" }, CLEAR = searchHref({ ...f, ...NONE });
-  const pins = organic.filter((b) => b.lat != null && b.lng != null).map((b) => ({ slug: b.slug, name: nm(lang, b), lat: b.lat!, lng: b.lng!, note: nm(lang, b.destination) }));
+  const pins = organic.filter((b) => b.lat != null && b.lng != null).map((b) => ({ slug: b.slug, name: nm(lang, b), lat: b.lat!, lng: b.lng!, note: nm(lang, b.destination), kind: nm(lang, b.category) }));
   const centre = organic[0]?.destination ?? dests.find((d) => d.slug === f.dest) ?? dests[0];
   const sel = "h-10 rounded-xl border border-gray-300 bg-white px-3 text-sm";
   return (
@@ -82,6 +83,9 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
             <div className="mt-3 flex flex-wrap justify-center gap-2">{dests.map((d) => <Link key={d.id} href={`/${d.slug}`} className="chip">{nm(lang, d)}</Link>)}</div>
             {!!popular.length && <><p className="mt-5">{T("Popular searches")}</p><div className="mt-3 flex flex-wrap justify-center gap-2">{popular.map((s) => <Link key={s} href={searchHref({ ...f, q: s, ...NONE })} className="chip">{s}</Link>)}</div></>}
           </NoListings>}
+      {/* SRCH-14: something to look at when nothing matches */}
+      {!list.length && popularListings.length > 0 && <section className="mt-10 space-y-4"><h2 className="text-xl font-semibold tracking-tight">{T("Popular listings")}</h2>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{popularListings.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div></section>}
     </main>
   );
 }

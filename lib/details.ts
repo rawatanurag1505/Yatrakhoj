@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { attrsFromForm, pinFromForm, priceFromForm } from "./attributes";
 import { proposeChange } from "./changes";
+import { monthsFrom } from "./closure";
 import { rows } from "./destination";
 import { hoursFromForm } from "./hours";
 
@@ -28,7 +29,7 @@ export async function saveDetails(bid: number, g: (k: string) => string, all: (k
   const ok = await db.destination.findMany({ where: { id: { in: also }, published: true }, select: { id: true } });
   await db.business.update({ where: { id: bid }, data: {
     ...price, ...hi, attrs: JSON.stringify(attrs), hours, alsoIn: { set: ok }, infoUpdatedAt: new Date(),
-    faqs: faqText(g("faqs"), b.plan), hiddenPlaces: all("hide_place").join("\n").slice(0, 2000),
+    faqs: faqText(g("faqs"), b.plan), closedMonths: monthsFrom(all("closed_month")), tempClosed: !!g("temp_closed"), hiddenPlaces: all("hide_place").join("\n").slice(0, 2000),
   } });
   // DASH-05: the map pin is a sensitive field, so on a live listing a new location waits for an admin
   const moved = await proposeChange(b, pin, byAdmin);
