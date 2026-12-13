@@ -79,7 +79,7 @@ export default async function Alerts({ searchParams }: { searchParams: Promise<{
                     <a href={a.sourceUrl} target="_blank" rel="noopener noreferrer" className="block max-w-[40ch] truncate text-xs text-gray-500 underline">{a.sourceUrl}</a></td>
                   <td className="p-3">{a.regionId ? `${regions.find((r) => r.id === a.regionId)?.name ?? "Region"} (region)` : where(a.destinationId)}</td>
                   <td className="p-3">{fmtIst(a.startsAt)} – {fmtIst(a.endsAt)}<span className={`block text-xs ${state === "Live" ? "text-pine-700" : "text-gray-500"}`}>{state}</span></td>
-                  <td className="p-3">{state !== "Ended" && <Act action={endNow} fields={{ id: a.id }} ask="Reason to end" className="bg-red-700">End now</Act>}</td>
+                  <td className="p-3">{state !== "Ended" && <Act action={endNow} fields={{ id: a.id }} ask="Reason to end" tone="danger">End now</Act>}</td>
                 </tr>
               );
             })}

@@ -109,7 +109,7 @@ export default async function Templates() {
           {creatives.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <span><Link href={`/dashboard/${c.business.id}/promote?c=${c.id}`} className="font-medium hover:underline">{c.name}</Link> <span className="text-gray-500">· {c.business.name} · {c.createdAt.toLocaleDateString("en-IN")}</span></span>
-              {c.status === "removed" ? <span className="text-xs text-red-700">Taken down</span> : <Act action={takeDown} fields={{ id: c.id }} ask="Reason for takedown" className="bg-red-700">Take down</Act>}
+              {c.status === "removed" ? <span className="text-xs text-red-700">Taken down</span> : <Act action={takeDown} fields={{ id: c.id }} ask="Reason for takedown" tone="danger">Take down</Act>}
             </li>
           ))}
           {!creatives.length && <li className="p-4 text-gray-500">No creatives yet.</li>}

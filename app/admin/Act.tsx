@@ -1,13 +1,21 @@
 // One form per button with hidden inputs: the clicked button's own name/value isn't reliably sent with a server action.
-// With `ask`, the admin must type a reason (logged to the audit trail).
-export default function Act({ action, fields, ask, className = "bg-gray-700", children }: {
-  action: (fd: FormData) => Promise<void>; fields: Record<string, string | number>; ask?: string; className?: string; children: React.ReactNode;
+// With `ask`, the button first opens a reason box (the reason goes to the audit trail).
+const QUIET = { go: "border border-pine-800 bg-pine-800 text-white hover:bg-pine-900", danger: "border border-red-200 bg-white text-red-700 hover:bg-red-50", plain: "border border-gray-200 bg-white text-gray-800 hover:bg-gray-50" };
+const SOLID = { go: "bg-pine-800 text-white hover:bg-pine-900", danger: "bg-red-700 text-white hover:bg-red-800", plain: "bg-gray-800 text-white hover:bg-gray-900" };
+
+export default function Act({ action, fields, ask, tone = "plain", children }: {
+  action: (fd: FormData) => Promise<void>; fields: Record<string, string | number>; ask?: string; tone?: keyof typeof QUIET; children: React.ReactNode;
 }) {
+  const hidden = Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />);
+  if (!ask) return <form action={action}>{hidden}<button className={`btn h-9 px-3.5 text-sm ${QUIET[tone]}`}>{children}</button></form>;
   return (
-    <form action={action} className="flex flex-wrap gap-1">
-      {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      {ask && <input name="reason" required maxLength={300} aria-label={ask} placeholder={ask} className="h-9 w-44 px-3 text-sm" />}
-      <button className={`btn h-9 px-4 text-white ${className}`}>{children}</button>
-    </form>
+    <details className="max-w-full">
+      <summary className={`btn h-9 cursor-pointer list-none px-3.5 text-sm [&::-webkit-details-marker]:hidden ${QUIET[tone === "go" ? "plain" : tone]}`}>{children}</summary>
+      <form action={action} className="mt-2 flex max-w-full">
+        {hidden}
+        <input name="reason" required maxLength={300} aria-label={ask} placeholder={ask} className="h-9 w-60 min-w-0 rounded-r-none px-3 text-sm" />
+        <button className={`btn h-9 shrink-0 rounded-l-none px-3.5 text-sm ${SOLID[tone]}`}>Confirm</button>
+      </form>
+    </details>
   );
 }

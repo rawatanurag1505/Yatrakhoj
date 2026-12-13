@@ -84,7 +84,7 @@ export default async function Placements({ searchParams }: { searchParams: Promi
                   <td className="p-3">{day(p.startsAt)} – {day(p.endsAt)}<span className={`block text-xs ${state === "Live" ? "text-pine-700" : "text-gray-500"}`}>{state}</span></td>
                   <td className="p-3 text-right font-mono">{n(i, "placement_impression")}</td>
                   <td className="p-3 text-right font-mono">{n(i, "placement_click")}</td>
-                  <td className="p-3">{state !== "Ended" && <Act action={endNow} fields={{ id: p.id }} ask="Reason to end" className="bg-red-700">End now</Act>}</td>
+                  <td className="p-3">{state !== "Ended" && <Act action={endNow} fields={{ id: p.id }} ask="Reason to end" tone="danger">End now</Act>}</td>
                 </tr>
               );
             })}

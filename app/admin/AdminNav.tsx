@@ -17,7 +17,7 @@ const GROUPS: [string, [string, string, string][]][] = [
 export default function AdminNav({ areas, waiting }: { areas: string[] | "all"; waiting: number }) {
   const path = usePathname();
   return (
-    <nav aria-label="Admin" className="flex gap-1 overflow-x-auto border-b border-gray-200 pb-2 text-sm lg:block lg:overflow-visible lg:border-r lg:border-b-0 lg:pr-4 lg:pb-0">
+    <nav aria-label="Admin" className="flex gap-1 overflow-x-auto border-b border-gray-200 pb-2 text-sm lg:block lg:overflow-visible lg:border-b-0 lg:pr-4 lg:pb-0">
       {GROUPS.map(([group, all]) => [group, all.filter(([, , need]) => areas === "all" || areas.includes(need))] as const).filter(([, items]) => items.length).map(([group, items]) => (
         <div key={group} className="flex gap-1 lg:mb-5 lg:block lg:space-y-0.5 lg:last:mb-0">
           <p className="hidden px-3 pb-1 text-xs font-semibold text-gray-500 lg:block">{group}</p>

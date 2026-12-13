@@ -79,7 +79,7 @@ export default async function Roles({ searchParams }: { searchParams: Promise<{ 
           <form action={update} className="space-y-3"><input type="hidden" name="id" value={r.id} />
             <div className="flex flex-wrap items-center gap-2"><input name="name" required maxLength={40} defaultValue={r.name} aria-label="Role name" className="input h-9 w-64" /><span className="text-xs text-gray-500">{r._count.users} person(s)</span></div>
             <Boxes on={roleAreas(r.areas)} /><Places list={places} on={r.destinations.split(",")} /><button className="btn h-9 bg-gray-700 px-4 text-white">Save</button></form>
-          <Act action={remove} fields={{ id: r.id }} ask="Reason to delete" className="bg-red-700">Delete role</Act>
+          <Act action={remove} fields={{ id: r.id }} ask="Reason to delete" tone="danger">Delete role</Act>
         </li>))}</ul>
     </main>
   );

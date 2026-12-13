@@ -12,7 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="shell py-6 lg:py-8">
       <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
-        <aside className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto"><AdminNav areas={areas} waiting={waiting} /></aside>
+        <aside className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto lg:border-r lg:border-gray-200 lg:[scrollbar-color:var(--color-gray-300)_transparent] lg:[scrollbar-width:thin]"><AdminNav areas={areas} waiting={waiting} /></aside>
         <div className="min-w-0">{children}</div>
       </div>
     </div>

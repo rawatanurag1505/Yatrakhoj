@@ -48,7 +48,7 @@ async function Header({ lang }: { lang: Lang }) {
           <LangSwitch lang={lang} className={`${link} max-sm:px-2`} />
           {u ? <>
             <nav aria-label="Workspace" className="hidden items-center gap-0.5 rounded-xl bg-gray-100 p-1 sm:flex">
-              {work.map(([h, l]) => <NavLink key={h} href={h} className={tab}>{T(l)}</NavLink>)}
+              {work.map(([h, l]) => <NavLink key={h} href={h} also={h === "/admin" ? "/verify" : undefined} className={tab}>{T(l)}</NavLink>)}
             </nav>
             <Link href="/notifications" aria-label={`${T("Notifications")}: ${unread} unread`} className="relative grid size-10 place-items-center rounded-xl text-pine-800 hover:bg-gray-100">
               <Bell size={20} />{unread > 0 && <span className="absolute top-0.5 right-0.5 rounded-full bg-orange-500 px-1.5 text-[10px] font-extrabold text-pine-900">{unread > 9 ? "9+" : unread}</span>}

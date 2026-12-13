@@ -78,7 +78,7 @@ export default async function Review({ params, searchParams }: { params: Promise
                   <form action={review} className="flex items-center gap-1"><input type="hidden" name="id" value={d.id} /><input type="hidden" name="ok" value="1" />
                     <input name="expiresAt" type="date" aria-label="Valid until (if the document has an expiry)" title="Valid until, if the document has an expiry" className="h-9 px-2 text-xs" />
                     <button className="btn h-9 bg-pine-700 px-4 text-white">Accept</button></form>
-                  <Act action={review} fields={{ id: d.id, ok: 0 }} ask="Reason (owner sees it)" className="bg-red-600">Reject</Act></>}
+                  <Act action={review} fields={{ id: d.id, ok: 0 }} ask="Reason (owner sees it)" tone="danger">Reject</Act></>}
               </div>
             </li>
           ))}
@@ -94,7 +94,7 @@ export default async function Review({ params, searchParams }: { params: Promise
             <label className="label">Notes (what you checked, who you spoke to)<textarea name="notes" required rows={2} maxLength={1000} className="input h-auto py-2" /></label>
             <button disabled={!!missing.length || b.status !== "approved"} className="btn-primary h-10 disabled:opacity-50 sm:col-span-2">{verified ? "Re-verify for another year" : "Grant YatraKhoj Verified"}</button>
           </form>
-          {verified && <Act action={revoke} fields={{ bid: b.id }} ask="Reason to end verification" className="bg-red-600">End verification</Act>}
+          {verified && <Act action={revoke} fields={{ bid: b.id }} ask="Reason to end verification" tone="danger">End verification</Act>}
         </section>
       )}
 

@@ -1,3 +1,4 @@
+import PageHeader from "@/components/PageHeader";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { audit, reason, requireAdmin, requireAdminFor } from "@/lib/admin";
@@ -130,6 +131,17 @@ async function handleReport(fd: FormData) {
   revalidatePath("/admin/approvals");
 }
 
+// a queue only takes up room when something is in it
+function Queue({ id, title, n, tools, children }: { id: string; title: string; n: number; tools?: React.ReactNode; children: React.ReactNode }) {
+  if (!n) return null;
+  return (
+    <section id={id} className="scroll-mt-24 border-t-2 border-pine-900 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold text-pine-900">{title} <span className="font-mono text-sm text-gray-500">{n}</span></h2>{tools}</div>
+      <div className="divide-y divide-gray-200">{children}</div>
+    </section>
+  );
+}
+
 export default async function Approvals({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const { msg } = await searchParams;
   const scope = scopeOf(await requireAdmin("approvals")), here = scope ? { destinationId: { in: scope } } : {};
@@ -145,72 +157,108 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
   const dups = new Map(await Promise.all(list.map(async (b) => [b.id, await duplicatesOf(b)] as const))); // BIZ-10
   const catName = new Map(cats.map((c) => [c.id, c.name]));
   const claimants = new Map((await db.user.findMany({ where: { id: { in: claims.map((c) => c.claimById!) } }, select: { id: true, mobile: true, name: true } })).map((u) => [u.id, u]));
+  const queues = [["new", "New listings", list.length], ["reports", "Reports", reports.length], ["edits", "Edited listings", changes.length], ["claims", "Ownership claims", claims.length], ["reviews", "Reviews", reviews.length]] as const;
+  const total = queues.reduce((t, q) => t + q[2], 0);
+  const row = "grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-start", acts = "flex flex-wrap items-start gap-2 md:justify-end";
   return (
-    <main className="space-y-3">
+    <main className="space-y-6">
+      <PageHeader title="Approvals" sub={total ? `${total} waiting. Anything older than 48 hours is marked overdue.` : "Nothing is waiting for you."} />
       {msg && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{msg}</p>}
-      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Pending approvals ({list.length})</h1>
-      {list.map((b) => (
-        <div key={b.id} className="flex items-center justify-between rounded-2xl border border-gray-200/80 bg-white p-4">
-          <div><b>{b.name}</b><p className="text-sm">{b.category.name} · {b.destination.name} · {b.whatsapp}</p><p className="text-sm text-gray-600">{b.address}</p><a className="text-xs underline" href={`/dashboard/${b.id}`}>dashboard</a>
-            {b.lat != null && <a className="ml-3 text-xs underline" target="_blank" rel="noopener" href={`https://www.openstreetmap.org/?mlat=${b.lat}&mlon=${b.lng}#map=16/${b.lat}/${b.lng}`}>map pin</a>}
-            <span className="ml-3"><Waiting since={b.submittedAt} />{b.reviewStartedAt && <span className="ml-2 text-xs font-bold text-pine-700">under review</span>}</span>
-            {!numberProven(b, b.owner?.mobile) && <p className="text-xs font-bold text-orange-700">WhatsApp number not confirmed by the owner</p>}
-            {!!dups.get(b.id)?.length && <p className="text-xs font-bold text-red-700">Possible duplicate of {dups.get(b.id)!.map((d, i) => <a key={d.id} href={`/dashboard/${d.id}`} className="underline">{i > 0 && ", "}{d.name}</a>)}</p>}
-            {/* MEDIA-07: new businesses' photos are checked here, before the listing goes live */}
-            <div className="mt-1 flex gap-1">{b.photos.map((p) => <img key={p.id} src={photoUrl(p.file, true)} alt={p.alt} className="h-12 w-16 rounded object-cover" />)}</div></div>
-          <div className="flex gap-2">
-            {!b.reviewStartedAt && <Act action={startReview} fields={{ id: b.id }} className="bg-pine-700">Start review</Act>}
-            <Act action={setStatus} fields={{ id: b.id, status: "approved" }} className="bg-green-700">Approve</Act>
-            <Act action={setStatus} fields={{ id: b.id, status: "rejected" }} ask="Why? The owner sees this" className="bg-red-600">Reject</Act>
-            <Act action={requestChanges} fields={{ id: b.id }} ask="What should they change?" className="bg-gray-600">Request changes</Act></div>
-        </div>
-      ))}
-      <h2 className="pt-4 text-xl font-bold">Reports ({reports.length})</h2>
-      {reports.length > 1 && <form id="bulk-reports" action={bulkDismiss}><button className="btn h-9 bg-gray-600 px-3 text-sm text-white">Dismiss ticked</button></form>}
-      {reports.map((r) => (
-        <div key={`${r.businessId}:${r.photoId}`} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white p-4 text-sm">
-          <div className="flex items-center gap-3">{reports.length > 1 && <input type="checkbox" form="bulk-reports" name="ids" value={`${r.businessId}:${r.photoId ?? ""}`} aria-label={`Select report on ${r.name}`} />}{r.photo && <img src={photoUrl(r.photo, true)} alt="Reported photo" className="h-14 w-20 rounded object-cover" />}
-            <div><a className="font-bold underline" href={`/business/${r.slug}`}>{r.name}</a> · {r.photoId ? "photo" : "listing"} · {r.count} report(s) · <Waiting since={r.since} />
-              <p className="text-gray-600">{Object.entries(r.reasons).map(([k, n]) => `${k} (${n})`).join(", ")}</p>
-              {r.notes.slice(0, 3).map((n, i) => <p key={i} className="text-gray-500">“{n}”</p>)}</div></div>
-          <div className="flex flex-wrap gap-2">
-            {r.photoId && <Act action={handleReport} fields={{ id: r.businessId, photo: r.photoId, remove: 1 }} ask="Why? The owner sees this" className="bg-red-600">Remove photo</Act>}
-            <Act action={handleReport} fields={{ id: r.businessId, photo: r.photoId ?? "", remove: 0 }} className="bg-gray-600">Dismiss</Act></div>
-        </div>
-      ))}
-      <h2 className="pt-4 text-xl font-bold">Edited listings ({changes.length})</h2>
-      {changes.map((c) => { const p = parseFields(c.fields) as Record<string, unknown>, b = c.business as unknown as Record<string, unknown>, show = (k: string, v: unknown) => (k === "categoryId" ? catName.get(Number(v)) : v) ?? "none"; return (
-        <div key={c.id} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4 text-sm">
-          <p><a className="font-bold underline" href={`/dashboard/${c.businessId}`}>{c.business.name}</a> · <Waiting since={c.updatedAt} /></p>
-          <ul className="space-y-1">{FIELDS.filter((k) => k in p).map((k) => <li key={k}><span className="text-gray-500">{LABEL[k]}:</span> <s className="text-gray-400">{String(show(k, b[k]))}</s> → <b>{String(show(k, p[k]))}</b></li>)}</ul>
-          <div className="flex flex-wrap gap-2"><Act action={decideChange} fields={{ id: c.businessId, ok: 1 }} className="bg-green-700">Approve</Act>
-            <Act action={decideChange} fields={{ id: c.businessId, ok: 0 }} ask="Reason shown to the owner" className="bg-red-600">Reject</Act></div>
-        </div>); })}
-      <h2 className="pt-4 text-xl font-bold">Ownership claims ({claims.length})</h2>
-      {claims.map((b) => { const u = claimants.get(b.claimById!); return (
-        <div key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white p-4">
-          <div><b>{b.name}</b><p className="text-sm">{b.destination.name} · listed {b.whatsapp}{b.phone && ` / ${b.phone}`}</p>
-            <p className="text-sm">Claimed by {u?.name ?? "—"} ({u?.mobile}), signed in by OTP with the listed number · {b.claimAt?.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
-            <a className="text-xs underline" href={`/business/${b.slug}`}>listing</a></div>
-          <div className="flex gap-2">
-            <Act action={claim} fields={{ id: b.id, user: b.claimById!, ok: 1 }} className="bg-green-700">Approve</Act>
-            <Act action={claim} fields={{ id: b.id, user: b.claimById!, ok: 0 }} ask="Reason" className="bg-red-600">Reject</Act></div>
-        </div>); })}
-      <h2 className="pt-4 text-xl font-bold">Reviews to check ({reviews.length})</h2>
-      {reviews.length > 1 && <form id="bulk-reviews" action={bulkReviews} className="flex gap-2">
+      <nav aria-label="Queues" className="flex flex-wrap gap-2 text-sm">
+        {queues.map(([id, label, n]) => n
+          ? <a key={id} href={`#${id}`} className="rounded-lg bg-pine-900 px-3 py-2 font-semibold text-white">{label} <span className="ml-1 font-mono text-orange-300">{n}</span></a>
+          : <span key={id} className="rounded-lg bg-gray-100 px-3 py-2 text-gray-500">{label} <span className="ml-1 font-mono">0</span></span>)}
+      </nav>
+      {!total && <p className="border-y border-gray-200 py-10 text-sm text-gray-500">All five queues are clear. New listings, reports, edits, claims and reviews appear here.</p>}
+
+      <Queue id="new" title="New listings" n={list.length}>
+        {list.map((b) => (
+          <div key={b.id} className={row}>
+            <div className="min-w-0 space-y-1 text-sm">
+              <p className="font-semibold text-pine-900">{b.name}</p>
+              <p className="text-gray-600">{b.category.name} · {b.destination.name} · <span className="font-mono">{b.whatsapp}</span></p>
+              <p className="text-gray-600">{b.address}</p>
+              <p className="flex flex-wrap gap-x-3"><a className="text-xs underline" href={`/dashboard/${b.id}`}>Open listing</a>
+                {b.lat != null && <a className="text-xs underline" target="_blank" rel="noopener" href={`https://www.openstreetmap.org/?mlat=${b.lat}&mlon=${b.lng}#map=16/${b.lat}/${b.lng}`}>Map pin</a>}
+                <Waiting since={b.submittedAt} />{b.reviewStartedAt && <span className="text-xs font-bold text-pine-700">under review</span>}</p>
+              {!numberProven(b, b.owner?.mobile) && <p className="text-xs font-bold text-orange-700">WhatsApp number not confirmed by the owner</p>}
+              {!!dups.get(b.id)?.length && <p className="text-xs font-bold text-red-700">Possible duplicate of {dups.get(b.id)!.map((d, i) => <a key={d.id} href={`/dashboard/${d.id}`} className="underline">{i > 0 && ", "}{d.name}</a>)}</p>}
+              {/* MEDIA-07: new businesses' photos are checked here, before the listing goes live */}
+              <div className="flex flex-wrap gap-1">{b.photos.map((p) => <img key={p.id} src={photoUrl(p.file, true)} alt={p.alt} className="h-12 w-16 rounded-lg object-cover" />)}</div>
+            </div>
+            <div className={acts}>
+              <Act action={setStatus} fields={{ id: b.id, status: "approved" }} tone="go">Approve</Act>
+              {!b.reviewStartedAt && <Act action={startReview} fields={{ id: b.id }}>Start review</Act>}
+              <Act action={requestChanges} fields={{ id: b.id }} ask="What should they change?">Request changes</Act>
+              <Act action={setStatus} fields={{ id: b.id, status: "rejected" }} ask="Why? The owner sees this" tone="danger">Reject</Act>
+            </div>
+          </div>
+        ))}
+      </Queue>
+
+      <Queue id="reports" title="Reports" n={reports.length} tools={reports.length > 1 && <form id="bulk-reports" action={bulkDismiss}><button className="btn-ghost h-9 px-3.5">Dismiss ticked</button></form>}>
+        {reports.map((r) => (
+          <div key={`${r.businessId}:${r.photoId}`} className={row}>
+            <div className="flex items-start gap-3 text-sm">{reports.length > 1 && <input type="checkbox" className="mt-1" form="bulk-reports" name="ids" value={`${r.businessId}:${r.photoId ?? ""}`} aria-label={`Select report on ${r.name}`} />}{r.photo && <img src={photoUrl(r.photo, true)} alt="Reported photo" className="h-14 w-20 rounded-lg object-cover" />}
+              <div className="min-w-0"><p><a className="font-semibold text-pine-900 underline" href={`/business/${r.slug}`}>{r.name}</a> · {r.photoId ? "photo" : "listing"} · {r.count} report(s) · <Waiting since={r.since} /></p>
+                <p className="text-gray-600">{Object.entries(r.reasons).map(([k, n]) => `${k} (${n})`).join(", ")}</p>
+                {r.notes.slice(0, 3).map((n, i) => <p key={i} className="text-gray-500">“{n}”</p>)}</div></div>
+            <div className={acts}>
+              <Act action={handleReport} fields={{ id: r.businessId, photo: r.photoId ?? "", remove: 0 }}>Dismiss</Act>
+              {r.photoId && <Act action={handleReport} fields={{ id: r.businessId, photo: r.photoId, remove: 1 }} ask="Why? The owner sees this" tone="danger">Remove photo</Act>}
+            </div>
+          </div>
+        ))}
+      </Queue>
+
+      <Queue id="edits" title="Edited listings" n={changes.length}>
+        {changes.map((c) => { const p = parseFields(c.fields) as Record<string, unknown>, b = c.business as unknown as Record<string, unknown>, show = (k: string, v: unknown) => (k === "categoryId" ? catName.get(Number(v)) : v) ?? "none"; return (
+          <div key={c.id} className={row}>
+            <div className="min-w-0 space-y-1 text-sm">
+              <p><a className="font-semibold text-pine-900 underline" href={`/dashboard/${c.businessId}`}>{c.business.name}</a> · <Waiting since={c.updatedAt} /></p>
+              <ul className="space-y-1">{FIELDS.filter((k) => k in p).map((k) => <li key={k}><span className="text-gray-500">{LABEL[k]}:</span> <s className="text-gray-400">{String(show(k, b[k]))}</s> → <b>{String(show(k, p[k]))}</b></li>)}</ul>
+            </div>
+            <div className={acts}>
+              <Act action={decideChange} fields={{ id: c.businessId, ok: 1 }} tone="go">Approve</Act>
+              <Act action={decideChange} fields={{ id: c.businessId, ok: 0 }} ask="Reason shown to the owner" tone="danger">Reject</Act>
+            </div>
+          </div>); })}
+      </Queue>
+
+      <Queue id="claims" title="Ownership claims" n={claims.length}>
+        {claims.map((b) => { const u = claimants.get(b.claimById!); return (
+          <div key={b.id} className={row}>
+            <div className="min-w-0 space-y-1 text-sm">
+              <p className="font-semibold text-pine-900">{b.name}</p>
+              <p className="text-gray-600">{b.destination.name} · listed {b.whatsapp}{b.phone && ` / ${b.phone}`}</p>
+              <p>Claimed by {u?.name ?? "—"} ({u?.mobile}), signed in by OTP with the listed number · {b.claimAt?.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
+              <a className="text-xs underline" href={`/business/${b.slug}`}>Open listing</a>
+            </div>
+            <div className={acts}>
+              <Act action={claim} fields={{ id: b.id, user: b.claimById!, ok: 1 }} tone="go">Approve</Act>
+              <Act action={claim} fields={{ id: b.id, user: b.claimById!, ok: 0 }} ask="Reason" tone="danger">Reject</Act>
+            </div>
+          </div>); })}
+      </Queue>
+
+      <Queue id="reviews" title="Reviews" n={reviews.length} tools={reviews.length > 1 && <form id="bulk-reviews" action={bulkReviews} className="flex flex-wrap gap-2">
         <select name="status" aria-label="What to do with ticked reviews" className="h-9 px-2 text-sm"><option value="published">Publish</option><option value="rejected">Reject</option></select>
         <input name="reason" maxLength={300} placeholder="Reason, needed to reject" aria-label="Reason" className="h-9 w-56 px-3 text-sm" />
-        <button className="btn h-9 bg-gray-800 px-3 text-sm text-white">Apply to ticked</button></form>}
-      {reviews.map((r) => (
-        <div key={r.id} className="space-y-1 rounded-2xl border border-gray-200/80 bg-white p-4">
-          <p className="text-sm">{reviews.length > 1 && <input type="checkbox" form="bulk-reviews" name="ids" value={r.id} aria-label={`Select review of ${r.business.name}`} className="mr-2" />}<b>{r.business.name}</b> · <Waiting since={r.updatedAt} /> · {r.rating}★ · {r.status}{r.holdReason && ` · held: ${r.holdReason}`}{r.reports > 0 && ` · ${r.reports} report(s)${r.reportNote && `: ${r.reportNote}`}`}</p>
-          <p className="text-sm">{r.text}</p>
-          {r.photos && <div className="flex gap-1">{r.photos.split(",").map((f) => <a key={f} href={photoUrl(f)} target="_blank"><img src={photoUrl(f, true)} alt="Review photo" className="h-16 w-20 rounded object-cover" /></a>)}</div>}
-          <div className="flex gap-2">
-            <Act action={moderateReview} fields={{ id: r.id, status: "published" }} className="bg-green-700">Publish</Act>
-            <Act action={moderateReview} fields={{ id: r.id, status: "rejected" }} ask="Why? The reviewer sees this" className="bg-red-600">Reject</Act></div>
-        </div>
-      ))}
+        <button className="btn-ghost h-9 px-3.5">Apply to ticked</button></form>}>
+        {reviews.map((r) => (
+          <div key={r.id} className={row}>
+            <div className="min-w-0 space-y-1 text-sm">
+              <p>{reviews.length > 1 && <input type="checkbox" form="bulk-reviews" name="ids" value={r.id} aria-label={`Select review of ${r.business.name}`} className="mr-2" />}<b className="text-pine-900">{r.business.name}</b> · <span className="font-mono">{r.rating}★</span> · {r.status}{r.holdReason && ` · held: ${r.holdReason}`}{r.reports > 0 && ` · ${r.reports} report(s)${r.reportNote && `: ${r.reportNote}`}`} · <Waiting since={r.updatedAt} /></p>
+              <p className="max-w-[65ch] text-gray-700">{r.text}</p>
+              {r.photos && <div className="flex gap-1">{r.photos.split(",").map((f) => <a key={f} href={photoUrl(f)} target="_blank"><img src={photoUrl(f, true)} alt="Review photo" className="h-16 w-20 rounded-lg object-cover" /></a>)}</div>}
+            </div>
+            <div className={acts}>
+              <Act action={moderateReview} fields={{ id: r.id, status: "published" }} tone="go">Publish</Act>
+              <Act action={moderateReview} fields={{ id: r.id, status: "rejected" }} ask="Why? The reviewer sees this" tone="danger">Reject</Act>
+            </div>
+          </div>
+        ))}
+      </Queue>
     </main>
   );
 }

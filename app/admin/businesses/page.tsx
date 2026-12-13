@@ -1,3 +1,4 @@
+import StatusPill from "@/components/StatusPill";
 import { Plus, UploadSimple } from "@phosphor-icons/react/dist/ssr";
 import Drawer from "@/components/Drawer";
 import PageHeader from "@/components/PageHeader";
@@ -103,9 +104,8 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
     include: { owner: { select: { mobile: true } }, category: true, destination: true, _count: { select: { enquiries: true } } },
     orderBy: { createdAt: "desc" }, take: 100, // ponytail: first 100 only; add paging when the list outgrows it
   });
-  const i = "h-9 px-3 text-sm";
   return (
-    <main className="space-y-3">
+    <main className="space-y-5">
       <PageHeader title="Businesses">
         {!scope && <>
           <Drawer label="Import" title="Import listings" icon={<UploadSimple size={16} />}>
@@ -115,47 +115,65 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
           <Link href="/sales/listings" className="btn-primary h-10 px-4"><Plus size={16} />Add listing</Link>
         </>}
       </PageHeader>
-      <form className="flex flex-wrap gap-2">
-        <input name="q" defaultValue={q} aria-label="Name or mobile" placeholder="Name or mobile" className={`${i} flex-1`} />
-        <select name="status" defaultValue={status ?? ""} aria-label="Status" className={i}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
-        <button className="btn h-9 bg-gray-900 px-4 text-white">Filter</button>
-      </form>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="Status" className="flex max-w-full overflow-x-auto rounded-xl bg-gray-100 p-1 text-sm">
+          {[undefined, ...STATUSES].map((s) => (
+            <Link key={s ?? "all"} href={`?${new URLSearchParams({ ...(q && { q }), ...(s && { status: s }) })}`} aria-current={s === status ? "page" : undefined}
+              className={`rounded-lg px-3 py-1.5 whitespace-nowrap capitalize ${s === status ? "bg-white font-semibold text-pine-900 shadow-sm" : "text-gray-600 hover:text-pine-900"}`}>{s ?? "All"}</Link>
+          ))}
+        </nav>
+        <form className="flex w-full gap-2 sm:w-auto">
+          {status && <input type="hidden" name="status" value={status} />}
+          <input name="q" defaultValue={q} aria-label="Name or mobile" placeholder="Name or mobile" className="h-10 min-w-0 flex-1 px-3 text-sm sm:w-64" />
+          <button className="btn-ghost h-10 px-4">Search</button>
+        </form>
+      </div>
       {sp.msg && <p role="status" className="notice">{sp.msg}</p>}
-      <p className="text-sm text-gray-600">{list.length} shown</p>
-      {list.map((b) => (
-        <div key={b.id} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4">
-          <div className="flex flex-wrap justify-between gap-2">
-            <div><Link href={`/dashboard/${b.id}`} className="font-semibold underline">{b.name}</Link>
-              <p className="text-sm text-gray-600">{b.category.name} · {b.destination.name} · owner {b.owner?.mobile ?? "unclaimed"} · {b._count.enquiries} enquiries</p></div>
-            <p className="text-sm"><span className="rounded bg-gray-100 px-2 py-0.5">{b.status}</span> <span className="rounded bg-amber-50 px-2 py-0.5">{b.plan}{b.planExpiresAt && ` until ${b.planExpiresAt.toLocaleDateString("en-IN")}`}</span></p>
-          </div>
-          <details className="text-sm"><summary className="w-fit cursor-pointer py-1 font-semibold text-pine-800">Manage<span className="sr-only"> {b.name}</span></summary>
-          <div className="mt-2 space-y-2">
-          <div className="flex flex-wrap gap-3">
-            {b.status === "approved" && <Act action={setStatus} fields={{ id: b.id, status: "suspended" }} ask="Reason to suspend" className="bg-red-600">Suspend</Act>}
-            {b.status === "suspended" && <Act action={setStatus} fields={{ id: b.id, status: "approved" }} ask="Reason to reinstate" className="bg-green-700">Reinstate</Act>}
-            <Act action={setRecommended} fields={{ id: b.id, on: b.recommended ? "0" : "1" }} ask={b.recommended ? "Reason to remove" : "Why recommend?"} className={b.recommended ? "bg-gray-600" : "bg-pine-700"}>{b.recommended ? "Unrecommend" : "Recommend"}</Act>
-            <Act action={setFeatured} fields={{ id: b.id, on: b.featured ? "0" : "1" }} ask={b.featured ? "Reason to remove" : "Why feature?"} className={b.featured ? "bg-gray-600" : "bg-pine-700"}>{b.featured ? "Unfeature" : "Feature"}</Act>
-            <form action={setPlan} className="flex flex-wrap gap-1">
-              <input type="hidden" name="id" value={b.id} />
-              <select name="plan" defaultValue={b.plan} aria-label="Plan" className={i}>{PLANS.map((p) => <option key={p}>{p}</option>)}</select>
-              <input name="months" type="number" aria-label="Months" min={1} max={36} defaultValue={12} title="Months (ignored for free)" className={`${i} w-16`} />
-              <input name="reason" required maxLength={300} aria-label="Reason for plan change" placeholder="Reason for plan change" className={`${i} w-44`} />
-              <button className="btn h-9 bg-gray-800 px-4 text-white hover:bg-gray-700">Set plan</button>
-            </form>
-          </div>
-          <details className="text-sm"><summary className="cursor-pointer text-gray-600">Page address</summary>
-            <form action={setSlug} className="mt-2 flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={b.id} /><span className="text-gray-500">/business/</span>
-              <input name="slug" required maxLength={100} defaultValue={b.slug} aria-label="Page address" className={`${i} flex-1`} /><button className="btn h-9 bg-gray-700 px-3 text-white">Change</button></form></details>
-          <details className="text-sm"><summary className="cursor-pointer text-gray-600">Search engine text</summary>
-            <form action={setSeo} className="mt-2 flex flex-wrap gap-2"><input type="hidden" name="id" value={b.id} />
-              <input name="seoTitle" maxLength={70} defaultValue={b.seoTitle ?? ""} placeholder="Page title (optional)" aria-label="SEO title" className={`${i} w-64`} />
-              <input name="seoDescription" maxLength={170} defaultValue={b.seoDescription ?? ""} placeholder="Description (optional)" aria-label="SEO description" className={`${i} flex-1`} />
-              <button className="btn h-9 bg-gray-700 px-3 text-white">Save</button></form></details>
-          </div>
-          </details>
-        </div>
-      ))}
+      {!list.length && <p className="border-y border-gray-200 py-10 text-sm text-gray-500">No listings match. Try another status or search.</p>}
+      {!!list.length && (
+        <section className="border-t-2 border-pine-900 pt-3">
+          <h2 className="font-bold text-pine-900">Listings <span className="font-mono text-sm text-gray-500">{list.length}{list.length === 100 && "+"}</span></h2>
+          <ul className="divide-y divide-gray-200 text-sm">{list.map((b) => (
+            <li key={b.id} className="grid items-center gap-x-5 gap-y-2 py-3 xl:grid-cols-[minmax(0,1fr)_10rem_15rem_auto]">
+              <div className="min-w-0"><Link href={`/dashboard/${b.id}`} className="font-semibold text-pine-900 hover:underline">{b.name}</Link>
+                <p className="text-gray-600">{b.category.name} · {b.destination.name}</p></div>
+              <p className="text-gray-600"><span className="font-mono">{b.owner?.mobile ?? "Unclaimed"}</span><span className="block text-xs">{b._count.enquiries} enquiries</span></p>
+              <p className="flex flex-wrap items-center gap-1.5"><StatusPill status={b.status} />
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${b.plan === "free" ? "bg-gray-100 text-gray-600" : "bg-orange-50 text-orange-800"}`}><span className="capitalize">{b.plan}</span>{b.planExpiresAt && ` to ${b.planExpiresAt.toLocaleDateString("en-IN")}`}</span></p>
+              <div className="xl:justify-self-end">
+                <Drawer label="Manage" ariaLabel={`Manage ${b.name}`} title={b.name}>
+                  <div className="space-y-6">
+                    <section className="space-y-3">
+                      <h3 className="font-bold text-pine-900">Visibility</h3>
+                      <div className="flex flex-wrap items-start gap-2">
+                        <Act action={setRecommended} fields={{ id: b.id, on: b.recommended ? "0" : "1" }} ask={b.recommended ? "Reason to remove" : "Why recommend?"}>{b.recommended ? "Unrecommend" : "Recommend"}</Act>
+                        <Act action={setFeatured} fields={{ id: b.id, on: b.featured ? "0" : "1" }} ask={b.featured ? "Reason to remove" : "Why feature?"}>{b.featured ? "Unfeature" : "Feature"}</Act>
+                        {b.status === "approved" && <Act action={setStatus} fields={{ id: b.id, status: "suspended" }} ask="Reason to suspend" tone="danger">Suspend</Act>}
+                        {b.status === "suspended" && <Act action={setStatus} fields={{ id: b.id, status: "approved" }} ask="Reason to reinstate" tone="go">Reinstate</Act>}
+                      </div>
+                      <p className="hint">Each change asks for a reason, which is kept in the audit log.</p>
+                    </section>
+                    <form action={setPlan} className="grid grid-cols-2 gap-4 border-t border-gray-200 pt-5">
+                      <input type="hidden" name="id" value={b.id} />
+                      <label className="label">Plan<select name="plan" defaultValue={b.plan} className="input capitalize">{PLANS.map((p) => <option key={p}>{p}</option>)}</select></label>
+                      <label className="label">Months<input name="months" type="number" min={1} max={36} defaultValue={12} title="Ignored for free" className="input" /></label>
+                      <label className="label col-span-2">Reason for the change<input name="reason" required maxLength={300} className="input" /></label>
+                      <button className="btn-ghost col-span-2 h-11">Set plan</button>
+                    </form>
+                    <form action={setSlug} className="space-y-3 border-t border-gray-200 pt-5"><input type="hidden" name="id" value={b.id} />
+                      <label className="label">Page address, after /business/<input name="slug" required maxLength={100} defaultValue={b.slug} className="input" /></label>
+                      <button className="btn-ghost h-11 w-full">Change address</button></form>
+                    <form action={setSeo} className="space-y-3 border-t border-gray-200 pt-5"><input type="hidden" name="id" value={b.id} />
+                      <label className="label">Search result title (optional)<input name="seoTitle" maxLength={70} defaultValue={b.seoTitle ?? ""} className="input" /></label>
+                      <label className="label">Search result description (optional)<textarea name="seoDescription" maxLength={170} rows={3} defaultValue={b.seoDescription ?? ""} className="w-full px-3 py-2" /></label>
+                      <button className="btn-ghost h-11 w-full">Save search text</button></form>
+                  </div>
+                </Drawer>
+              </div>
+            </li>
+          ))}</ul>
+        </section>
+      )}
     </main>
   );
 }

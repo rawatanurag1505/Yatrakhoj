@@ -1,3 +1,5 @@
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { audit, requireAdmin, requireVerifier } from "@/lib/admin";
@@ -26,37 +28,46 @@ export default async function Queue() {
     u.isAdmin ? db.category.findMany({ orderBy: { name: "asc" } }) : [],
   ]);
   pending.sort((a, b) => a.verifyDocs[0].createdAt.getTime() - b.verifyDocs[0].createdAt.getTime()); // oldest waiting first
-  const box = "divide-y divide-gray-200 rounded-[1.25rem] border border-gray-200/80 bg-white text-sm";
+  const head = "font-bold text-pine-900", count = "font-mono text-sm text-gray-500", row = "flex flex-wrap items-center justify-between gap-3 py-3", none = "border-b border-gray-200 py-6 text-gray-500";
   return (
-    <main className="space-y-10">
-      <section className="space-y-3"><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Documents waiting <span className="font-mono text-base text-gray-500">{pending.length}</span></h1>
-        {pending.length ? <ul className={box}>{pending.map((b) => (
-          <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div><Link href={`/verify/${b.id}`} className="font-medium hover:underline">{b.name}</Link><span className="text-gray-500"> · {b.category.name} · {b.destination.name} · <span className="capitalize">{b.status}</span></span></div>
-            <span className="text-xs text-gray-600">{b.verifyDocs.length} to review, oldest {day(b.verifyDocs[0].createdAt)}</span>
-          </li>))}</ul> : <p className="text-sm text-gray-500">Nothing waiting.</p>}
+    <main className="space-y-6 text-sm">
+      <PageHeader title="Verification" sub="Check the documents businesses send in, and renew badges before they lapse." />
+      <section className="border-t-2 border-pine-900 pt-3"><h2 className={head}>Documents waiting <span className={count}>{pending.length}</span></h2>
+        {pending.length ? <ul className="divide-y divide-gray-200">{pending.map((b) => (
+          <li key={b.id} className={row}>
+            <div><p className="font-semibold text-pine-900">{b.name}</p><p className="text-gray-600">{b.category.name} · {b.destination.name} · <span className="capitalize">{b.status}</span> · {b.verifyDocs.length} to review, oldest {day(b.verifyDocs[0].createdAt)}</p></div>
+            <Link href={`/verify/${b.id}`} className="btn-primary h-10 px-4">Review<span className="sr-only"> {b.name}</span></Link>
+          </li>))}</ul> : <p className={none}>Nothing waiting.</p>}
       </section>
 
-      <section className="space-y-3"><h2 className="text-lg font-semibold">Re-verification due within 30 days</h2>
-        {due.length ? <ul className={box}>{due.map((b) => (
-          <li key={b.id} className="flex justify-between gap-3 p-4"><Link href={`/verify/${b.id}`} className="font-medium hover:underline">{b.name}</Link><span className="text-xs text-gray-600">badge ends {day(b.verifiedUntil!)}</span></li>))}</ul>
-          : <p className="text-sm text-gray-500">None.</p>}
-      </section>
-
-      <section className="space-y-3"><h2 className="text-lg font-semibold">Recently verified</h2>
-        {recent.length ? <ul className={box}>{recent.map((v) => (
-          <li key={v.id} className="flex flex-wrap justify-between gap-3 p-4"><Link href={`/verify/${v.businessId}`} className="font-medium hover:underline">{v.business.name}</Link>
-            <span className="text-xs text-gray-600">{day(v.grantedAt)}{v.endedAt ? ` · ended ${day(v.endedAt)}: ${v.endReason}` : ` · until ${day(v.expiresAt)}`}</span></li>))}</ul>
-          : <p className="text-sm text-gray-500">None yet.</p>}
-      </section>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="border-t-2 border-pine-900 pt-3"><h2 className={head}>Due for renewal in 30 days <span className={count}>{due.length}</span></h2>
+          {due.length ? <ul className="divide-y divide-gray-200">{due.map((b) => (
+            <li key={b.id} className={row}><Link href={`/verify/${b.id}`} className="font-semibold text-pine-900 hover:underline">{b.name}</Link><span className="text-gray-600">ends {day(b.verifiedUntil!)}</span></li>))}</ul>
+            : <p className={none}>No badges ending soon.</p>}
+        </section>
+        <section className="border-t-2 border-pine-900 pt-3"><h2 className={head}>Recently verified <span className={count}>{recent.length}</span></h2>
+          {recent.length ? <ul className="divide-y divide-gray-200">{recent.map((v) => (
+            <li key={v.id} className={row}><Link href={`/verify/${v.businessId}`} className="font-semibold text-pine-900 hover:underline">{v.business.name}</Link>
+              <span className="text-gray-600">{day(v.grantedAt)}{v.endedAt ? ` · ended ${day(v.endedAt)}: ${v.endReason}` : ` · until ${day(v.expiresAt)}`}</span></li>))}</ul>
+            : <p className={none}>None yet.</p>}
+        </section>
+      </div>
 
       {u.isAdmin && (
-        <section className="space-y-3"><h2 className="text-lg font-semibold">Required documents by category</h2>
-          <p className="text-sm text-gray-600">One per line. Leave empty to use the default shown. Files are deleted {RETENTION.rejectedDays} days after rejection, and {RETENTION.afterEndDays} days after a business stops being verified.</p>
-          <div className="grid gap-3 md:grid-cols-2">{cats.map((c) => (
-            <form key={c.id} action={setDocs} className="space-y-2 rounded-[1.25rem] border border-gray-200/80 bg-white p-4"><input type="hidden" name="id" value={c.id} />
-              <label className="label">{c.name}<textarea name="docs" rows={3} defaultValue={c.docs} placeholder={requiredDocs({ docs: "", groupName: c.groupName }).join("\n")} className="input h-auto py-2 text-xs" /></label>
-              <button className="btn-ghost h-8 px-3 text-xs">Save</button></form>))}</div>
+        <section className="border-t-2 border-pine-900 pt-3"><h2 className={head}>Required documents by category</h2>
+          <p className="text-gray-600">Files are deleted {RETENTION.rejectedDays} days after rejection, and {RETENTION.afterEndDays} days after a business stops being verified.</p>
+          <ul className="divide-y divide-gray-200">{cats.map((c) => { const fallback = requiredDocs({ docs: "", groupName: c.groupName }).join("\n"); return (
+            <li key={c.id} className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0"><p><b className="text-pine-900">{c.name}</b> <span className="text-xs text-gray-500">{c.docs ? "Custom" : "Default"}</span></p>
+                <p className="text-gray-600">{(c.docs || fallback).split("\n").join(", ")}</p></div>
+              <Drawer label="Edit" ariaLabel={`Edit documents for ${c.name}`} title={`Documents for ${c.name}`}>
+                <form action={setDocs} className="space-y-4"><input type="hidden" name="id" value={c.id} />
+                  <label className="label">One per line<textarea name="docs" rows={8} defaultValue={c.docs} placeholder={fallback} className="w-full px-3 py-2" /></label>
+                  <p className="hint">Leave empty to use the default list shown in grey.</p>
+                  <button className="btn-primary h-11 w-full">Save</button></form>
+              </Drawer>
+            </li>); })}</ul>
         </section>
       )}
     </main>

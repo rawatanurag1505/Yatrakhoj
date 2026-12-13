@@ -96,14 +96,14 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                   <input name="password" type="password" aria-label="Admin password, if new" autoComplete="new-password" minLength={10} placeholder="Admin password (if new)" className="h-9 w-44 px-3 text-sm" />
                   <input name="reason" required maxLength={300} aria-label="Reason for role change" placeholder="Reason" className="h-9 w-32 px-3 text-sm" /><button className="btn h-9 bg-pine-800 px-3 text-white">Set role</button></form>
                 {(u.isSales
-                ? <Act action={setSales} fields={{ id: u.id, sales: 0 }} ask="Reason to remove sales" className="bg-gray-600">Remove sales</Act>
-                : <Act action={setSales} fields={{ id: u.id, sales: 1 }} ask="Reason to make sales" className="bg-blue-700">Make sales</Act>)}
+                ? <Act action={setSales} fields={{ id: u.id, sales: 0 }} ask="Reason to remove sales">Remove sales</Act>
+                : <Act action={setSales} fields={{ id: u.id, sales: 1 }} ask="Reason to make sales" tone="go">Make sales</Act>)}
                 {(u.isVerifier
-                ? <Act action={setVerifier} fields={{ id: u.id, on: 0 }} ask="Reason to remove verifier" className="bg-gray-600">Remove verifier</Act>
-                : <Act action={setVerifier} fields={{ id: u.id, on: 1 }} ask="Reason to make verifier" className="bg-pine-700">Make verifier</Act>)}
+                ? <Act action={setVerifier} fields={{ id: u.id, on: 0 }} ask="Reason to remove verifier">Remove verifier</Act>
+                : <Act action={setVerifier} fields={{ id: u.id, on: 1 }} ask="Reason to make verifier" tone="go">Make verifier</Act>)}
                 {(u.blocked
-                ? <Act action={setBlocked} fields={{ id: u.id, blocked: 0 }} ask="Reason to unblock" className="bg-green-700">Unblock</Act>
-                : <Act action={setBlocked} fields={{ id: u.id, blocked: 1 }} ask="Reason to block" className="bg-red-600">Block</Act>)}</div></details>)}</td>
+                ? <Act action={setBlocked} fields={{ id: u.id, blocked: 0 }} ask="Reason to unblock" tone="go">Unblock</Act>
+                : <Act action={setBlocked} fields={{ id: u.id, blocked: 1 }} ask="Reason to block" tone="danger">Block</Act>)}</div></details>)}</td>
             </tr>
           ))}
         </tbody>

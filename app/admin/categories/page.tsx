@@ -59,32 +59,51 @@ export default async function Categories({ searchParams }: { searchParams: Promi
       <PageHeader title="Categories" sub={<>Switching a category off hides it from menus, filters and the registration form. Listings already in it stay live.</>}>
         <Drawer label="Add category" primary icon={<Plus size={16} />}>
           <form action={add} className="space-y-4">
-        <label className="label">New category<input name="name" required maxLength={60} className="input h-9" /></label>
-        <label className="label">In Hindi (optional)<input name="nameHi" maxLength={60} className="input h-9" /></label>
-        <label className="label">Group<select name="group" className="input h-9">{GROUPS.map((g) => <option key={g}>{g}</option>)}</select></label>
-        <button className="btn-primary h-9 px-4">Add category</button>
+        <label className="label">New category<input name="name" required maxLength={60} className="input" /></label>
+        <label className="label">In Hindi (optional)<input name="nameHi" maxLength={60} className="input" /></label>
+        <label className="label">Group<select name="group" className="input">{GROUPS.map((g) => <option key={g}>{g}</option>)}</select></label>
+        <button className="btn-primary h-11 w-full">Add category</button>
         <p className="hint w-full">The group sets the listing form fields, price unit and review questions.</p>
       </form>
         </Drawer>
       </PageHeader>
       {msg && <p role="status" className="notice">{msg}</p>}
-      <ul className="divide-y divide-gray-200 rounded-[1.25rem] border border-gray-200/80 bg-white text-sm">{list.map((c) => (
-        <li key={c.id} className="flex flex-wrap items-center gap-3 p-4">
-          <form action={rename} className="flex flex-1 flex-wrap items-center gap-2"><input type="hidden" name="id" value={c.id} />
-            <input name="name" required maxLength={60} defaultValue={c.name} aria-label="Name" className="input h-9 w-48" />
-            <input name="nameHi" maxLength={60} defaultValue={c.nameHi ?? ""} placeholder="Hindi" aria-label="Name in Hindi" className="input h-9 w-40" />
-            <button className="btn h-9 bg-gray-700 px-3 text-white">Save</button>
-            <span className="text-xs text-gray-500">{c.groupName} · /{c.slug} · {c._count.businesses} listing(s){!c.active && <b className="ml-2 text-red-700">off</b>}</span></form>
-          <form action={toggle}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="active" value={c.active ? "0" : "1"} />
-            <button className={`btn h-9 px-3 text-white ${c.active ? "bg-red-700" : "bg-green-600"}`}>{c.active ? "Switch off" : "Switch on"}</button></form>
-        </li>))}</ul>
-      <section className="space-y-2"><h2 className="text-lg font-bold">Amenities and choices</h2>
-        <p className="text-sm text-gray-600">One per line. A listing keeps a removed choice until its owner next saves. Empty the box to restore the built-in list.</p>
-        <div className="grid gap-3 md:grid-cols-2">{lists.map((l) => (
-          <details key={l.id} className="rounded-2xl border border-gray-200/80 bg-white p-4 text-sm"><summary className="cursor-pointer font-bold">{l.title} ({l.options.length})</summary>
-            <form action={options} className="mt-2 space-y-2"><input type="hidden" name="list" value={l.id} />
-              <textarea name="options" rows={8} maxLength={2000} defaultValue={l.options.join("\n")} aria-label={l.title} className="input h-auto w-full py-2" />
-              <button className="btn h-9 bg-gray-700 px-3 text-white">Save</button></form></details>))}</div>
+      <section className="border-t-2 border-pine-900 pt-3">
+        <h2 className="font-bold text-pine-900">Listing categories <span className="font-mono text-sm text-gray-500">{list.length}</span></h2>
+        <ul className="divide-y divide-gray-200 text-sm">{list.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="flex flex-wrap items-center gap-x-2"><b className="text-pine-900">{c.name}</b>{c.nameHi && <span className="text-gray-600">{c.nameHi}</span>}
+                {!c.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">Off</span>}</p>
+              <p className="text-gray-600">{c.groupName} · <span className="font-mono text-xs">/{c.slug}</span> · {c._count.businesses} listing(s)</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Drawer label="Rename" ariaLabel={`Rename ${c.name}`} title={`Rename ${c.name}`}>
+                <form action={rename} className="space-y-4"><input type="hidden" name="id" value={c.id} />
+                  <label className="label">Name<input name="name" required maxLength={60} defaultValue={c.name} className="input" /></label>
+                  <label className="label">In Hindi (optional)<input name="nameHi" maxLength={60} defaultValue={c.nameHi ?? ""} className="input" /></label>
+                  <p className="hint">The page address stays /{c.slug}, so existing links keep working.</p>
+                  <button className="btn-primary h-11 w-full">Save</button></form>
+              </Drawer>
+              <form action={toggle}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="active" value={c.active ? "0" : "1"} />
+                <button className={`btn-ghost h-10 w-28 ${c.active ? "text-red-700" : ""}`}>{c.active ? "Switch off" : "Switch on"}</button></form>
+            </div>
+          </li>))}</ul>
+      </section>
+      <section className="border-t-2 border-pine-900 pt-3">
+        <h2 className="font-bold text-pine-900">Amenities and choices</h2>
+        <p className="text-sm text-gray-600">The tick boxes and drop-downs on the listing form.</p>
+        <ul className="divide-y divide-gray-200 text-sm">{lists.map((l) => (
+          <li key={l.id} className="flex items-center justify-between gap-3 py-3">
+            <div className="min-w-0"><p><b className="text-pine-900">{l.title}</b> <span className="font-mono text-xs text-gray-500">{l.options.length}</span></p>
+              <p className="truncate text-gray-600">{l.options.join(", ")}</p></div>
+            <Drawer label="Edit" ariaLabel={`Edit ${l.title}`} title={l.title}>
+              <form action={options} className="space-y-4"><input type="hidden" name="list" value={l.id} />
+                <label className="label">One per line<textarea name="options" rows={14} maxLength={2000} defaultValue={l.options.join("\n")} className="w-full px-3 py-2" /></label>
+                <p className="hint">A listing keeps a removed choice until its owner next saves. Empty the box to restore the built-in list.</p>
+                <button className="btn-primary h-11 w-full">Save</button></form>
+            </Drawer>
+          </li>))}</ul>
       </section>
     </main>
   );

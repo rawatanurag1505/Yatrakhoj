@@ -125,11 +125,11 @@ export default async function Payments({ searchParams }: { searchParams: Promise
               {by.get(p.createdById) && ` · by ${by.get(p.createdById)}`}</p>
             {p.failureReason && <p className="text-red-600">{p.failureReason}</p>}
             {p.refundedPaise > 0 && <p>Refunded {rupees(p.refundedPaise)}</p>}
-            {p.invoice && <div className="flex items-center gap-3"><Link href={`/invoice/${p.invoice.number}`} className="underline">Invoice {p.invoice.number}</Link><Act action={resend} fields={{ id: p.id }} className="bg-gray-600">Re-send</Act></div>}
+            {p.invoice && <div className="flex items-center gap-3"><Link href={`/invoice/${p.invoice.number}`} className="underline">Invoice {p.invoice.number}</Link><Act action={resend} fields={{ id: p.id }}>Re-send</Act></div>}
             {p.proof && <a href={photoUrl(p.proof)} target="_blank"><img src={photoUrl(p.proof, true)} alt="Payment proof" className="h-24 rounded border" /></a>}
             {p.status === "pending_approval" && <div className="flex flex-wrap gap-3">
-              <Act action={review} fields={{ id: p.id, ok: 1 }} className="bg-green-700">Approve & activate</Act>
-              <Act action={review} fields={{ id: p.id, ok: 0 }} ask="Reason to reject" className="bg-red-600">Reject</Act>
+              <Act action={review} fields={{ id: p.id, ok: 1 }} tone="go">Approve & activate</Act>
+              <Act action={review} fields={{ id: p.id, ok: 0 }} ask="Reason to reject" tone="danger">Reject</Act>
             </div>}
             {["paid", "partially_refunded"].includes(p.status) && <form action={doRefund} className="flex gap-1">
               <input type="hidden" name="id" value={p.id} />

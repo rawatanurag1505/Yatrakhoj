@@ -55,7 +55,7 @@ export default async function Editor({ params, searchParams }: { params: Promise
 
       {p && p.lang === "en" && (p.translation
         ? <p className="text-sm">Hindi version: <Link className="underline" href={`/admin/posts/${p.translation.id}`}>{p.translation.title}</Link></p>
-        : <div className="space-y-1"><Act action={hindi} fields={{ id: p.id }} className="bg-pine-700">Start Hindi version</Act><p className="hint">Creates a linked Hindi draft with this text for you to translate. It stays hidden until you publish it.</p></div>)}
+        : <div className="space-y-1"><Act action={hindi} fields={{ id: p.id }} tone="go">Start Hindi version</Act><p className="hint">Creates a linked Hindi draft with this text for you to translate. It stays hidden until you publish it.</p></div>)}
 
       {!!p?.revisions.length && (
         <section className="space-y-3">
@@ -65,7 +65,7 @@ export default async function Editor({ params, searchParams }: { params: Promise
           ))}</ul>
         </section>
       )}
-      {p && !p.translation && <Act action={remove} fields={{ id: p.id }} ask="Why delete? (cannot be undone)" className="bg-red-700">Delete post</Act>}
+      {p && !p.translation && <Act action={remove} fields={{ id: p.id }} ask="Why delete? (cannot be undone)" tone="danger">Delete post</Act>}
     </div>
   );
 }

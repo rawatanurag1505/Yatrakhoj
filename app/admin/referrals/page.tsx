@@ -35,7 +35,7 @@ export default async function Referrals() {
           <tr key={r.id} className={`border-t border-gray-200 ${r.status === "void" ? "text-gray-400" : ""}`}>
             <td className="py-2">{names.get(r.referrerId) ?? `#${r.referrerId}`}</td><td>{names.get(r.referredId) ?? `#${r.referredId}`}</td>
             <td>{date(r.createdAt)}</td><td>{STATUS[r.status] ?? r.status}{r.usedPaymentId ? ` (payment #${r.usedPaymentId})` : ""}</td><td>{date(r.earnedAt)}</td>
-            <td>{(r.status === "pending" || r.status === "earned") && <Act action={voidReferral} fields={{ id: r.id }} ask="Reason to void" className="bg-red-600">Void</Act>}</td>
+            <td>{(r.status === "pending" || r.status === "earned") && <Act action={voidReferral} fields={{ id: r.id }} ask="Reason to void" tone="danger">Void</Act>}</td>
           </tr>))}</tbody>
       </table>
       {!list.length && <p className="text-gray-500">No referrals yet.</p>}

@@ -43,7 +43,7 @@ export default async function Redirects({ searchParams }: { searchParams: Promis
       </PageHeader>
       {msg && <p role="status" className="notice">{msg}</p>}
       <ul className="divide-y divide-gray-200 rounded-[1.25rem] border border-gray-200/80 bg-white text-sm">{list.map((r) => (
-        <li key={r.from} className="flex flex-wrap items-center justify-between gap-3 p-3"><span className="font-mono">{r.from} → {r.to}</span><Act action={remove} fields={{ from: r.from }} className="bg-red-700">Remove</Act></li>))}</ul>
+        <li key={r.from} className="flex flex-wrap items-center justify-between gap-3 p-3"><span className="font-mono">{r.from} → {r.to}</span><Act action={remove} fields={{ from: r.from }} tone="danger">Remove</Act></li>))}</ul>
     </main>
   );
 }
