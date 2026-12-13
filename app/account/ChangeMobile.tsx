@@ -11,7 +11,7 @@ export default function ChangeMobile() {
       <div className="flex flex-wrap items-end gap-2">
         <div className="field"><label htmlFor="newmobile" className="label">New mobile number</label>
           <input id="newmobile" value={mobile} onChange={(e) => { setMobile(e.target.value.replace(/\D/g, "").slice(0, 10)); setSent(false); }} inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" className="input h-10 font-mono" /></div>
-        <button type="button" onClick={send} disabled={pending || mobile.length !== 10} className="btn h-10 bg-gray-700 px-4 text-white">Send code</button>
+        <button type="button" onClick={send} disabled={pending || mobile.length !== 10} className="btn-blue h-10 px-4">Send code</button>
       </div>
       {sent && <div className="flex flex-wrap items-end gap-2">
         <div className="field"><label htmlFor="code" className="label">6-digit code</label>

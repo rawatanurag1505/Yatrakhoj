@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suitcase } from "@phosphor-icons/react/dist/ssr";
+import AccountShell, { Empty } from "@/components/AccountShell";
 import { getLang } from "@/lib/lang";
 import { nm } from "@/lib/i18n";
 import { requireUser } from "@/lib/session";
@@ -15,15 +16,13 @@ export default async function Trips({ searchParams }: { searchParams: Promise<{ 
   const cats = [...new Map(all.flatMap((t) => t.items.flatMap((i) => (i.category ? [[i.category.slug, i.category] as const] : [])))).values()];
   const trips = cat ? all.map((t) => ({ ...t, items: t.items.filter((i) => i.category?.slug === cat) })) : all;
   return (
-    <main className="shell max-w-3xl space-y-8 py-10">
-      <div className="space-y-2"><p className="eyebrow">Your account</p><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">My trips</h1>
-        <p className="text-sm text-gray-600">Group the places you like into trips, e.g. “Chopta - Dec 2026”. Use “Save to a trip” on any listing or destination page.</p></div>
+    <AccountShell title="My trips" intro="Group the places you like into trips, e.g. “Chopta - Dec 2026”. Use “Save to a trip” on any listing or destination page.">
       {msg && <p role="status" className="notice">{msg}</p>}
       {cats.length > 1 && <nav aria-label="Category" className="flex flex-wrap gap-2">
         <Link href="/trips" aria-current={!cat ? "page" : undefined} className={`chip ${!cat ? "bg-ink text-white" : ""}`}>All</Link>
         {cats.map((c) => <Link key={c.slug} href={`/trips?cat=${c.slug}`} aria-current={cat === c.slug ? "page" : undefined} className={`chip ${cat === c.slug ? "bg-ink text-white" : ""}`}>{nm(lang, c)}</Link>)}</nav>}
-      {trips.map((t) => (
-        <section key={t.id} id={`trip-${t.id}`} className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-5">
+      {trips.length > 0 && <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">{trips.map((t, n) => (
+        <section key={t.id} id={`trip-${t.id}`} style={{ "--i": n } as React.CSSProperties} className="rise space-y-3 rounded-2xl border border-gray-200 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <form action={renameTrip} className="flex gap-2"><input type="hidden" name="id" value={t.id} />
               <input name="name" defaultValue={t.name} maxLength={60} aria-label="Trip name" className="input h-9 font-semibold" /><button className="btn-ghost h-9 px-3">Rename</button></form>
@@ -38,8 +37,8 @@ export default async function Trips({ searchParams }: { searchParams: Promise<{ 
             </li>))}</ul>
             : <p className="text-sm text-gray-500">Nothing saved in this trip yet.</p>}
         </section>
-      ))}
-      {!trips.length && <p className="flex items-center gap-2 rounded-[1.25rem] border border-dashed border-gray-300 p-6 text-sm text-gray-500"><Suitcase size={18} />No trips yet. Open a listing or destination and tap “Save to a trip”.</p>}
-    </main>
+      ))}</div>}
+      {!trips.length && <Empty icon={Suitcase} title="No trips yet" text="Open a listing or destination and tap “Save to a trip”." cta="Find places" />}
+    </AccountShell>
   );
 }
