@@ -5,6 +5,10 @@ import { sendSms } from "./notify";
 // AUTH-01: 6 digits, 5 min expiry, resend after 30 s, 5 codes/hour, 5 wrong entries -> 60 min block
 const TTL = 5 * 60_000, RESEND = 30_000, HOUR = 3600_000, MAX = 5;
 
+// OTP_ENABLED=0 turns every SMS code off while there is no SMS provider: people sign up and log in with email and password.
+// The mobile and email are then taken on trust. Anything else (or unset) keeps codes on.
+export const otpOn = () => process.env.OTP_ENABLED !== "0";
+
 export const digest = (s: string) => createHash("sha256").update(s + (process.env.AUTH_SECRET ?? "")).digest("hex");
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 

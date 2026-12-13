@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { isAdminAccount, isStaff, myReviews } from "@/lib/account";
+import { otpOn } from "@/lib/auth";
 import { photoUrl } from "@/lib/photos";
 import { requireUser } from "@/lib/session";
 import AccountShell from "@/components/AccountShell";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "My account", robots: { index: false } };
 
 export default async function Account({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  const u = await requireUser("/account"), { msg } = await searchParams, reviews = await myReviews(u);
+  const codes = otpOn(), u = await requireUser("/account"), { msg } = await searchParams, reviews = await myReviews(u);
   return (
     <AccountShell title="My account" intro={<>Signed in as <span className="font-mono">+91 {u.mobile}</span>.</>}>
       {msg && <p role="status" className="notice">{msg}</p>}
@@ -27,16 +28,16 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         </section>
 
         <section className="rise space-y-4 rounded-2xl border border-gray-200 bg-white p-5 md:p-6" style={{ "--i": 1 } as React.CSSProperties}><h2 className="text-lg font-semibold">Email and password</h2>
-          <p className="text-sm text-gray-600">{u.emailVerifiedAt && u.passwordHash ? "You can log in with this email." : u.email && u.passwordHash ? "Open the link we emailed you, then you can log in with this email." : "Set these to log in with email."}{isAdminAccount(u) ? " Enter your current admin password; it doesn't change. A code to your mobile is still needed." : isStaff(u) ? " A code to your mobile is still needed." : ""}</p>
+          <p className="text-sm text-gray-600">{u.emailVerifiedAt && u.passwordHash ? "You can log in with this email." : u.email && u.passwordHash ? "Open the link we emailed you, then you can log in with this email." : "Set these to log in with email."}{isAdminAccount(u) ? " Enter your current admin password; it doesn't change." + (codes ? " A code to your mobile is still needed." : "") : isStaff(u) ? (codes ? " A code to your mobile is still needed." : "") : ""}</p>
           <form action={emailAndPassword} className="grid gap-4 sm:grid-cols-2">
             <div className="field"><label htmlFor="email" className="label">Email</label><input id="email" name="email" type="email" required maxLength={120} autoComplete="username" defaultValue={u.email ?? ""} className="input h-10" /></div>
             <div className="field"><label htmlFor="password" className="label">{isAdminAccount(u) ? "Admin password" : "New password (8 or more characters)"}</label><input id="password" name="password" type="password" required minLength={isAdminAccount(u) ? undefined : 8} maxLength={200} autoComplete={isAdminAccount(u) ? "current-password" : "new-password"} className="input h-10" /></div>
             <button className="btn-primary h-10 justify-self-start px-5">Save</button></form>
         </section>
 
-        <section className="rise space-y-4 rounded-2xl border border-gray-200 bg-white p-5 md:p-6" style={{ "--i": 2 } as React.CSSProperties}><h2 className="text-lg font-semibold">Change mobile number</h2>
+        {codes && <section className="rise space-y-4 rounded-2xl border border-gray-200 bg-white p-5 md:p-6" style={{ "--i": 2 } as React.CSSProperties}><h2 className="text-lg font-semibold">Change mobile number</h2>
           <p className="text-sm text-gray-600">We text a code to the new number. Your enquiries move with you; WhatsApp and push alert consents don&apos;t, so set them again in <Link href="/dashboard/notifications" className="underline">notifications</Link>.</p>
-          <ChangeMobile /></section>
+          <ChangeMobile /></section>}
 
         <section className="rise space-y-4 rounded-2xl border border-gray-200 bg-white p-5 md:p-6" style={{ "--i": 3 } as React.CSSProperties}><h2 className="text-lg font-semibold">My reviews</h2>
         {reviews.length ? <ul className="divide-y divide-gray-200 border-t border-gray-200 text-sm">{reviews.map((r) => (

@@ -1,15 +1,17 @@
 "use server";
 import { redirect } from "next/navigation";
-import { emailLogin, isAdminAccount, isStaff, loginProblem, setEmailLogin } from "@/lib/account";
+import { emailLogin, isAdminAccount, isStaff, loginProblem, registerWithPassword, setEmailLogin } from "@/lib/account";
 import { db } from "@/lib/db";
-import { checkOtp, checkPassword, digest, requestOtp, verifyOtp } from "@/lib/auth";
+import { checkOtp, checkPassword, digest, otpOn, requestOtp, verifyOtp } from "@/lib/auth";
 import { clientIp, limit } from "@/lib/limit";
 import { audit } from "@/lib/admin";
 import { createSession, endSession, safeNext } from "@/lib/session";
 
 const MOBILE = /^\d{10}$/;
+const NO_CODES = "Codes are switched off. Use your email and password.";
 
 export async function sendCode(mobile: string) {
+  if (!otpOn()) return { error: NO_CODES };
   if (!MOBILE.test(mobile)) return { error: "Enter a 10-digit mobile number." };
   // AUTH-08: each code costs an SMS, so one address can't ask for codes for endless numbers
   const ip = await clientIp();
@@ -25,10 +27,10 @@ export async function loginWithEmail(email: string, password: string, next: stri
   email = String(email).trim().toLowerCase(); password = String(password);
   const ip = await clientIp();
   if ((ip && !(await limit(`pw-ip:${digest(ip)}`, 30, 3600_000))) || !(await limit(`pw:${digest(email)}`, 10, 3600_000)))
-    return { error: "Too many attempts. Try again later, or log in with a mobile code." };
+    return { error: "Too many attempts. Try again later." };
   const u = await emailLogin(email, password);
-  if (!u) return { error: "Wrong email or password, or the email isn't confirmed yet. You can log in with a mobile code instead." };
-  if (isStaff(u)) {
+  if (!u) return { error: otpOn() ? "Wrong email or password, or the email isn't confirmed yet. You can log in with a mobile code instead." : "Wrong email or password." };
+  if (otpOn() && isStaff(u)) {
     const r = code ? await checkOtp(u.mobile, String(code)) : await requestOtp(u.mobile);
     if (!r.ok) return { error: r.error };
     if (!code) return { sentTo: u.mobile.slice(-4) };
@@ -39,6 +41,7 @@ export async function loginWithEmail(email: string, password: string, next: stri
 }
 
 export async function verifyCode(mobile: string, code: string, password: string, next: string, signup?: Signup) {
+  if (!otpOn()) return { error: NO_CODES };
   if (!MOBILE.test(mobile) || !/^\d{6}$/.test(code)) return { error: "Enter the 6-digit code." };
   // checked before the code is used up, so a typo here doesn't cost another SMS
   const name = String(signup?.name ?? "").trim().slice(0, 60), email = String(signup?.email ?? "").trim(), pw = String(signup?.password ?? "");
@@ -54,6 +57,15 @@ export async function verifyCode(mobile: string, code: string, password: string,
   if (email && !isStaff(r.value)) await setEmailLogin(r.value, email, pw); // team accounts set theirs under My account
   await createSession(r.value.id);
   if (r.value.isAdmin || r.value.adminRoleId) await audit(r.value.id, "admin.login", `user:${r.value.id}`); // RBAC-07
+  redirect(safeNext(next));
+}
+
+export async function signUp(input: Signup & { mobile: string }, next: string) {
+  const ip = await clientIp();
+  if (ip && !(await limit(`signup:${digest(ip)}`, 10, 3600_000))) return { error: "Too many attempts. Try again later." };
+  const r = await registerWithPassword({ name: String(input.name), mobile: String(input.mobile), email: String(input.email), password: String(input.password) });
+  if (!r.ok) return { error: r.error };
+  await createSession(r.user.id);
   redirect(safeNext(next));
 }
 

@@ -3,7 +3,7 @@ import { checkPassword, hashPassword } from "./auth";
 import { saveEmailPref } from "./preferences";
 // TRV-01/02, AUTH-10: a traveller's own profile, mobile change, reviews and account deletion. Every function takes the signed-in user.
 import type { User } from "@prisma/client";
-import { checkOtp, requestOtp } from "./auth";
+import { checkOtp, otpOn, requestOtp } from "./auth";
 import { db } from "./db";
 import { deletePhotoFiles, processPhoto } from "./photos";
 import { recomputeRating } from "./reviews";
@@ -24,6 +24,7 @@ export async function saveProfile(u: User, name: string, photo: File | null) {
 
 // Step 1 of changing number: text a code to the NEW number. A number that already has an account gets the same answer as any other failure.
 export async function startChangeMobile(u: User, mobile: string) {
+  if (!otpOn()) return { error: "Changing your number needs a code, and codes are switched off." };
   if (!MOBILE.test(mobile)) return { error: "Enter a 10-digit mobile number." };
   if (mobile === u.mobile) return { error: "That is already your number." };
   if (await db.user.findUnique({ where: { mobile } })) return { error: "That number can't be used. Try a different one." };
@@ -90,6 +91,21 @@ export async function setEmailLogin(u: User, email: string, password: string): P
   if (!saved.ok || admin) return saved;
   await db.user.update({ where: { id: u.id }, data: { passwordHash: hashPassword(password) } });
   return saved;
+}
+
+// Sign-up without a code, only while codes are off. A number or address that already has an account is refused, never taken over:
+// nothing proves who is typing it.
+export async function registerWithPassword(input: { name: string; mobile: string; email: string; password: string }) {
+  if (otpOn()) return { ok: false, error: "Sign up with a mobile code." } as const;
+  const name = input.name.replace(/\s+/g, " ").trim().slice(0, 60), email = input.email.trim().toLowerCase(), { mobile, password } = input;
+  if (!name) return { ok: false, error: "Enter your name." } as const;
+  if (!MOBILE.test(mobile)) return { ok: false, error: "Enter a 10-digit mobile number." } as const;
+  const problem = loginProblem(email, password);
+  if (problem) return { ok: false, error: problem } as const;
+  if (await db.user.findFirst({ where: { OR: [{ mobile }, { email }] }, select: { id: true } }))
+    return { ok: false, error: "That mobile number or email already has an account. Log in instead." } as const;
+  const user = await db.user.create({ data: { mobile, name, email, emailVerifiedAt: new Date(), passwordHash: hashPassword(password) } });
+  return { ok: true, user } as const;
 }
 
 const NOBODY = hashPassword("nobody"); // checked when no account matches, so timing doesn't tell

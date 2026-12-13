@@ -1,9 +1,9 @@
 "use client";
 import { useState, useTransition } from "react";
 import { ArrowLeft } from "@phosphor-icons/react";
-import { loginWithEmail, sendCode, verifyCode } from "./actions";
+import { loginWithEmail, sendCode, signUp, verifyCode } from "./actions";
 
-export function EmailForm({ next }: { next: string }) {
+export function EmailForm({ next, codes }: { next: string; codes: boolean }) {
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [err, setErr] = useState("");
   const [sentTo, setSentTo] = useState(""), [code, setCode] = useState("");
   const [pending, start] = useTransition();
@@ -13,11 +13,30 @@ export function EmailForm({ next }: { next: string }) {
         <input id="email" type="email" required maxLength={120} autoComplete="username" autoFocus value={email} onChange={(e) => { setEmail(e.target.value); setSentTo(""); setCode(""); }} className="input" /></div>
       <div className="field"><label htmlFor="pw" className="label">Password</label>
         <input id="pw" type="password" required maxLength={200} autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setSentTo(""); setCode(""); }} className="input" />
-        <p className="hint">Forgot it? Log in with a mobile code and set a new one under My account.</p></div>
+        <p className="hint">{codes ? "Forgot it? Log in with a mobile code and set a new one under My account." : "Forgot it? Contact YatraKhoj support."}</p></div>
       {sentTo && <div className="field"><label htmlFor="ecode" className="label">Code sent to your mobile ending {sentTo}</label>
         <input id="ecode" required pattern="[0-9]{6}" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className="input text-center font-mono text-xl tracking-[0.5em]" /></div>}
       {err && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
       <button disabled={pending} className="btn-primary h-12 w-full">{pending ? "Checking…" : sentTo ? "Verify and log in" : "Log in"}</button>
+    </form>
+  );
+}
+
+// Used while SMS codes are off (OTP_ENABLED=0)
+export function SignupForm({ next }: { next: string }) {
+  const [v, setV] = useState({ name: "", mobile: "", email: "", password: "" }), [err, setErr] = useState("");
+  const [pending, start] = useTransition();
+  const field = (k: keyof typeof v) => ({ id: k, value: v[k], required: true, className: "input", onChange: (e: { target: { value: string } }) => setV({ ...v, [k]: k === "mobile" ? e.target.value.replace(/\D/g, "").slice(0, 10) : e.target.value }) });
+  return (
+    <form action={() => start(async () => { setErr(""); const r = await signUp(v, next); if (r?.error) setErr(r.error); })} className="space-y-5">
+      <div className="field"><label htmlFor="name" className="label">Your name</label><input {...field("name")} maxLength={60} autoComplete="name" /></div>
+      <div className="field"><label htmlFor="mobile" className="label">Mobile number</label><input {...field("mobile")} pattern="[0-9]{10}" inputMode="numeric" autoComplete="tel-national" placeholder="10 digits" />
+        <p className="hint">Enquiries and listings are tied to this number.</p></div>
+      <div className="field"><label htmlFor="email" className="label">Email</label><input {...field("email")} type="email" maxLength={120} autoComplete="username" /></div>
+      <div className="field"><label htmlFor="password" className="label">Password</label><input {...field("password")} type="password" minLength={8} maxLength={200} autoComplete="new-password" />
+        <p className="hint">At least 8 characters.</p></div>
+      {err && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+      <button disabled={pending} className="btn-primary h-12 w-full">{pending ? "Creating…" : "Create account"}</button>
     </form>
   );
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { User } from "@prisma/client";
+import { otpOn } from "./auth";
 import { db } from "./db";
 import { confirmLink, sendEmail } from "./email";
 import { pushReady } from "./push";
@@ -35,11 +36,13 @@ export async function saveEmailPref(u: User, raw: string, summary: boolean): Pro
   const email = raw ? z.email().max(120).safeParse(raw).data : null;
   if (raw && !email) return { ok: false, message: "That email address doesn't look right." };
   const same = email === u.email;
-  if (!same) await db.user.update({ where: { id: u.id }, data: { email, emailVerifiedAt: null } });
+  // with codes off there is no other way back in, and no mail provider to confirm through, so the address counts at once
+  const trusted = !otpOn();
+  if (!same) await db.user.update({ where: { id: u.id }, data: { email, emailVerifiedAt: trusted && email ? new Date() : null } });
   const where = { mobile_channel_purpose: { mobile: u.mobile, channel: "email", purpose: "summary" } };
   if (email && summary) await db.optIn.upsert({ where, update: {}, create: { mobile: u.mobile, channel: "email", purpose: "summary", source: "dashboard" } });
   else await db.optIn.deleteMany({ where: { mobile: u.mobile, channel: "email", purpose: "summary" } });
-  if (email && !(same && u.emailVerifiedAt)) {
+  if (email && !trusted && !(same && u.emailVerifiedAt)) {
     try {
       await sendEmail(email, "Confirm your email for YatraKhoj", `Open this link to confirm ${email} on YatraKhoj:\n\n${confirmLink(u.id, email)}\n\nIf this wasn't you, ignore this email.`);
       return { ok: true, message: `Saved. We sent a confirmation link to ${email}; open it to confirm the address.` };

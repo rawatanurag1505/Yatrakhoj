@@ -2,13 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import Ridges from "@/components/Ridges";
 import { currentUser, safeNext } from "@/lib/session";
-import LoginForm, { EmailForm } from "./LoginForm";
+import { otpOn } from "@/lib/auth";
+import LoginForm, { EmailForm, SignupForm } from "./LoginForm";
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; admin?: string; mode?: string; by?: string }> }) {
   const sp = await searchParams;
   const next = safeNext(sp.next);
   if (await currentUser()) redirect(next);
-  const signup = !sp.admin && sp.mode === "signup", byEmail = !signup && sp.by === "email";
+  const codes = otpOn(), signup = !sp.admin && sp.mode === "signup", byEmail = !signup && (!codes || sp.by === "email");
   const to = (q: Record<string, string>) => `/login?${new URLSearchParams({ ...q, ...(sp.admin && { admin: "1" }), ...(next !== "/" && { next }) })}`;
   const tab = (on: boolean) => `flex-1 rounded-full px-3 py-2 text-center text-sm font-bold ${on ? "bg-pine-800 text-white" : "text-gray-600 hover:text-ink"}`;
   return (
@@ -35,14 +36,14 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <div className="space-y-2">
             <p className="eyebrow">{sp.admin ? "Admin" : "Welcome to YatraKhoj"}</p>
             <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{sp.admin ? "Admin sign in" : signup ? "Create your account" : "Log in"}</h1>
-            <p className="text-gray-600">{sp.admin ? "Staff access only." : next === "/register" ? (signup ? "You need an account to list your business. Already have one? Choose Log in." : "Log in to list your business.") : signup ? "Free for travellers. We check your mobile with a code." : "Welcome back."}</p>
+            <p className="text-gray-600">{sp.admin ? "Staff access only." : next === "/register" ? (signup ? "You need an account to list your business. Already have one? Choose Log in." : "Log in to list your business.") : signup ? (codes ? "Free for travellers. We check your mobile with a code." : "Free for travellers.") : "Welcome back."}</p>
           </div>
-          {!signup && <nav aria-label="Log in with" className="flex gap-4 text-sm font-semibold">
+          {codes && !signup && <nav aria-label="Log in with" className="flex gap-4 text-sm font-semibold">
             <Link href={to({})} aria-current={!byEmail ? "true" : undefined} className={!byEmail ? "text-pine-800 underline underline-offset-8" : "text-gray-500"}>Mobile code</Link>
             <Link href={to({ by: "email" })} aria-current={byEmail ? "true" : undefined} className={byEmail ? "text-pine-800 underline underline-offset-8" : "text-gray-500"}>Email and password</Link>
           </nav>}
-          {byEmail ? <EmailForm next={next} /> : <LoginForm key={signup ? "up" : "in"} next={next} admin={!!sp.admin} signup={signup} />}
-          <p className="border-t border-gray-200 pt-5 text-center text-xs text-gray-500">🔒 Your mobile number is your account. <b className="text-gray-700">Travel with peace of mind.</b></p>
+          {byEmail ? <EmailForm next={next} codes={codes} /> : signup && !codes ? <SignupForm next={next} /> : <LoginForm key={signup ? "up" : "in"} next={next} admin={!!sp.admin} signup={signup} />}
+          <p className="border-t border-gray-200 pt-5 text-center text-xs text-gray-500">🔒 {codes ? "Your mobile number is your account." : "Your password is stored encrypted."} <b className="text-gray-700">Travel with peace of mind.</b></p>
         </div>
       </section>
     </main>

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/admin";
-import { checkOtp, requestOtp } from "@/lib/auth";
+import { checkOtp, otpOn, requestOtp } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { limit } from "@/lib/limit";
 import { numberProven } from "@/lib/proven";
@@ -31,7 +31,7 @@ async function confirm(fd: FormData) {
 
 export default async function ConfirmNumber({ b }: { b: { id: number; whatsapp: string; verifiedMobile: string | null; ownerId: number | null } }) {
   const owner = b.ownerId ? await db.user.findUnique({ where: { id: b.ownerId }, select: { mobile: true } }) : null;
-  if (numberProven(b, owner?.mobile)) return null;
+  if (!otpOn() || numberProven(b, owner?.mobile)) return null;
   return (
     <section id="number" className="scroll-mt-24 space-y-2 rounded-xl border border-orange-500/40 bg-orange-50 p-4 text-sm">
       <p><b>Confirm your WhatsApp number {b.whatsapp.slice(2)}.</b> Our team checks this before approving a listing.</p>
