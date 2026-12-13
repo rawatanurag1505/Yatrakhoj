@@ -163,24 +163,23 @@ export default async function Home() {
         </section>
       )}
 
-      {/* For owners: zig-zag split */}
+      {/* For owners: a hill village edge to edge, the ask on the left, the three promises along the foot */}
       <section className="shell mt-24">
-        <div className="grid overflow-hidden rounded-3xl bg-pine-800 text-white md:grid-cols-[1fr_1.1fr]">
-          <div className="relative min-h-[260px]">
-            <Ridges seed="owners-panel" animate className="absolute inset-0 size-full opacity-90" />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent to-pine-800 max-md:bg-gradient-to-b" />
+        <div className="relative isolate overflow-hidden rounded-3xl bg-pine-950 text-white">
+          <img src="/hero/village.webp" alt="" loading="lazy" className="absolute inset-0 -z-20 size-full object-cover" />
+          <div className="absolute inset-0 -z-10 bg-pine-950/75 md:bg-transparent md:bg-gradient-to-r md:from-pine-950/95 md:via-pine-950/70 md:to-pine-950/10" />
+          <div className="max-w-2xl space-y-5 p-8 md:p-12 md:pb-16">
+            <p className="text-sm font-semibold text-orange-300">{T("For homestays, taxis and guides")}</p>
+            <h2 className="text-3xl font-extrabold tracking-[-0.035em] text-balance md:text-5xl md:leading-[1.08]">{T("Get enquiries straight to your WhatsApp.")}</h2>
+            <div className="flex flex-wrap gap-3 pt-3"><Link href="/register" className="btn-primary h-12 px-6">{T("List your business")} <ArrowRight size={16} /></Link><Link href="/for-business#pricing" className="btn h-12 border border-white/40 bg-pine-950/30 px-6 text-white backdrop-blur hover:bg-white/15">{T("Plans & pricing")}</Link></div>
           </div>
-          <div className="space-y-7 p-8 md:p-12">
-            <p className="text-xs font-extrabold tracking-[0.13em] text-orange-300 uppercase">{T("For homestays, taxis and guides")}</p>
-            <h2 className="text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">{T("Get enquiries straight to your WhatsApp.")}</h2>
-            <ol className="space-y-4 text-pine-100">
-              {[[Storefront, T("List your business free. Add photos, prices and what you offer.")], [CheckCircle, T("We check every listing before it goes live, so travellers trust it.")], [ChatCircleText, T("Travellers message you directly. No commission, no middleman.")]].map(([Icon, t], i) => {
-                const I = Icon as typeof Storefront;
-                return <li key={i} className="flex gap-3"><I size={22} className="mt-0.5 shrink-0 text-pine-300" /><span className="leading-relaxed">{t as string}</span></li>;
-              })}
-            </ol>
-            <div className="flex flex-wrap gap-3"><Link href="/register" className="btn-primary h-12 px-6">{T("List your business")} <ArrowRight size={16} /></Link><Link href="/for-business#pricing" className="btn h-12 border border-white/40 px-6 text-white hover:bg-white/10">{T("Plans & pricing")}</Link></div>
-          </div>
+          <ol className="grid divide-y divide-white/15 border-t border-white/15 bg-pine-950/80 backdrop-blur md:grid-cols-3 md:divide-x md:divide-y-0">
+            {[[Storefront, T("List your business free. Add photos, prices and what you offer.")], [CheckCircle, T("We check every listing before it goes live, so travellers trust it.")], [ChatCircleText, T("Travellers message you directly. No commission, no middleman.")]].map(([Icon, t], i) => {
+              const I = Icon as typeof Storefront;
+              return <li key={i} className="flex gap-3 px-8 py-5 text-sm leading-relaxed text-pine-50"><I size={22} className="shrink-0 text-orange-300" /><span>{t as string}</span></li>;
+            })}
+          </ol>
+          <a href="https://commons.wikimedia.org/wiki/File:Village_life.jpg" target="_blank" rel="noreferrer" className="absolute top-3 right-3 rounded-full bg-pine-950/60 px-2.5 py-1 text-[11px]">Harish Nachimuthu, CC BY-SA 3.0</a>
         </div>
       </section>
     </main>
