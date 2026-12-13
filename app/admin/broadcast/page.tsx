@@ -1,3 +1,7 @@
+import { PaperPlaneTilt } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
+import Section from "@/components/Section";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { audit, requireAdmin } from "@/lib/admin";
@@ -40,12 +44,13 @@ export default async function Broadcast({ searchParams }: { searchParams: Promis
     db.notification.groupBy({ by: ["broadcastId", "status"], where: { broadcastId: { not: null } }, _count: true }),
   ]);
   const n = (id: number, s: string) => counts.find((c) => c.broadcastId === id && c.status === s)?._count ?? 0;
+  const label = (k: string) => SEGMENTS[k as keyof typeof SEGMENTS] ?? `Travellers who enquired in ${dests.find((d) => `travellers:${d.slug}` === k)?.name ?? k.slice(11)}`;
   return (
-    <div className="space-y-8">
-      <h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Broadcast</h1>
-      {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}
-      <form action={create} className="panel grid max-w-2xl gap-4 p-6">
-        <p className="text-sm text-gray-600">Only people who opted in to offers receive it, at most one offer a week each. WhatsApp sends the approved <b>yk_update</b> template with your text.</p>
+    <div className="space-y-6">
+      <PageHeader title="Broadcast" sub="Send an offer on WhatsApp or web push to people who opted in.">
+        <Drawer label="New broadcast" primary icon={<PaperPlaneTilt size={16} />}>
+          <form action={create} className="grid gap-4">
+        <p className="text-sm text-gray-600">Only people who opted in to offers receive it, at most one offer a week each. WhatsApp sends the approved <b>yk_update</b> template with your text. Nothing is sent between 9 pm and 8 am IST.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="field"><label className="label" htmlFor="seg">Segment</label>
             <select id="seg" name="segment" className="input">
@@ -55,18 +60,23 @@ export default async function Broadcast({ searchParams }: { searchParams: Promis
           <div className="field"><label className="label" htmlFor="ch">Channel</label>
             <select id="ch" name="channel" className="input"><option value="whatsapp">WhatsApp</option><option value="push">Web push</option></select></div>
         </div>
-        <div className="field"><label className="label" htmlFor="msg">Message (200 characters)</label><textarea id="msg" name="message" required maxLength={200} rows={3} className="input" /></div>
-        <button className="btn-primary h-10 w-fit">Send</button>
+        <div className="field"><label className="label" htmlFor="msg">Message (200 characters)</label><textarea id="msg" name="message" required maxLength={200} rows={5} className="w-full px-3 py-2" /></div>
+        <button className="btn-primary h-11 w-full">Send now</button>
       </form>
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs text-gray-500 uppercase"><tr><th className="py-2">When</th><th>Segment</th><th>Channel</th><th>Message</th><th>Sent</th><th>Failed</th><th>Skipped</th><th /></tr></thead>
-        <tbody>{list.map((b) => (
-          <tr key={b.id} className="border-t border-gray-200 align-top">
-            <td className="py-2 font-mono text-xs">{b.createdAt.toISOString().slice(0, 16).replace("T", " ")}</td><td>{b.segment}</td><td>{b.channel}</td><td className="max-w-xs">{b.message}</td>
-            <td>{n(b.id, "sent")}</td><td>{n(b.id, "failed")}</td><td>{n(b.id, "skipped")}</td>
-            <td>{n(b.id, "failed") > 0 && <Act action={retry} fields={{ id: b.id }}>Retry failed</Act>}</td>
-          </tr>))}</tbody>
-      </table>
+        </Drawer>
+      </PageHeader>
+      {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}
+      <Section title="Sent" count={list.length} sub={list.length === 20 ? "Latest 20 shown." : undefined} empty="Nothing sent yet. New broadcasts and how many reached people appear here.">
+        {list.map((b) => (
+          <div key={b.id} className="grid items-start gap-x-6 gap-y-2 py-3 md:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="min-w-0"><p className="max-w-[65ch] text-pine-900">{b.message}</p>
+              <p className="text-gray-600">{label(b.segment)} · {b.channel === "push" ? "Web push" : "WhatsApp"} · <span className="font-mono text-xs">{b.createdAt.toISOString().slice(0, 16).replace("T", " ")} UTC</span></p></div>
+            <div className="flex flex-wrap items-center gap-4">
+              {(["sent", "failed", "skipped"] as const).map((k) => <p key={k} className="text-center"><span className={`block font-mono text-base font-semibold ${k === "failed" && n(b.id, k) ? "text-red-700" : "text-pine-900"}`}>{n(b.id, k)}</span><span className="text-xs text-gray-500">{k}</span></p>)}
+              {n(b.id, "failed") > 0 && <Act action={retry} fields={{ id: b.id }}>Retry failed</Act>}
+            </div>
+          </div>))}
+      </Section>
     </div>
   );
 }

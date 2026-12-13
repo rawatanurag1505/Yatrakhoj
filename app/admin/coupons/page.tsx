@@ -1,3 +1,4 @@
+import Section from "@/components/Section";
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 import Drawer from "@/components/Drawer";
 import PageHeader from "@/components/PageHeader";
@@ -38,7 +39,7 @@ async function toggle(f: FormData) {
   redirect("/admin/coupons");
 }
 
-const ist = (d: Date | null) => (d ? istDay(d) : "–");
+const ist = (d: Date | null) => (d ? istDay(d) : "any");
 
 export default async function Coupons({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   await requireAdmin("coupons");
@@ -47,8 +48,8 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
     db.payment.groupBy({ by: ["couponId"], where: { couponId: { not: null }, status: { in: ["paid", "pending_approval", "partially_refunded", "refunded"] } }, _count: true, _sum: { discountPaise: true } }),
   ]);
   return (
-    <div className="space-y-8">
-      <PageHeader title="Coupons">
+    <div className="space-y-6">
+      <PageHeader title="Coupons" sub="Discount codes for plan purchases. One use per business.">
         <Drawer label="Create coupon" primary icon={<Plus size={16} />}>
           <form action={create} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -69,20 +70,21 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
         </Drawer>
       </PageHeader>
       {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs text-gray-500 uppercase"><tr><th className="py-2">Code</th><th>Offer</th><th>Plans</th><th>Valid</th><th>Used</th><th>Discount given</th><th /></tr></thead>
-        <tbody>{list.map((c) => {
+      <Section title="Codes" count={list.length} empty="No coupons yet. Create one and give the code to a business; it comes off the plan price at checkout.">
+        {list.map((c) => {
           const u = used.find((x) => x.couponId === c.id);
           return (
-            <tr key={c.id} className={`border-t border-gray-200 ${c.enabled ? "" : "text-gray-400"}`}>
-              <td className="py-2 font-mono font-semibold">{c.code}</td><td>{describe(c)}</td><td>{c.plans || "all"}</td>
-              <td className="font-mono text-xs">{ist(c.startsAt)} to {ist(c.endsAt)}</td>
-              <td>{u?._count ?? 0}{c.maxUses ? ` / ${c.maxUses}` : ""}</td><td>₹{((u?._sum.discountPaise ?? 0) / 100).toLocaleString("en-IN")}</td>
-              <td><Act action={toggle} fields={{ id: c.id }}>{c.enabled ? "Switch off" : "Switch on"}</Act></td>
-            </tr>);
-        })}</tbody>
-      </table>
-      {!list.length && <p className="text-gray-500">No coupons yet.</p>}
+            <div key={c.id} className="grid items-center gap-x-6 gap-y-2 py-3 lg:grid-cols-[minmax(0,1fr)_14rem_9rem_auto]">
+              <div className="min-w-0"><p className="flex flex-wrap items-center gap-2"><span className={`font-mono text-base font-semibold ${c.enabled ? "text-pine-900" : "text-gray-500 line-through"}`}>{c.code}</span>
+                <span className="rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-medium text-orange-800">{describe(c)}</span>
+                {!c.enabled && <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">Off</span>}</p>
+                <p className="text-gray-600">{c.plans ? `Plans: ${c.plans.split(",").join(", ")}` : "Every plan"}</p></div>
+              <p className="text-gray-600">{c.startsAt || c.endsAt ? <span className="font-mono text-xs">{ist(c.startsAt)} to {ist(c.endsAt)}</span> : "No date limit"}</p>
+              <p><span className="font-mono">{u?._count ?? 0}{c.maxUses ? ` / ${c.maxUses}` : ""}</span> used<span className="block text-xs text-gray-500">₹{((u?._sum.discountPaise ?? 0) / 100).toLocaleString("en-IN")} given</span></p>
+              <div className="lg:justify-self-end"><Act action={toggle} fields={{ id: c.id }}>{c.enabled ? "Switch off" : "Switch on"}</Act></div>
+            </div>);
+        })}
+      </Section>
     </div>
   );
 }

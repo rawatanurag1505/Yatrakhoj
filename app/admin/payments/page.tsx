@@ -1,3 +1,9 @@
+import { Buildings } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
+import Section from "@/components/Section";
+import StatusPill from "@/components/StatusPill";
+import { planLimits } from "@/lib/limits";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -88,59 +94,79 @@ export default async function Payments({ searchParams }: { searchParams: Promise
     db.payment.findMany({ where: { status }, include: { business: { select: { id: true, name: true } }, invoice: true }, orderBy: { createdAt: "desc" }, take: 100 }), // ponytail: first 100
   ]);
   const by = new Map((await db.user.findMany({ where: { id: { in: list.map((p) => p.createdById) } }, select: { id: true, mobile: true } })).map((u) => [u.id, u.mobile]));
-  const co = await company(), i = "h-9 px-3 text-sm";
+  const co = await company();
+  const limits = await Promise.all(plans.map((p) => planLimits(p.key))); // what applies now, built-in where the box is empty
   return (
     <main className="space-y-6">
-      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Payments</h1>
-      {sp.msg && <p className="notice">{sp.msg}</p>}
-      <details className="rounded-2xl border border-gray-200/80 bg-white p-4 text-sm"><summary className="cursor-pointer font-semibold">Company details on invoices</summary>
-        <form action={saveCompany} className="mt-3 grid max-w-xl gap-2">
-          <label className="label">Legal name<input name="name" maxLength={100} defaultValue={co.seller.name} className="input h-9" /></label>
-          <label className="label">GSTIN<input name="gstin" maxLength={15} defaultValue={co.seller.gstin} className="input h-9" /></label>
-          <label className="label">Address<input name="address" maxLength={300} defaultValue={co.seller.address} className="input h-9" /></label>
-          <label className="label">Invoice number prefix (1 to 4 letters)<input name="prefix" maxLength={4} defaultValue={co.prefix} className="input h-9 w-28" /></label>
-          <button className="btn-primary h-9 w-fit px-4">Save</button></form></details>
-      <section className="space-y-2">
-        <h2 className="font-semibold">Plan prices (before GST) and limits</h2>
-        {plans.map((p) => (
-          <form key={p.key} action={setPrice} className="flex flex-wrap items-center gap-2 text-sm">
-            <input type="hidden" name="key" value={p.key} />
-            <span className="w-24">{p.name}</span>
-            {p.key !== "free" && <>₹<input name="price" type="number" aria-label={`${p.key} price in rupees`} min={0} step="0.01" defaultValue={p.pricePaise / 100} className={`${i} w-28`} />
-            for <input name="months" type="number" aria-label={`${p.key} months`} min={1} max={36} defaultValue={p.months} className={`${i} w-16`} /> months</>}
-            {(["photos", "videos", "faqs"] as const).map((k) => <label key={k} className="flex items-center gap-1">{k}<input name={k} type="number" min={0} max={1000} defaultValue={p[k] ?? ""} placeholder="default" className={`${i} w-20`} /></label>)}
-            <button className="btn h-9 bg-gray-800 px-4 text-white hover:bg-gray-700">Save</button>
-          </form>
-        ))}
-      </section>
-      <section className="space-y-2">
-        <div className="flex flex-wrap gap-2 text-sm">
-          <Link href="/admin/payments" className={`rounded border px-2 py-1 ${!status ? "bg-gray-900 text-white" : ""}`}>All</Link>
-          {STATUSES.map((s) => <Link key={s} href={`?status=${s}`} className={`rounded border px-2 py-1 ${s === status ? "bg-gray-900 text-white" : ""}`}>{s.replace("_", " ")}</Link>)}
-        </div>
-        {list.map((p) => (
-          <div key={p.id} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4 text-sm">
-            <p><b>#{p.id}</b> · <Link href={`/dashboard/${p.business.id}/billing`} className="underline">{p.business.name}</Link> · <span className="capitalize">{p.plan}</span> ({p.kind}) · <b>{rupees(p.totalPaise)}</b> incl. {rupees(p.taxPaise)} GST
-              · {p.method}{p.reference && ` ref ${p.reference}`} · <span className="rounded bg-gray-100 px-2">{p.status}</span> · {p.createdAt.toLocaleString("en-IN")}
-              {by.get(p.createdById) && ` · by ${by.get(p.createdById)}`}</p>
-            {p.failureReason && <p className="text-red-600">{p.failureReason}</p>}
-            {p.refundedPaise > 0 && <p>Refunded {rupees(p.refundedPaise)}</p>}
-            {p.invoice && <div className="flex items-center gap-3"><Link href={`/invoice/${p.invoice.number}`} className="underline">Invoice {p.invoice.number}</Link><Act action={resend} fields={{ id: p.id }}>Re-send</Act></div>}
-            {p.proof && <a href={photoUrl(p.proof)} target="_blank"><img src={photoUrl(p.proof, true)} alt="Payment proof" className="h-24 rounded border" /></a>}
-            {p.status === "pending_approval" && <div className="flex flex-wrap gap-3">
-              <Act action={review} fields={{ id: p.id, ok: 1 }} tone="go">Approve & activate</Act>
-              <Act action={review} fields={{ id: p.id, ok: 0 }} ask="Reason to reject" tone="danger">Reject</Act>
-            </div>}
-            {["paid", "partially_refunded"].includes(p.status) && <form action={doRefund} className="flex gap-1">
-              <input type="hidden" name="id" value={p.id} />
-              ₹<input name="amount" type="number" aria-label="Refund amount in rupees" min={1} step="0.01" max={(p.totalPaise - p.refundedPaise) / 100} defaultValue={(p.totalPaise - p.refundedPaise) / 100} className={`${i} w-28`} />
-              <input name="reason" required maxLength={300} aria-label="Reason for refund" placeholder="Reason for refund" className={`${i} w-44`} />
-              <button className="btn h-9 bg-gray-800 px-4 text-white hover:bg-gray-700">Refund</button>
-            </form>}
+      <PageHeader title="Payments" sub="Plan prices, invoices and every payment taken or recorded.">
+        <Drawer label="Company details" title="Company details on invoices" icon={<Buildings size={16} />}>
+          <form action={saveCompany} className="space-y-4">
+            <label className="label">Legal name<input name="name" maxLength={100} defaultValue={co.seller.name} className="input" /></label>
+            <label className="label">GSTIN<input name="gstin" maxLength={15} defaultValue={co.seller.gstin} className="input font-mono uppercase" /></label>
+            <label className="label">Address<input name="address" maxLength={300} defaultValue={co.seller.address} className="input" /></label>
+            <label className="label">Invoice number prefix (1 to 4 letters)<input name="prefix" maxLength={4} defaultValue={co.prefix} className="input font-mono uppercase" /></label>
+            <p className="hint">Only invoices issued from now on use these.</p>
+            <button className="btn-primary h-11 w-full">Save</button></form>
+        </Drawer>
+      </PageHeader>
+      {sp.msg && <p role="status" className="notice">{sp.msg}</p>}
+
+      <Section title="Plans" sub="Prices are before GST. Payments already made keep the amount they were quoted.">
+        {plans.map((p, i) => (
+          <div key={p.key} className="grid items-center gap-x-6 gap-y-2 py-3 sm:grid-cols-[8rem_11rem_minmax(0,1fr)_auto]">
+            <b className="text-pine-900">{p.name}</b>
+            <p>{p.key === "free" ? <span className="text-gray-500">No charge</span> : <><span className="font-mono text-base font-semibold">{rupees(p.pricePaise)}</span> <span className="text-gray-500">/ {p.months} months</span></>}</p>
+            <p className="text-gray-600"><span className="font-mono">{limits[i].photos}</span> photos · <span className="font-mono">{limits[i].videos}</span> videos · <span className="font-mono">{limits[i].faqs}</span> FAQs</p>
+            <Drawer label="Edit" ariaLabel={`Edit the ${p.name} plan`} title={`${p.name} plan`}>
+              <form action={setPrice} className="grid grid-cols-2 gap-4">
+                <input type="hidden" name="key" value={p.key} />
+                {p.key !== "free" && <>
+                  <label className="label">Price in ₹<input name="price" type="number" min={0} step="0.01" defaultValue={p.pricePaise / 100} className="input" /></label>
+                  <label className="label">For how many months<input name="months" type="number" min={1} max={36} defaultValue={p.months} className="input" /></label>
+                </>}
+                {([["photos", "Photos"], ["videos", "Videos"], ["faqs", "FAQs"]] as const).map(([k, label]) => <label key={k} className="label">{label}<input name={k} type="number" min={0} max={1000} defaultValue={p[k] ?? ""} placeholder={`Built-in ${limits[i][k]}`} className="input" /></label>)}
+                <p className="hint col-span-2">Leave a limit empty to use the built-in one.</p>
+                <button className="btn-primary col-span-2 h-11">Save</button>
+              </form>
+            </Drawer>
           </div>
         ))}
-        {!list.length && <p className="text-sm text-gray-500">No payments.</p>}
-      </section>
+      </Section>
+
+      <nav aria-label="Status" className="flex max-w-full overflow-x-auto rounded-xl bg-gray-100 p-1 text-sm">
+        {[undefined, ...STATUSES].map((s) => (
+          <Link key={s ?? "all"} href={s ? `?status=${s}` : "/admin/payments"} aria-current={s === status ? "page" : undefined}
+            className={`rounded-lg px-3 py-1.5 whitespace-nowrap first-letter:uppercase ${s === status ? "bg-white font-semibold text-pine-900 shadow-sm" : "text-gray-600 hover:text-pine-900"}`}>{s?.replace("_", " ") ?? "All"}</Link>
+        ))}
+      </nav>
+      <Section title="Payments" count={list.length} empty={status ? "No payments with this status." : "No payments yet. Online payments and the ones sales record offline appear here."}>
+        {list.map((p) => (
+          <div key={p.id} className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
+            <div className="min-w-0 space-y-1">
+              <p className="flex flex-wrap items-center gap-2"><Link href={`/dashboard/${p.business.id}/billing`} className="font-semibold text-pine-900 hover:underline">{p.business.name}</Link><StatusPill status={p.status} /></p>
+              <p className="text-gray-600"><span className="font-mono">#{p.id}</span> · <span className="capitalize">{p.plan}</span> ({p.kind}) · {p.method}{p.reference && ` ref ${p.reference}`} · {p.createdAt.toLocaleString("en-IN")}{by.get(p.createdById) && ` · by ${by.get(p.createdById)}`}</p>
+              {p.failureReason && <p className="text-red-700">{p.failureReason}</p>}
+              {p.proof && <a href={photoUrl(p.proof)} target="_blank"><img src={photoUrl(p.proof, true)} alt="Payment proof" className="h-20 rounded-lg border border-gray-200" /></a>}
+              {p.invoice && <div className="flex flex-wrap items-center gap-3"><Link href={`/invoice/${p.invoice.number}`} className="font-mono underline">Invoice {p.invoice.number}</Link><Act action={resend} fields={{ id: p.id }}>Re-send</Act></div>}
+            </div>
+            <div className="space-y-2 md:text-right">
+              <p><span className="font-mono text-base font-semibold">{rupees(p.totalPaise)}</span><span className="block text-xs text-gray-500">incl. {rupees(p.taxPaise)} GST{p.refundedPaise > 0 && ` · refunded ${rupees(p.refundedPaise)}`}</span></p>
+              {p.status === "pending_approval" && <div className="flex flex-wrap items-start gap-2 md:justify-end">
+                <Act action={review} fields={{ id: p.id, ok: 1 }} tone="go">Approve and activate</Act>
+                <Act action={review} fields={{ id: p.id, ok: 0 }} ask="Reason to reject" tone="danger">Reject</Act>
+              </div>}
+              {["paid", "partially_refunded"].includes(p.status) && <Drawer label="Refund" ariaLabel={`Refund payment ${p.id}`} title={`Refund payment #${p.id}`}>
+                <form action={doRefund} className="space-y-4">
+                  <input type="hidden" name="id" value={p.id} />
+                  <label className="label">Amount in ₹<input name="amount" type="number" min={1} step="0.01" max={(p.totalPaise - p.refundedPaise) / 100} defaultValue={(p.totalPaise - p.refundedPaise) / 100} className="input" /></label>
+                  <label className="label">Reason<input name="reason" required maxLength={300} className="input" /></label>
+                  <button className="btn-primary h-11 w-full">Refund</button>
+                </form>
+              </Drawer>}
+            </div>
+          </div>
+        ))}
+      </Section>
     </main>
   );
 }

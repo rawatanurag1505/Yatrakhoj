@@ -1,3 +1,4 @@
+import Section from "@/components/Section";
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 import Drawer from "@/components/Drawer";
 import PageHeader from "@/components/PageHeader";
@@ -54,44 +55,36 @@ export default async function Placements({ searchParams }: { searchParams: Promi
   const ending = list.filter((p) => p.startsAt <= now && p.endsAt >= now && p.endsAt <= soon);
 
   return (
-    <main className="space-y-8">
+    <main className="space-y-6">
       <PageHeader title="Placements" sub={<>Paid top positions. Every one shows a Sponsored label. Premium-plan listings also rotate through their category page without a booking.</>}>
         <Drawer label="Book placement" primary icon={<Plus size={16} />}>
           <form action={create} className="grid gap-4 sm:grid-cols-2">
-        <label className="label">Listing<select name="businessId" required className="input h-10">{businesses.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.destination.name}</option>)}</select></label>
-        <label className="label">Slot<select name="slot" className="input h-10">{Object.entries(SLOTS).map(([k, v]) => <option key={k} value={k}>{v.label} (max {v.cap})</option>)}</select></label>
-        <div className="grid grid-cols-2 gap-2"><label className="label">From<input name="startsAt" type="date" required className="input h-10" /></label><label className="label">Until<input name="endsAt" type="date" required className="input h-10" /></label></div>
-        <label className="label sm:col-span-2">Note (what was paid, invoice or reason)<input name="reason" required maxLength={300} className="input h-10" /></label>
+        <label className="label">Listing<select name="businessId" required className="input">{businesses.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.destination.name}</option>)}</select></label>
+        <label className="label">Slot<select name="slot" className="input">{Object.entries(SLOTS).map(([k, v]) => <option key={k} value={k}>{v.label} (max {v.cap})</option>)}</select></label>
+        <div className="grid grid-cols-2 gap-4 sm:col-span-2"><label className="label">From<input name="startsAt" type="date" required className="input" /></label><label className="label">Until<input name="endsAt" type="date" required className="input" /></label></div>
+        <label className="label sm:col-span-2">Note (what was paid, invoice or reason)<input name="reason" required maxLength={300} className="input" /></label>
         <button className="btn-primary h-11 sm:col-span-2">Book placement</button>
         <p className="hint sm:col-span-2">Destination and category slots are on the listing&apos;s own destination and category pages. The search slot shows only when the listing matches what was searched.</p>
       </form>
         </Drawer>
       </PageHeader>
-      {msg && <p className="notice">{msg}</p>}
+      {msg && <p role="status" className="notice">{msg}</p>}
       {ending.length > 0 && <p className="notice">Ending within 7 days: {ending.map((p) => `${p.business.name} (${SLOTS[p.slot as Slot].label}, ${day(p.endsAt)})`).join("; ")}</p>}
-
-
-      <div className="overflow-x-auto rounded-[1.25rem] border border-gray-200/80 bg-white">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead className="text-left text-xs text-gray-500"><tr className="border-b border-gray-200"><th className="p-3 font-medium">Listing</th><th className="p-3 font-medium">Slot</th><th className="p-3 font-medium">Dates</th><th className="p-3 text-right font-medium">Impressions</th><th className="p-3 text-right font-medium">Clicks</th><th className="p-3" /></tr></thead>
-          <tbody className="divide-y divide-gray-100">
-            {list.map((p, i) => {
-              const state = p.startsAt > now ? "Scheduled" : p.endsAt < now ? "Ended" : "Live";
-              return (
-                <tr key={p.id} className={state === "Ended" ? "text-gray-400" : ""}>
-                  <td className="p-3"><Link href={`/business/${p.business.slug}`} className="font-medium hover:underline">{p.business.name}</Link><span className="block text-xs text-gray-500">{p.note}</span></td>
-                  <td className="p-3">{SLOTS[p.slot as Slot].label}{p.slot !== "home" && p.slot !== "search" && <span className="block text-xs text-gray-500">{p.business.destination.name}{p.slot === "category" && ` · ${p.business.category.name}`}</span>}</td>
-                  <td className="p-3">{day(p.startsAt)} – {day(p.endsAt)}<span className={`block text-xs ${state === "Live" ? "text-pine-700" : "text-gray-500"}`}>{state}</span></td>
-                  <td className="p-3 text-right font-mono">{n(i, "placement_impression")}</td>
-                  <td className="p-3 text-right font-mono">{n(i, "placement_click")}</td>
-                  <td className="p-3">{state !== "Ended" && <Act action={endNow} fields={{ id: p.id }} ask="Reason to end" tone="danger">End now</Act>}</td>
-                </tr>
-              );
-            })}
-            {!list.length && <tr><td colSpan={6} className="p-4 text-gray-500">No placements in the last 60 days.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <Section title="Bookings" count={list.length} sub="Running, scheduled and ended in the last 60 days." empty="No placements in the last 60 days. Book one to put a listing at the top of a page.">
+        {list.map((p, i) => {
+          const state = p.startsAt > now ? "Scheduled" : p.endsAt < now ? "Ended" : "Live";
+          return (
+            <div key={p.id} className={`grid items-center gap-x-6 gap-y-2 py-3 xl:grid-cols-[minmax(0,1fr)_14rem_9rem_auto] ${state === "Ended" ? "text-gray-500" : ""}`}>
+              <div className="min-w-0"><p className="flex flex-wrap items-center gap-2"><Link href={`/business/${p.business.slug}`} className="font-semibold text-pine-900 hover:underline">{p.business.name}</Link>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${state === "Live" ? "bg-pine-100 text-pine-800" : state === "Scheduled" ? "bg-orange-50 text-orange-800" : "bg-gray-100 text-gray-600"}`}>{state}</span></p>
+                <p className="text-gray-600">{p.note}</p></div>
+              <p>{SLOTS[p.slot as Slot].label}{p.slot !== "home" && p.slot !== "search" && ` · ${p.business.destination.name}`}{p.slot === "category" && ` · ${p.business.category.name}`}<span className="block text-xs text-gray-500">{day(p.startsAt)} – {day(p.endsAt)}</span></p>
+              <p><span className="font-mono">{n(i, "placement_impression")}</span> views<span className="block text-xs text-gray-500"><span className="font-mono">{n(i, "placement_click")}</span> clicks</span></p>
+              <div className="xl:justify-self-end">{state !== "Ended" && <Act action={endNow} fields={{ id: p.id }} ask="Reason to end" tone="danger">End now</Act>}</div>
+            </div>
+          );
+        })}
+      </Section>
     </main>
   );
 }
