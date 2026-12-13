@@ -5,7 +5,7 @@ import BusinessCard, { cardInclude } from "@/components/BusinessCard";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
 import Ridges from "@/components/Ridges";
-import { blocks, counterpart, visible } from "@/lib/blog";
+import { blocks, counterpart, PAGE_KIND, visible } from "@/lib/blog";
 import { db } from "@/lib/db";
 import { score } from "@/lib/enquiry";
 import { nm } from "@/lib/i18n";
@@ -30,7 +30,7 @@ export default async function Post({ params }: P) {
   const [other, lang] = [await counterpart(p), await getLang()], hi = p.lang === "hi";
   // CMS-04 (simple form): the best listings at the related destination, refreshed on every view
   const related = p.destinationId ? (await db.business.findMany({ where: { status: "approved", destinationId: p.destinationId }, include: cardInclude })).sort((a, b) => score(b) - score(a)).slice(0, 3) : [];
-  const crumbs: [string, string][] = [[hi ? "होम" : "Home", "/"], [hi ? "यात्रा गाइड" : "Travel guides", "/blog"], [p.title, `/blog/${p.slug}`]];
+  const crumbs: [string, string][] = [[hi ? "होम" : "Home", "/"], ...(p.kind === PAGE_KIND ? [] : [[hi ? "यात्रा गाइड" : "Travel guides", "/blog"] as [string, string]]), [p.title, `/blog/${p.slug}`]];
   return (
     <main className="shell max-w-3xl" lang={p.lang}>
       <JsonLd data={{ "@type": "Article", headline: p.title, description: p.excerpt, inLanguage: p.lang, datePublished: p.publishedAt, dateModified: p.updatedAt }} />
@@ -38,7 +38,7 @@ export default async function Post({ params }: P) {
       <PageHead crumbs={crumbs} eyebrow={p.destination ? nm(p.lang as "en" | "hi", p.destination) : undefined} title={p.title}>
         {other && <Link href={`/blog/${other.slug}`} lang={other.lang} className="chip">{other.lang === "hi" ? "हिन्दी में पढ़ें" : "Read in English"}</Link>}
       </PageHead>
-      <Ridges seed={p.slug} className="mb-8 aspect-[21/9] w-full rounded-3xl" />
+      {p.kind !== PAGE_KIND && <Ridges seed={p.slug} className="mb-8 aspect-[21/9] w-full rounded-3xl" />}
       <article className="space-y-5 pb-10 text-base leading-relaxed text-gray-700 md:text-lg">
         {blocks(p.body).map((b, i) => b.h ? <h2 key={i} className="pt-4 text-2xl font-extrabold tracking-[-0.03em] text-pine-800">{b.text}</h2> : <p key={i} className="whitespace-pre-line">{b.text}</p>)}
       </article>

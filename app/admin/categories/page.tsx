@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { audit, requireAdmin } from "@/lib/admin";
+import { attrFields } from "@/lib/attributes";
+import { choices, saveChoices } from "@/lib/choices";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/places";
 export const dynamic = "force-dynamic";
@@ -37,8 +39,17 @@ async function toggle(fd: FormData) {
   back(`${c.name} ${active ? "is on again" : "is switched off"}.`);
 }
 
+async function options(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin("categories"), id = t(fd, "list", 40);
+  if (!(await saveChoices(id, String(fd.get("options") ?? "").slice(0, 2000)))) back("That list doesn't exist.");
+  await audit(admin.id, "category.options", `options:${id}`);
+  back("Choices saved.");
+}
+
 export default async function Categories({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   await requireAdmin("categories");
+  const custom = await choices(), lists = GROUPS.flatMap((g) => attrFields(g, custom).flatMap((f) => (f.kind === "multi" || f.kind === "one" ? [{ id: `${g}.${f.key}`, title: `${g}: ${f.label}`, options: f.options }] : [])));
   const { msg } = await searchParams, list = await db.category.findMany({ orderBy: [{ groupName: "asc" }, { name: "asc" }], include: { _count: { select: { businesses: true } } } });
   return (
     <main className="space-y-6">
@@ -62,6 +73,14 @@ export default async function Categories({ searchParams }: { searchParams: Promi
           <form action={toggle}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="active" value={c.active ? "0" : "1"} />
             <button className={`btn h-9 px-3 text-white ${c.active ? "bg-red-700" : "bg-green-600"}`}>{c.active ? "Switch off" : "Switch on"}</button></form>
         </li>))}</ul>
+      <section className="space-y-2"><h2 className="text-lg font-bold">Amenities and choices</h2>
+        <p className="text-sm text-gray-600">One per line. A listing keeps a removed choice until its owner next saves. Empty the box to restore the built-in list.</p>
+        <div className="grid gap-3 md:grid-cols-2">{lists.map((l) => (
+          <details key={l.id} className="rounded-2xl border border-gray-200/80 bg-white p-4 text-sm"><summary className="cursor-pointer font-bold">{l.title} ({l.options.length})</summary>
+            <form action={options} className="mt-2 space-y-2"><input type="hidden" name="list" value={l.id} />
+              <textarea name="options" rows={8} maxLength={2000} defaultValue={l.options.join("\n")} aria-label={l.title} className="input h-auto w-full py-2" />
+              <button className="btn h-9 bg-gray-700 px-3 text-white">Save</button></form></details>))}</div>
+      </section>
     </main>
   );
 }

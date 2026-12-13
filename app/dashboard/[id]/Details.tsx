@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { attrFields, parseAttrs, PRICE_UNIT } from "@/lib/attributes";
+import { choices } from "@/lib/choices";
 import { saveDetails } from "@/lib/details";
 import { MONTHS } from "@/lib/closure";
 import { FAQ_LIMIT, MAX_ALSO } from "@/lib/details";
 import { rows } from "@/lib/destination";
 import { currentUser } from "@/lib/session";
 import { DAYS, DAY_NAME, parseHours } from "@/lib/hours";
-import HereButton from "./HereButton";
+import PinPicker from "@/components/PinPicker";
 import { owned } from "./Social";
 
 // Owner (or admin), like Locality. The rules live in lib/details.ts.
@@ -18,7 +19,8 @@ async function save(fd: FormData) {
   redirect(`/dashboard/${bid}?s=profile&msg=${encodeURIComponent(r.message)}#details`);
 }
 
-export default function Details({ b, dests }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; hours: string; category: { groupName: string }; alsoIn: { id: number }[]; plan: string; closedMonths: string; tempClosed: boolean; faqs: string; hiddenPlaces: string; destination: { places: string } }; dests: { id: number; name: string }[] }) {
+export default async function Details({ b, dests }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; hours: string; category: { groupName: string }; alsoIn: { id: number }[]; plan: string; closedMonths: string; tempClosed: boolean; faqs: string; hiddenPlaces: string; destination: { places: string; lat: number; lng: number } }; dests: { id: number; name: string }[] }) {
+  const custom = await choices();
   const group = b.category.groupName, a = parseAttrs(b.attrs), hrs = parseHours(b.hours) ?? {};
   const has = (k: string, v: string) => Array.isArray(a[k]) && (a[k] as string[]).includes(v);
   return (
@@ -32,11 +34,8 @@ export default function Details({ b, dests }: { b: { id: number; nameHi: string 
             <label className="flex items-center gap-2">up to ₹<input name="priceTo" type="number" min={1} step={1} defaultValue={b.priceTo ?? ""} placeholder="optional" className="input h-10 w-32" /></label>
           </div></fieldset>
         <fieldset className="space-y-2"><legend className="font-medium">Exact location</legend>
-          <div className="flex flex-wrap items-center gap-2">
-            <input id="pin" name="pin" defaultValue={b.lat != null ? `${b.lat}, ${b.lng}` : ""} placeholder="30.4833, 79.0833" aria-label="Latitude, longitude" className="input h-10 w-56 font-mono" />
-            <HereButton target="pin" />
-          </div>
-          <p className="hint">Used for the Directions button and to show how far you are. Stand at your business and tap the button, or paste coordinates from a maps app.</p></fieldset>
+          <PinPicker value={b.lat != null ? `${b.lat}, ${b.lng}` : ""} centre={[b.destination.lat, b.destination.lng]} />
+          <p className="hint">Used for the Directions button and to show how far you are. </p></fieldset>
         {dests.length > 0 && <fieldset className="space-y-2"><legend className="font-medium">Also serves</legend>
           <div className="flex flex-wrap gap-2">{dests.map((d) => (
             <label key={d.id} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-pine-700 has-[:checked]:bg-pine-50"><input type="checkbox" name="also" value={d.id} defaultChecked={b.alsoIn.some((x) => x.id === d.id)} />{d.name}</label>))}</div>
@@ -51,7 +50,7 @@ export default function Details({ b, dests }: { b: { id: number; nameHi: string 
           <div className="flex flex-wrap gap-2">{rows(b.destination.places).map(([p]) => p.split(":")[0].trim()).map((name) => (
             <label key={name} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-gray-500 has-[:checked]:bg-gray-100"><input type="checkbox" name="hide_place" value={name} defaultChecked={b.hiddenPlaces.split("\n").includes(name)} />{name}</label>))}</div>
           <p className="hint">Ticked places are left off your profile.</p></fieldset>}
-        {attrFields(group).map((f) => (
+        {attrFields(group, custom).map((f) => (
           <fieldset key={f.key} className="space-y-2"><legend className="font-medium">{f.label}</legend>
             {f.kind === "multi" ? <div className="flex flex-wrap gap-2">{f.options.map((o) => (
               <label key={o} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-pine-700 has-[:checked]:bg-pine-50"><input type="checkbox" name={`a_${f.key}`} value={o} defaultChecked={has(f.key, o)} />{o}</label>))}</div>

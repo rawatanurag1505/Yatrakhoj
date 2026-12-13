@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { currentUser, ownBusinesses, permsFor, requireUser } from "@/lib/session";
 import { PERIODS, type Period } from "@/lib/analytics";
 import { fmtIst, istInput, istLocal } from "@/lib/crm";
-import { attention, LEAD_STATUSES, updateLead } from "@/lib/leads";
+import { attention, leadWhere, type LeadFilter, LEAD_STATUSES, updateLead } from "@/lib/leads";
 import Analytics from "./Analytics";
 import Campaigns from "./Campaigns";
 import Photos from "./Photos";
@@ -42,38 +42,42 @@ async function saveNote(fd: FormData) {
 async function resubmit(fd: FormData) {
   "use server";
   const bid = Number(fd.get("bid"));
-  if (await owned(bid)) await db.business.updateMany({ where: { id: bid, status: "changes" }, data: { status: "pending", reviewNote: null } });
+  if (await owned(bid)) await db.business.updateMany({ where: { id: bid, status: { in: ["changes", "rejected"] } }, data: { status: "pending", reviewNote: null, submittedAt: new Date(), reviewStartedAt: null } });
   redirect(`/dashboard/${bid}?msg=${encodeURIComponent("Sent back to our team.")}`);
 }
 
-export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string; s?: string }> }) {
+export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string; s?: string } & LeadFilter> }) {
   const id = Number((await params).id);
   const user = await requireUser(`/dashboard/${id}`);
-  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true, places: true } }, category: true, alsoIn: { select: { id: true } } } });
+  const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true, places: true, lat: true, lng: true } }, category: true, alsoIn: { select: { id: true } } } });
   if (!b) notFound(); // same response for "not yours" and "doesn't exist"
   const can = await permsFor(user, b);
   // traveller contact details are only loaded for people allowed to see leads
   const enquiries = can.has("enquiries") ? await db.enquiry.findMany({ where: { businessId: b.id }, orderBy: { createdAt: "desc" } }) : [];
+  const sp = await searchParams, { msg, p } = sp;
+  // ENQ-07: what the filters select
+  const shown = can.has("enquiries") ? await db.enquiry.findMany({ where: leadWhere(b.id, sp), orderBy: { createdAt: "desc" } }) : [];
+  const sources = [...new Set(enquiries.map((e) => e.source))];
+  const filtered = new URLSearchParams(Object.entries(sp).filter(([k, v]) => ["status", "source", "from", "to", "q"].includes(k) && v) as [string, string][]).toString();
   const todo = can.has("enquiries") ? await attention(b.id) : { due: [], stale: [] }, now = new Date();
-  const { msg, p } = await searchParams;
   // SOC-04: a connected account whose access stopped working is flagged at the top until it is reconnected
   const dead = can.has("staff") ? await db.socialAccount.findMany({ where: { businessId: b.id, status: "expired" }, select: { name: true } }) : [];
   const period: Period = p && p in PERIODS ? (p as Period) : "30d";
   // the screen: home (default), leads, media or profile; the layout's sidebar links to each
-  const { s: screen = "home" } = await searchParams, at = (n: string) => screen === n;
+  const screen = sp.s ?? "home", at = (n: string) => screen === n;
   return (
     <div className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
           <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{{ home: "Home", leads: "Leads & enquiries", media: "Photos & videos", profile: "Business profile" }[screen as "home"] ?? "Home"}</h1>
-          <div className="flex flex-wrap items-center gap-2 text-sm"><StatusPill status={b.status} /></div>
+          <div className="flex flex-wrap items-center gap-2 text-sm"><StatusPill status={b.status === "pending" && b.reviewStartedAt ? "under_review" : b.status} /></div>
         </div>
         {b.status === "approved" && <Link href={`/business/${b.slug}`} className="btn-ghost h-10"><ArrowSquareOut size={16} />Public page</Link>}
       </div>
       {msg && <p className="notice">{msg}</p>}
-      {b.status === "changes" && can.has("staff") && (
+      {(b.status === "changes" || b.status === "rejected") && can.has("staff") && (
         <form action={resubmit} className="space-y-2 rounded-xl border border-orange-500/40 bg-orange-50 p-4 text-sm"><input type="hidden" name="bid" value={b.id} />
-          <p role="alert"><b>Our team asked for changes:</b> {b.reviewNote}</p><p className="text-gray-600">Update your listing, then send it back.</p>
+          <p role="alert"><b>{b.status === "rejected" ? "Our team didn't approve this listing:" : "Our team asked for changes:"}</b> {b.reviewNote ?? "no reason recorded"}</p><p className="text-gray-600">Update your listing, then send it back.</p>
           <button className="btn-primary h-10 px-4">Send back for approval</button></form>)}
       {dead.length > 0 && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{dead.map((d) => d.name).join(", ")} stopped working. <a href="?s=profile#social" className="font-medium underline">Reconnect</a> to keep posting from YatraKhoj.</p>}
       {at("home") && can.has("staff") && await (async () => {
@@ -101,9 +105,23 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
               </ul>
             </div>
           )}
-          {enquiries.length ? (
+          {!!enquiries.length && (
+            <form className="flex flex-wrap items-end gap-2 text-sm">
+              <input type="hidden" name="s" value="leads" />
+              <input name="q" defaultValue={sp.q} placeholder="Name or mobile" aria-label="Search by name or mobile" className="input h-9 w-44" />
+              <select name="status" defaultValue={sp.status ?? ""} aria-label="Status" className="h-9 px-2 capitalize"><option value="">All statuses</option>{LEAD_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+              <select name="source" defaultValue={sp.source ?? ""} aria-label="Source" className="h-9 px-2"><option value="">All sources</option>{sources.map((s) => <option key={s}>{s}</option>)}</select>
+              <label className="text-gray-600">From <input type="date" name="from" defaultValue={sp.from} className="input h-9 w-auto" /></label>
+              <label className="text-gray-600">To <input type="date" name="to" defaultValue={sp.to} className="input h-9 w-auto" /></label>
+              <button className="btn-ghost h-9 px-4">Filter</button>
+              {filtered && <a href={`/dashboard/${b.id}?s=leads`} className="underline">Clear</a>}
+              <a href={`/dashboard/${b.id}/leads.csv${filtered && `?${filtered}`}`} className="ml-auto underline">Download CSV</a>
+            </form>
+          )}
+          {!!enquiries.length && !shown.length && <p className="text-sm text-gray-500">No enquiries match these filters.</p>}
+          {shown.length ? (
             <div className="divide-y divide-gray-200 overflow-hidden rounded-[1.5rem] border border-gray-200/80 bg-white">
-              {enquiries.map((e) => (
+              {shown.map((e) => (
                 <div key={e.id} id={`lead-${e.id}`} className="grid scroll-mt-24 gap-3 p-5 md:grid-cols-[1fr_auto] md:items-center">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -131,7 +149,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
                 </div>
               ))}
             </div>
-          ) : <p className="rounded-[1.5rem] border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">No enquiries yet. When a traveller taps “Enquire on WhatsApp” on your page, it shows up here so you can track it.</p>}
+          ) : !enquiries.length && <p className="rounded-[1.5rem] border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">No enquiries yet. When a traveller taps “Enquire on WhatsApp” on your page, it shows up here so you can track it.</p>}
         </section>
       )}
       {at("media") && can.has("photos") && <Photos id={b.id} />}

@@ -1,11 +1,14 @@
 import { ConsentReset } from "@/components/Consent";
 import Link from "@/components/L";
 import { Bell, CaretDown, List, SignOut } from "@phosphor-icons/react/dist/ssr";
+import { indexFor, PAGE_KIND } from "@/lib/blog";
 import { db } from "@/lib/db";
 import { unreadCount } from "@/lib/inbox";
 import { photoUrl } from "@/lib/photos";
 import { currentUser } from "@/lib/session";
 import Logo from "@/components/Logo";
+import HeaderSearch from "@/components/HeaderSearch";
+import SearchBar from "@/components/SearchBar";
 import LangSwitch from "@/components/LangSwitch";
 import { logout } from "./login/actions";
 import { getLang } from "@/lib/lang";
@@ -15,7 +18,8 @@ import { nm, tr, type Lang } from "@/lib/i18n";
 // so it would keep the old language's text and links after a move between /hi/... and a signed-in page. A template is.
 export default async function Template({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
-  return <><Header lang={lang} /><div className="flex-1">{children}</div><Footer lang={lang} /></>;
+  // SRCH-01: the search row sits under the header and scrolls away, so it never covers in-page anchors. Pages with their own box don't get a second one.
+  return <><Header lang={lang} /><HeaderSearch><div className="shell pt-3 print:hidden"><div className="mx-auto max-w-2xl"><SearchBar id="q-head" lang={lang} /></div></div></HeaderSearch><div className="flex-1">{children}</div><Footer lang={lang} /></>;
 }
 
 const NAV: [string, string][] = [["/#destinations", "Destinations"], ["/search?q=Homestays", "Stay"], ["/search?q=Taxi", "Taxi & Travel"], ["/search?q=Trek%20Operators", "Treks & tours"], ["/blog", "Travel guides"]];
@@ -80,7 +84,7 @@ async function Header({ lang }: { lang: Lang }) {
 
 async function Footer({ lang }: { lang: Lang }) {
   const T = (s: string) => tr(lang, s);
-  const [dests, cats] = await Promise.all([db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }), db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } })]);
+  const [dests, cats, pages] = await Promise.all([db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }), db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } }), indexFor(lang, new Date(), PAGE_KIND)]);
   const h = "mb-4 text-sm font-bold text-white", a = "block py-1.5 text-sm text-pine-200 hover:text-orange-300";
   return (
     <footer className="mt-24 bg-navy text-pine-100 print:hidden">
@@ -108,7 +112,7 @@ async function Footer({ lang }: { lang: Lang }) {
         </div>
       </div>
       <div className="shell flex flex-wrap justify-between gap-2 border-t border-white/10 py-5 text-xs text-pine-300">
-        <span className="flex gap-4"><span>© {new Date().getFullYear()} YatraKhoj</span><Link href="/about" className="hover:text-orange-300">{T("About")}</Link><Link href="/contact" className="hover:text-orange-300">{T("Contact")}</Link></span><span className="flex gap-4"><ConsentReset label={T("Analytics choice")} /><span>Uttarakhand, India</span></span>
+        <span className="flex flex-wrap gap-4"><span>© {new Date().getFullYear()} YatraKhoj</span><Link href="/about" className="hover:text-orange-300">{T("About")}</Link><Link href="/contact" className="hover:text-orange-300">{T("Contact")}</Link>{pages.map((p) => <Link key={p.id} href={`/blog/${p.slug}`} className="hover:text-orange-300">{p.title}</Link>)}</span><span className="flex gap-4"><ConsentReset label={T("Analytics choice")} /><span>Uttarakhand, India</span></span>
       </div>
     </footer>
   );

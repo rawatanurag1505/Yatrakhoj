@@ -1,3 +1,4 @@
+import ClearDraft from "@/components/ClearDraft";
 import Link from "next/link";
 import { ArrowRight, Plus } from "@phosphor-icons/react/dist/ssr";
 import Ridges from "@/components/Ridges";
@@ -18,6 +19,7 @@ export default async function MyBusinesses({ searchParams }: { searchParams: Pro
           <p className="text-sm text-gray-600">New here? <Link href="/help" className="font-medium text-pine-700 underline">Read the short guides</Link> (English and हिन्दी).</p></div>
         <Link href="/register" className="btn-primary h-10"><Plus size={16} />List a business</Link>
       </div>
+      {sp.submitted && <ClearDraft name="yk_register_draft" />}
       {sp.submitted && <p className="notice border-pine-200 bg-pine-50 text-pine-900">Submitted. Your listing goes live once our team approves it, usually within a day.</p>}
       {list.length ? (
         <div className="grid gap-4 sm:grid-cols-2">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
+import { KINDS } from "@/lib/blog";
 import { db } from "@/lib/db";
 import { istDay } from "@/lib/ist";
 import Act from "../../Act";
@@ -31,6 +32,9 @@ export default async function Editor({ params, searchParams }: { params: Promise
           <div className="field"><label className="label" htmlFor="d">Related destination</label>
             <select id="d" name="destinationId" defaultValue={p?.destinationId ?? ""} className="input"><option value="">None</option>{dests.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
         </div>
+        <div className="field"><label className="label" htmlFor="k">Content type</label>
+          <select id="k" name="kind" defaultValue={p?.kind ?? "Travel guide"} className="input">{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
+          <p className="hint">A static page stays out of the article list and gets a footer link. FAQs can be a static page with each question as a ## heading.</p></div>
         <div className="field"><label className="label" htmlFor="e">Summary (search result text, 300 characters)</label><textarea id="e" name="excerpt" rows={2} maxLength={300} defaultValue={p?.excerpt} lang={hi ? "hi" : "en"} className="input" /></div>
         <div className="field"><label className="label" htmlFor="b">Text</label><textarea id="b" name="body" required rows={16} defaultValue={p?.body} lang={hi ? "hi" : "en"} className="input" />
           <p className="hint">Leave a blank line between paragraphs. Start a line with ## for a heading.</p></div>

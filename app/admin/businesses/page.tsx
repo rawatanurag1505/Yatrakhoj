@@ -6,6 +6,7 @@ import { importListings } from "@/lib/listings";
 import { scopeOf } from "@/lib/roles";
 import { endVerification } from "@/lib/verification";
 import { db } from "@/lib/db";
+import { notifyOwner } from "@/lib/inbox";
 import { newExpiry } from "@/lib/payments";
 import Act from "../Act";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,8 @@ async function setStatus(fd: FormData) {
   if (!["approved", "suspended"].includes(status) || !why) return;
   const b = await db.business.update({ where: { id }, data: { status } });
   if (status === "suspended") await endVerification(id, `Suspended: ${why}`); // VER-09; reinstating doesn't bring the badge back
+  // VER-03: the owner hears about every status change, with the reason
+  await notifyOwner(id, status === "suspended" ? `${b.name} was suspended: ${why}` : `${b.name} is live again.`, `/dashboard/${id}`);
   await audit(admin.id, status === "suspended" ? "business.suspend" : "business.reinstate", `business:${id}`, why);
   revalidatePath("/admin/businesses");
   revalidatePath(`/business/${b.slug}`);

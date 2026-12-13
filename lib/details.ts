@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { attrsFromForm, pinFromForm, priceFromForm } from "./attributes";
 import { proposeChange } from "./changes";
+import { choices } from "./choices";
 import { monthsFrom } from "./closure";
 import { rows } from "./destination";
 import { hoursFromForm } from "./hours";
@@ -21,7 +22,7 @@ export async function saveDetails(bid: number, g: (k: string) => string, all: (k
   if (!pin) return { ok: false, message: `The location should look like 30.4833, 79.0833 and be within 60 km of ${b.destination.name}.` };
   // Hindi is optional; empty clears it so the English shows again
   const hi = { nameHi: g("nameHi").slice(0, 100) || null, descriptionHi: g("descriptionHi").slice(0, 2000) || null };
-  const attrs = attrsFromForm(b.category.groupName, g, all);
+  const attrs = attrsFromForm(b.category.groupName, g, all, await choices());
   const hours = hoursFromForm(g);
   if (hours === null) return { ok: false, message: "Opening hours: each open day needs an opening time that is before its closing time." };
   // BIZ-05: other published destinations it serves, at most 4 (never its own)

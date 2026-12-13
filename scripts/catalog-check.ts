@@ -34,9 +34,9 @@ import { businessFromForm } from "../lib/business";
   await db.category.update({ where: { id: cat.id }, data: { active: false } });
   const fd = new FormData();
   for (const [k, v] of Object.entries({ name: "X", whatsapp: "9876543210", address: "y", destination: b.destinationId, category: cat.id })) fd.set(k, String(v));
-  assert.equal(await businessFromForm(fd), null, "off category refused");
+  assert.equal(typeof (await businessFromForm(fd)), "string", "off category refused");
   await db.category.update({ where: { id: cat.id }, data: { active: true } });
-  assert.ok(await businessFromForm(fd), "same form passes once it is on again");
+  assert.equal(typeof (await businessFromForm(fd)), "object", "same form passes once it is on again");
 
   await db.destination.update({ where: { id: a.id }, data: { published: true } });
   await db.business.update({ where: { id: b.id }, data: { alsoIn: { set: [] }, priceFrom, priceTo, lat, lng, attrs, hours, nameHi, descriptionHi } });

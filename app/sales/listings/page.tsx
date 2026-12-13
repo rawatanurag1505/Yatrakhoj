@@ -15,7 +15,7 @@ async function createAssisted(fd: FormData) {
   "use server";
   const user = await requireSales();
   const data = await businessFromForm(fd);
-  if (!data) redirect("/sales/listings?msg=" + encodeURIComponent("Fill in every field, with a 10-digit WhatsApp number."));
+  if (typeof data === "string") redirect("/sales/listings?msg=" + encodeURIComponent(data));
   const b = await db.business.create({ data: { ...data, createdById: user.id, claimToken: randomBytes(24).toString("base64url") } });
   await audit(user.id, "business.assisted", `business:${b.id}`);
   redirect(`/sales/listings?msg=${encodeURIComponent(`Created ${b.name}. Send the owner their claim link below.`)}`);

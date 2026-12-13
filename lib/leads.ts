@@ -1,4 +1,4 @@
-import type { User } from "@prisma/client";
+import type { Prisma, User } from "@prisma/client";
 import { endOfTodayIst } from "./crm";
 import { db } from "./db";
 import { ownBusinesses } from "./session";
@@ -56,3 +56,18 @@ export async function updateLead(user: User, id: number, patch: { status?: strin
   const data = { ...(patch.status !== undefined && { status: patch.status }), ...(patch.note !== undefined && { note: patch.note.trim().slice(0, 1000) }), ...(patch.followUpAt !== undefined && { followUpAt: patch.followUpAt }) };
   return !!Object.keys(data).length && (await db.enquiry.updateMany({ where: { id, ...(businessId && { businessId }), business: ownBusinesses(user, "enquiries") }, data })).count > 0;
 }
+
+// ENQ-07: the inbox filters, shared by the dashboard list and its CSV download so both always show the same rows
+export type LeadFilter = { status?: string; source?: string; from?: string; to?: string; q?: string };
+const day = (d: string | undefined, time: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T${time}+05:30`) : undefined);
+export function leadWhere(businessId: number, f: LeadFilter): Prisma.EnquiryWhereInput {
+  const gte = day(f.from, "00:00:00.000"), lte = day(f.to, "23:59:59.999"), q = (f.q ?? "").trim().slice(0, 60);
+  return { businessId, ...(LEAD_STATUSES.includes(f.status ?? "") && { status: f.status }), ...(f.source && { source: f.source }),
+    ...((gte || lte) && { createdAt: { gte, lte } }), ...(q && { OR: [{ name: { contains: q } }, { mobile: { contains: q } }] }) };
+}
+
+// Names and trip details are typed by strangers: a leading = + - @ would run as a formula when the file is opened in a spreadsheet
+export const csvCell = (v: unknown) => {
+  const s = String(v ?? "");
+  return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};

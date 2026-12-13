@@ -19,10 +19,10 @@ export async function fileReport(o: { slug: string; photoId: number | null; reas
 
 export async function openReports() {
   const list = await db.report.findMany({ where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { business: { select: { name: true, slug: true, photos: true } } } });
-  const groups = new Map<string, { businessId: number; photoId: number | null; name: string; slug: string; photo: string | null; reasons: Record<string, number>; notes: string[]; count: number }>();
+  const groups = new Map<string, { businessId: number; photoId: number | null; name: string; slug: string; photo: string | null; reasons: Record<string, number>; notes: string[]; count: number; since: Date }>();
   for (const r of list) {
     const key = `${r.businessId}:${r.photoId ?? ""}`;
-    const g = groups.get(key) ?? { businessId: r.businessId, photoId: r.photoId, name: r.business.name, slug: r.business.slug, photo: r.business.photos.find((p) => p.id === r.photoId)?.file ?? null, reasons: {}, notes: [], count: 0 };
+    const g = groups.get(key) ?? { businessId: r.businessId, photoId: r.photoId, name: r.business.name, slug: r.business.slug, photo: r.business.photos.find((p) => p.id === r.photoId)?.file ?? null, reasons: {}, since: r.createdAt, notes: [], count: 0 };
     g.count++; g.reasons[r.reason] = (g.reasons[r.reason] ?? 0) + 1;
     if (r.note) g.notes.push(r.note);
     groups.set(key, g);

@@ -30,6 +30,7 @@ import { DAYS, DAY_NAME, openLabel, parseHours, windowText } from "@/lib/hours";
 import { currentUser, permsFor } from "@/lib/session";
 import { replyToReview, reportReview, submitReview } from "./actions";
 import { attrFields, kmBetween, parseAttrs, priceText } from "@/lib/attributes";
+import { choices } from "@/lib/choices";
 export const dynamic = "force-dynamic";
 const H2 = "text-2xl font-extrabold tracking-[-0.03em] text-pine-800";
 
@@ -75,7 +76,7 @@ export default async function Profile({ params, searchParams }: P) {
   const price = priceText(b.priceFrom, b.priceTo, b.category.groupName), attrs = parseAttrs(b.attrs);
   const km = pinned ? kmBetween({ lat: b.lat!, lng: b.lng! }, b.destination) : null;
   // BIZ-04: only the fields this category has, in their defined order, skipping empty ones
-  const fields = attrFields(b.category.groupName), amenityField = fields.find((f) => f.key === "amenities");
+  const fields = attrFields(b.category.groupName, await choices()), amenityField = fields.find((f) => f.key === "amenities");
   const amenities = Array.isArray(attrs.amenities) ? (attrs.amenities as string[]) : [];
   const SECTIONS = ["amenities", "policies", "packages", "itinerary", "inclusions", "exclusions"]; // shown as their own sections below
   const list = (k: string) => (Array.isArray(attrs[k]) ? (attrs[k] as string[]) : []);

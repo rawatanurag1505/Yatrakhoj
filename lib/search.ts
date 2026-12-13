@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
-import { FIELDS, kmBetween, parseAttrs } from "./attributes";
+import { facilityList, kmBetween, parseAttrs } from "./attributes";
 import { score } from "./enquiry";
 import { closure } from "./closure";
 import { isOpenNow, parseHours } from "./hours";
@@ -9,7 +9,7 @@ import { soundsLike } from "./translit";
 // SRCH-07/08/10: the whole search state lives in the URL, so a filtered view can be shared and each chip is just a link without one param.
 export const SORTS = { relevance: "Relevance", rating: "Rating", price_asc: "Price: low to high", price_desc: "Price: high to low", newest: "Newest", distance: "Distance" } as const;
 export type Sort = keyof typeof SORTS;
-export const FACILITIES = [...new Set(Object.values(FIELDS).flatMap((f) => f.flatMap((x) => (x.kind === "multi" && x.key === "amenities" ? x.options : []))))];
+export const FACILITIES = facilityList();
 type Raw = { q?: string; sort?: string; cat?: string; dest?: string; rating?: string; max?: string; verified?: string; am?: string | string[]; open?: string; near?: string; radius?: string; bbox?: string };
 export type Filters = { q: string; sort: Sort; cat: string; dest: string; rating: number; max: number; verified: boolean; am: string[]; open: boolean; near: string; radius: number; bbox: string };
 
@@ -17,12 +17,12 @@ export type Filters = { q: string; sort: Sort; cat: string; dest: string; rating
 const nums = (s: string | undefined, n: number) => !!s && s.split(",").length === n && s.split(",").every((x) => x.trim() !== "" && Number.isFinite(Number(x)));
 const pair = (s: string | undefined, la: number, ln: number) => { if (!nums(s, 2)) return ""; const [a, b] = s!.split(",").map(Number); return Math.abs(a) <= la && Math.abs(b) <= ln ? `${a.toFixed(2)},${b.toFixed(2)}` : ""; };
 const inBox = (s: string) => { const [a, b, c, d] = s.split(",").map(Number); return Math.abs(a) <= 90 && Math.abs(c) <= 90 && Math.abs(b) <= 180 && Math.abs(d) <= 180 && a < c && b < d; };
-export function parseFilters(r: Raw): Filters {
+export function parseFilters(r: Raw, facilities = FACILITIES): Filters {
   const n = (s?: string) => { const v = Number(s); return Number.isFinite(v) && v > 0 ? v : 0; };
   return {
     q: (r.q ?? "").trim().slice(0, 100), sort: r.sort && r.sort in SORTS ? (r.sort as Sort) : "relevance",
     cat: (r.cat ?? "").slice(0, 60), dest: (r.dest ?? "").slice(0, 60), rating: [3, 4].includes(n(r.rating)) ? n(r.rating) : 0, max: Math.min(n(r.max), 10_000_000),
-    verified: r.verified === "1", am: [r.am ?? []].flat().filter((a) => FACILITIES.includes(a)),
+    verified: r.verified === "1", am: [r.am ?? []].flat().filter((a) => facilities.includes(a)),
     open: r.open === "1", near: pair(r.near, 90, 180), radius: [5, 10, 25, 50, 100].includes(n(r.radius)) ? n(r.radius) : 0, bbox: nums(r.bbox, 4) && inBox(r.bbox!) ? r.bbox!.split(",").map((x) => Math.round(Number(x) * 1000) / 1000).join(",") : "",
   };
 }

@@ -41,13 +41,18 @@ export const FIELDS: Record<string, Field[]> = {
 export const PRICE_UNIT: Record<string, string> = { Stay: "per night", Transport: "per trip", Travel: "per person", Food: "per plate" };
 
 export type Attrs = Record<string, string | number | string[]>;
-export const attrFields = (group: string) => FIELDS[group] ?? [];
+// ADM-04: an admin can replace any choice list ("Stay.amenities" -> options); the rest use the lists above
+export type Choices = Record<string, string[]>;
+export const attrFields = (group: string, choices: Choices = {}): Field[] =>
+  (FIELDS[group] ?? []).map((f) => ((f.kind === "multi" || f.kind === "one") && choices[`${group}.${f.key}`]?.length ? { ...f, options: choices[`${group}.${f.key}`] } : f));
+export const facilityList = (choices: Choices = {}) =>
+  [...new Set(Object.keys(FIELDS).flatMap((g) => attrFields(g, choices).flatMap((x) => (x.kind === "multi" && x.key === "amenities" ? x.options : []))))];
 export const parseAttrs = (json: string): Attrs => { try { const v = JSON.parse(json); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; } };
 
 // Keeps only known keys and allowed values, so the JSON column holds nothing a form didn't offer
-export function attrsFromForm(group: string, get: (k: string) => string, getAll: (k: string) => string[]): Attrs {
+export function attrsFromForm(group: string, get: (k: string) => string, getAll: (k: string) => string[], choices: Choices = {}): Attrs {
   const out: Attrs = {};
-  for (const f of attrFields(group)) {
+  for (const f of attrFields(group, choices)) {
     const k = `a_${f.key}`;
     if (f.kind === "multi") { const v = [...new Set(getAll(k))].filter((x) => f.options.includes(x)); if (v.length) out[f.key] = v; }
     else if (f.kind === "one") { const v = get(k); if (f.options.includes(v)) out[f.key] = v; }

@@ -11,12 +11,12 @@ async function create(fd: FormData) {
   const user = await currentUser();
   if (!user) redirect("/login?next=/register");
   const data = await businessFromForm(fd);
-  if (!data) return;
+  if (typeof data === "string") redirect(`/register?msg=${encodeURIComponent(data)}`);
   await db.business.create({ data: { ...data, ownerId: user.id } });
   redirect("/dashboard?submitted=1");
 }
-export default async function Register() {
-  const user = await requireUser("/register");
+export default async function Register({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
+  const user = await requireUser("/register"), { msg } = await searchParams;
   const steps = [[Storefront, "Fill in the basics", "Takes about two minutes. You can add photos after."], [CheckCircle, "We check it", "Usually within a day, so travellers can trust every listing."], [ChatCircleText, "Enquiries arrive on WhatsApp", "Straight to your number, with no commission."]] as const;
   return (
     <main className="shell grid gap-12 py-10 md:py-14 lg:grid-cols-[1fr_1.4fr]">
@@ -37,7 +37,8 @@ export default async function Register() {
         </ol>
       </div>
       <div className="panel p-6 md:p-10">
-        <FormDraft name="yk_register_draft"><BusinessForm action={create} owner={user.name ?? ""} whatsapp={user.mobile} submit="Submit for approval" /></FormDraft>
+        {msg && <p role="alert" className="notice mb-4 border-red-200 bg-red-50 text-red-800">{msg}</p>}
+        <FormDraft key={msg ? Date.now() : "new"} name="yk_register_draft"><BusinessForm action={create} owner={user.name ?? ""} whatsapp={user.mobile} submit="Submit for approval" /></FormDraft>
       </div>
     </main>
   );

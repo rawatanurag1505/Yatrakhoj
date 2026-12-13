@@ -133,7 +133,9 @@ model Business {
   change        BusinessChange?
   closedMonths  String        @default("") // DASH-06: months (1-12) it is shut every year, comma-separated
   tempClosed    Boolean       @default(false) // DASH-06: shut until the owner switches it back
-  reviewNote    String? // why an admin asked for changes (status "changes")
+  reviewNote    String? // why an admin asked for changes or rejected it (status "changes" or "rejected")
+  submittedAt   DateTime    @default(now()) // VER-01: when it last entered the queue; the 48-hour review target counts from here
+  reviewStartedAt DateTime? // VER-01: an admin opened it (shown as "under review" while pending)
   seoTitle      String? // ADM-08 overrides for the profile page
   seoDescription String?
   faqs          String        @default("") // PROF-10: owner FAQs, "Question | Answer" per line (limit per plan)
@@ -620,6 +622,7 @@ model Post {
   excerpt       String         @default("") // also the meta description
   body          String         // see lib/blog.ts for the format
   status        String         @default("draft") // draft|published; published with a future publishedAt = scheduled
+  kind          String         @default("Travel guide") // CMS-02 content type, see lib/blog.ts KINDS
   publishedAt   DateTime?
   destination   Destination?   @relation(fields: [destinationId], references: [id])
   destinationId Int?

@@ -11,7 +11,7 @@ export async function save(f: FormData) {
   const admin = await requireAdmin("posts"), id = Number(f.get("id")) || null, s = (k: string) => String(f.get(k) ?? "");
   const post = await savePost(id, {
     title: s("title"), slug: s("slug") || s("title"), excerpt: s("excerpt"), body: s("body"),
-    destinationId: Number(f.get("destinationId")) || null, status: s("status") === "published" ? "published" : "draft", publishedAt: day(f.get("publishedAt")),
+    destinationId: Number(f.get("destinationId")) || null, kind: s("kind"), status: s("status") === "published" ? "published" : "draft", publishedAt: day(f.get("publishedAt")),
   }, admin.id);
   if (!post) redirect(id ? `/admin/posts/${id}?err=Needs+a+title,+text+and+a+slug+nobody+else+uses` : "/admin/posts?err=Needs+a+title,+text+and+a+slug+nobody+else+uses");
   await audit(admin.id, id ? "post.edit" : "post.create", `post:${post.id}`, `${post.title} · ${post.status}`);

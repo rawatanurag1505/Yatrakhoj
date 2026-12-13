@@ -7,15 +7,17 @@ import SearchBar from "@/components/SearchBar";
 import Track from "@/components/Track";
 import Sponsored from "@/components/Sponsored";
 import { placed } from "@/lib/placements";
+import { facilityList } from "@/lib/attributes";
+import { choices } from "@/lib/choices";
 import { db } from "@/lib/db";
 import { getLang } from "@/lib/lang";
 import { nm, tr } from "@/lib/i18n";
-import { didYouMean, FACILITIES, kmFor, parseFilters, popularSearches, searchBusinesses, searchHref, SORTS, vocabulary } from "@/lib/search";
+import { didYouMean, kmFor, parseFilters, popularSearches, searchBusinesses, searchHref, SORTS, vocabulary } from "@/lib/search";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Search", robots: { index: false, follow: true } }; // SEO-08
 type SP = { q?: string; sort?: string; cat?: string; dest?: string; rating?: string; max?: string; verified?: string; am?: string | string[]; open?: string; near?: string; radius?: string; bbox?: string };
 export default async function Search({ searchParams }: { searchParams: Promise<SP> }) {
-  const f = parseFilters(await searchParams), q = f.q, lang = await getLang(), T = (s: string) => tr(lang, s);
+  const facilities = facilityList(await choices()), f = parseFilters(await searchParams, facilities), q = f.q, lang = await getLang(), T = (s: string) => tr(lang, s);
   const [list, dests, cats] = await Promise.all([searchBusinesses(f, cardInclude), db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }), db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } })]);
   // only listings that match the query can take the search slot
   const sponsored = q ? await placed("search", { among: list.map((b) => b.id) }) : [], organic = list.filter((b) => !sponsored.some((s) => s.id === b.id));
@@ -60,7 +62,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
           <label className="flex h-10 items-center gap-2"><input type="checkbox" name="verified" value="1" defaultChecked={f.verified} className="size-4" />{T("Verified only")}</label>
         </div>
         <details open={f.am.length > 0}><summary className="cursor-pointer text-sm font-semibold text-pine-800">{T("Facilities")}</summary>
-          <div className="mt-3 flex flex-wrap gap-2">{FACILITIES.map((a) => <label key={a} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-pine-700 has-[:checked]:bg-pine-50"><input type="checkbox" name="am" value={a} defaultChecked={f.am.includes(a)} />{a}</label>)}</div></details>
+          <div className="mt-3 flex flex-wrap gap-2">{facilities.map((a) => <label key={a} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-pine-700 has-[:checked]:bg-pine-50"><input type="checkbox" name="am" value={a} defaultChecked={f.am.includes(a)} />{a}</label>)}</div></details>
         <button className="btn-primary h-10 px-5">{T("Apply")}</button>
       </form>
       {f.sort === "distance" && !f.near && !f.dest && <p className="text-sm text-gray-500">{T("Tap Near me, or pick a destination, to sort by distance.")}</p>}
