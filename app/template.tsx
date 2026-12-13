@@ -1,6 +1,7 @@
 import { ConsentReset } from "@/components/Consent";
 import Link, { LangProvider } from "@/components/L";
-import { Bell, CaretDown, List, SignOut } from "@phosphor-icons/react/dist/ssr";
+import { Bed, Bell, BookOpen, CaretDown, Globe, List, MapPin, Mountains, SignOut, Storefront, Taxi, UserCircle } from "@phosphor-icons/react/dist/ssr";
+import type { Icon } from "@phosphor-icons/react";
 import { indexFor, PAGE_KIND } from "@/lib/blog";
 import { db } from "@/lib/db";
 import { unreadCount } from "@/lib/inbox";
@@ -24,12 +25,12 @@ export default async function Template({ children }: { children: React.ReactNode
   return <LangProvider lang={lang}><Header lang={lang} /><HeaderSearch><div className="shell pt-3 print:hidden"><div className="mx-auto max-w-2xl"><SearchBar id="q-head" lang={lang} /></div></div></HeaderSearch><div className="flex-1">{children}</div><Footer lang={lang} /></LangProvider>;
 }
 
-const NAV: [string, string][] = [["/#destinations", "Destinations"], ["/search?q=Homestays", "Stay"], ["/search?q=Taxi", "Taxi & Travel"], ["/search?q=Trek%20Operators", "Treks & tours"], ["/blog", "Travel guides"]];
+const NAV: [string, string, Icon][] = [["/#destinations", "Destinations", MapPin], ["/search?q=Homestays", "Stay", Bed], ["/search?q=Taxi", "Taxi & Travel", Taxi], ["/search?q=Trek%20Operators", "Treks & tours", Mountains], ["/blog", "Travel guides", BookOpen]];
 
 async function Header({ lang }: { lang: Lang }) {
   const u = await currentUser(), T = (s: string) => tr(lang, s), unread = u ? await unreadCount(u.id) : 0;
   const nav = (await hasGuides(lang)) ? NAV : NAV.filter(([h]) => h !== "/blog");
-  const link = "rounded-lg px-3 py-2 font-medium whitespace-nowrap text-gray-600 hover:bg-gray-100 hover:text-pine-900 aria-[current=page]:font-semibold aria-[current=page]:text-pine-900";
+  const link = "group flex items-center gap-1.5 rounded-full px-3 py-2 font-medium whitespace-nowrap text-gray-700 hover:bg-orange-50 hover:text-pine-900 active:scale-[0.98] aria-[current=page]:bg-pine-50 aria-[current=page]:font-semibold aria-[current=page]:text-pine-900";
   const tab = "rounded-lg px-3 py-1.5 font-medium whitespace-nowrap text-gray-600 hover:text-pine-900 aria-[current=page]:bg-white aria-[current=page]:font-semibold aria-[current=page]:text-pine-900 aria-[current=page]:shadow-[0_1px_3px_rgba(18,59,93,0.14)]";
   const work: [string, string][] = u ? [["/dashboard", "My businesses"], ...(u.isSales || u.isAdmin ? [["/sales", "Sales"] as [string, string]] : []), ...(u.isAdmin || u.adminRole ? [["/admin", "Admin"] as [string, string]] : [])] : [];
   const initials = u?.name ? u.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : u?.mobile.slice(-2);
@@ -40,12 +41,12 @@ async function Header({ lang }: { lang: Lang }) {
       </div>}
       <div className="shell flex h-16 items-center gap-4">
         <Logo />
-        {/* signed in, the workspace switch needs the room, so the public links wait for a wider screen */}
-        <nav className={`hidden items-center gap-1 border-l border-gray-200 pl-4 text-sm ${u ? "xl:flex" : "lg:flex"}`} aria-label="Main">
-          {nav.map(([h, l]) => <NavLink key={h} href={localize(lang, h)} className={link}>{T(l)}</NavLink>)}
+        {/* five links need a wide screen; below it they live in the menu button */}
+        <nav className="hidden items-center gap-0.5 border-l border-gray-200 pl-3 text-sm xl:flex" aria-label="Main">
+          {nav.map(([h, l, I]) => <NavLink key={h} href={localize(lang, h)} className={link}>{!u && <I size={17} className="text-pine-600 group-hover:text-orange-500" />}{T(l)}</NavLink>)}
         </nav>
         <div className="ml-auto flex items-center gap-1.5 text-sm">
-          <LangSwitch lang={lang} className={`${link} max-sm:px-2`} />
+          <span className="flex items-center rounded-full text-gray-500 hover:bg-gray-100 max-sm:[&>svg]:hidden"><Globe size={16} className="ml-2.5 shrink-0" /><LangSwitch lang={lang} className="rounded-full py-2 pr-3 pl-1.5 font-semibold whitespace-nowrap text-gray-700 max-sm:px-2" /></span>
           {u ? <>
             <nav aria-label="Workspace" className="hidden items-center gap-0.5 rounded-xl bg-gray-100 p-1 sm:flex">
               {work.map(([h, l]) => <NavLink key={h} href={h} also={h === "/admin" ? "/verify" : undefined} className={tab}>{T(l)}</NavLink>)}
@@ -74,15 +75,17 @@ async function Header({ lang }: { lang: Lang }) {
               </div>
             </details>
           </> : <>
-            <><Link href="/login" className="btn-ghost h-10 px-4 max-sm:hidden">{T("Log in")}</Link>
-            <Link href="/login?mode=signup" className="text-sm font-bold text-pine-800 max-lg:hidden">{T("Sign up")}</Link></>
-            <Link href="/register" className="btn-primary h-10 px-4 max-sm:px-3 max-sm:text-xs">{T("List your business")}</Link>
+            <div className="flex items-center rounded-full border border-gray-200 bg-white p-1 text-sm font-bold whitespace-nowrap text-pine-800 max-sm:hidden">
+              <Link href="/login" className="flex h-8 items-center gap-1.5 rounded-full px-3 hover:bg-gray-100"><UserCircle size={17} />{T("Log in")}</Link>
+              <Link href="/login?mode=signup" className="flex h-8 items-center rounded-full bg-pine-800 px-3.5 text-white hover:bg-pine-700 hover:text-white max-md:hidden">{T("Sign up")}</Link>
+            </div>
+            <Link href="/register" className="btn-primary ml-1 h-10 rounded-full px-4 max-sm:px-3 max-sm:text-xs"><Storefront size={17} className="max-sm:hidden" />{T("List your business")}</Link>
           </>}
-          <details className={u ? "xl:hidden" : "lg:hidden"}>
+          <details className="xl:hidden">
             <summary className="grid size-10 cursor-pointer list-none place-items-center rounded-xl border border-gray-300 [&::-webkit-details-marker]:hidden" aria-label="Menu"><List size={20} /></summary>
             <nav className="absolute inset-x-0 top-full grid border-b border-gray-200 bg-white px-5 pb-3 shadow-lg" aria-label="Mobile">
-              {nav.map(([h, l]) => <Link key={h} href={h} className="border-b border-gray-200 py-3 text-sm font-bold text-pine-800 last:border-0">{T(l)}</Link>)}
-              {!u && <><Link href="/login" className="py-3 text-sm font-bold text-pine-800 sm:hidden">{T("Log in")}</Link><Link href="/login?mode=signup" className="py-3 text-sm font-bold text-pine-800 lg:hidden">{T("Sign up")}</Link></>}
+              {nav.map(([h, l, I]) => <Link key={h} href={h} className="flex items-center gap-3 border-b border-gray-200 py-3 text-sm font-bold text-pine-800 last:border-0"><I size={18} className="text-orange-500" />{T(l)}</Link>)}
+              {!u && <><Link href="/login" className="py-3 text-sm font-bold text-pine-800 sm:hidden">{T("Log in")}</Link><Link href="/login?mode=signup" className="py-3 text-sm font-bold text-pine-800 md:hidden">{T("Sign up")}</Link></>}
             </nav>
           </details>
         </div>

@@ -4,6 +4,8 @@ import { ChatCircleText, CheckCircle, Storefront } from "@phosphor-icons/react/d
 import BusinessForm from "@/components/BusinessForm";
 import { businessFromForm } from "@/lib/business";
 import { db } from "@/lib/db";
+import { planLimits } from "@/lib/limits";
+import { addPhotos } from "@/lib/media";
 import { currentUser } from "@/lib/session";
 export const dynamic = "force-dynamic";
 async function create(fd: FormData) {
@@ -12,13 +14,16 @@ async function create(fd: FormData) {
   if (!user) redirect("/login?mode=signup&next=/register");
   const data = await businessFromForm(fd);
   if (typeof data === "string") redirect(`/register?msg=${encodeURIComponent(data)}`);
-  await db.business.create({ data: { ...data, ownerId: user.id } });
-  redirect("/dashboard?submitted=1");
+  const { id } = await db.business.create({ data: { ...data, ownerId: user.id } });
+  // the listing is kept even if a photo is refused; the owner adds it again from the dashboard
+  const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  const added = files.length ? await addPhotos(user, id, files) : null;
+  redirect(`/dashboard?submitted=1${added && !added.ok ? `&msg=${encodeURIComponent(added.message)}` : ""}`);
 }
 export default async function Register({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const user = await currentUser(), { msg } = await searchParams;
   if (!user) redirect("/login?mode=signup&next=/register");
-  const steps = [[Storefront, "Fill in the basics", "Takes about two minutes. You can add photos after."], [CheckCircle, "We check it", "Usually within a day, so travellers can trust every listing."], [ChatCircleText, "Enquiries arrive on WhatsApp", "Straight to your number, with no commission."]] as const;
+  const steps = [[Storefront, "Fill in the basics", "Takes about two minutes. Add a few photos too."], [CheckCircle, "We check it", "Usually within a day, so travellers can trust every listing."], [ChatCircleText, "Enquiries arrive on WhatsApp", "Straight to your number, with no commission."]] as const;
   return (
     <main className="shell grid gap-12 py-10 md:py-14 lg:grid-cols-[1fr_1.4fr]">
       <div className="space-y-8 lg:sticky lg:top-24 lg:self-start">
@@ -39,7 +44,7 @@ export default async function Register({ searchParams }: { searchParams: Promise
       </div>
       <div className="panel p-6 md:p-10">
         {msg && <p role="alert" className="notice mb-4 border-red-200 bg-red-50 text-red-800">{msg}</p>}
-        <FormDraft key={msg ? Date.now() : "new"} name="yk_register_draft"><BusinessForm action={create} owner={user.name ?? ""} whatsapp={user.mobile} submit="Submit for approval" /></FormDraft>
+        <FormDraft key={msg ? Date.now() : "new"} name="yk_register_draft"><BusinessForm action={create} owner={user.name ?? ""} whatsapp={user.mobile} submit="Submit for approval" photos={(await planLimits("free")).photos} /></FormDraft>
       </div>
     </main>
   );

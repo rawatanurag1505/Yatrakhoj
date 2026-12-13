@@ -1,9 +1,10 @@
 import PinPicker from "@/components/PinPicker";
+import PhotoPicker from "@/components/PhotoPicker";
 import { db } from "@/lib/db";
 import { MAX_ALSO } from "@/lib/details";
 
 // The listing fields, shared by /register and /sales
-export default async function BusinessForm({ action, owner = "", whatsapp = "", submit }: { action: (fd: FormData) => Promise<void>; owner?: string; whatsapp?: string; submit: string }) {
+export default async function BusinessForm({ action, owner = "", whatsapp = "", submit, photos = 0 }: { action: (fd: FormData) => Promise<void>; owner?: string; whatsapp?: string; submit: string; photos?: number }) {
   const [dests, cats] = await Promise.all([db.destination.findMany({ where: { published: true } }), db.category.findMany({ where: { active: true } })]);
   const F = ({ id, label, hint, children, wide }: { id: string; label: string; hint?: string; children: React.ReactNode; wide?: boolean }) => (
     <div className={`field ${wide ? "sm:col-span-2" : ""}`}><label htmlFor={id} className="label">{label}</label>{children}{hint && <p className="hint">{hint}</p>}</div>
@@ -23,6 +24,7 @@ export default async function BusinessForm({ action, owner = "", whatsapp = "", 
         <PinPicker centres={Object.fromEntries(dests.map((d) => [d.id, [d.lat, d.lng]]))} /></fieldset>
       <fieldset className="sm:col-span-2"><legend className="label mb-2">Other destinations you serve (up to {MAX_ALSO})</legend>
         <div className="flex flex-wrap gap-2">{dests.map((d) => <label key={d.id} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-pine-700 has-[:checked]:bg-pine-50"><input type="checkbox" name="also" value={d.id} />{d.name}</label>)}</div></fieldset>
+      {photos > 0 && <fieldset className="sm:col-span-2"><legend className="label mb-2">Photos (optional, the first one is the cover)</legend><PhotoPicker max={photos} /></fieldset>}
       <div className="sm:col-span-2"><button className="btn-primary h-12 w-full sm:w-auto sm:px-8">{submit}</button></div>
     </form>
   );

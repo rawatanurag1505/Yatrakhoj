@@ -4,17 +4,19 @@ import { ArrowRight, Plus } from "@phosphor-icons/react/dist/ssr";
 import Ridges from "@/components/Ridges";
 import StatusPill from "@/components/StatusPill";
 import { db } from "@/lib/db";
+import { photoUrl } from "@/lib/photos";
 import { requireUser } from "@/lib/session";
 export const dynamic = "force-dynamic";
-export default async function MyBusinesses({ searchParams }: { searchParams: Promise<{ submitted?: string }> }) {
+export default async function MyBusinesses({ searchParams }: { searchParams: Promise<{ submitted?: string; msg?: string }> }) {
   const user = await requireUser("/dashboard");
   const [list, sp] = await Promise.all([
-    db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, include: { category: true, destination: true, _count: { select: { enquiries: { where: { status: "new" } } } } } }),
+    db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, include: { category: true, destination: true, photos: { orderBy: { position: "asc" }, take: 1 }, _count: { select: { enquiries: { where: { status: "new" } } } } } }),
     searchParams,
   ]);
   const submitted = sp.submitted && <>
     <ClearDraft name="yk_register_draft" />
     <p role="status" className="notice border-pine-200 bg-pine-50 text-pine-900">Submitted. Your listing goes live once our team approves it, usually within a day.</p>
+    {sp.msg && <p role="alert" className="notice">A photo was not added. {sp.msg} Open your listing and add it under Photos.</p>}
   </>;
   const help = <p className="text-sm text-gray-600">New here? <Link href="/help" className="font-semibold text-pine-700 underline">Read the short guides</Link> (English and हिन्दी).</p>;
   return (
@@ -32,7 +34,7 @@ export default async function MyBusinesses({ searchParams }: { searchParams: Pro
           {list.map((b, i) => (
             <li key={b.id} className="rise" style={{ "--i": i } as React.CSSProperties}>
               <Link href={`/dashboard/${b.id}`} className="group flex items-center gap-4 rounded-xl px-2 py-4 hover:bg-gray-50">
-                <Ridges seed={b.slug} className="size-16 shrink-0 rounded-xl" />
+                {b.photos[0] ? <img src={photoUrl(b.photos[0].file, true)} alt="" className="size-16 shrink-0 rounded-xl object-cover" /> : <Ridges seed={b.slug} className="size-16 shrink-0 rounded-xl" />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-lg font-bold tracking-tight text-pine-900">{b.name}</span>
                   <span className="block text-sm text-gray-500">{b.category.name} · {b.destination.name}{b.ownerId !== user.id && " · you're staff"}</span>
