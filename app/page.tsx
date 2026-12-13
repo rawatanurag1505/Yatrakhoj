@@ -1,6 +1,6 @@
 import Link from "@/components/L";
 import { alternates } from "@/lib/langurl";
-import { ArrowRight, ArrowUpRight, ChatCircleText, CheckCircle, Mountains, Star, Storefront } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, ArrowUpRight, ChatCircleText, CheckCircle, MapPin, Mountains, Star, Storefront } from "@phosphor-icons/react/dist/ssr";
 import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
 import { coords } from "@/lib/places";
 import { iconFor } from "@/components/categoryIcon";
@@ -39,30 +39,36 @@ export default async function Home() {
     <main>
       <TravelAlerts lang={lang} className="shell mt-6" />
       <Track events={[{ type: "search_impression", businessIds: top.map((b) => b.id), props: { page: "home" } }]} />
-      {/* Hero: dark band with the ridges behind, headline and search centred (home page design) */}
-      <section className="relative isolate overflow-hidden bg-pine-900 text-white">
-        <Ridges seed="home-hero" bare className="absolute inset-0 -z-10 size-full opacity-25" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-pine-950/80 via-pine-900/60 to-pine-950/90" />
-        <div className="shell py-16 text-center md:py-24"><div className="mx-auto max-w-3xl">
-          <p className="rise inline-flex rounded-full border border-white/35 bg-white/10 px-3.5 py-2 text-xs font-bold tracking-[0.08em] uppercase">✦ Kedarnath · Tungnath · Madhmaheswar</p>
-          <h1 className="rise mt-5 text-4xl leading-[1.08] font-extrabold tracking-[-0.045em] md:text-6xl" style={{ "--i": 1 } as React.CSSProperties}>
-            {T("Your yatra, sorted with the people who live there.")}
-          </h1>
-          <p className="rise mx-auto mt-4 max-w-[52ch] text-base leading-relaxed text-pine-50 md:text-lg" style={{ "--i": 2 } as React.CSSProperties}>
-            {T("Homestays, taxis, trek operators and guides across the Garhwal circuit. Compare them, read real reviews, then message the owner on WhatsApp directly.")}
-          </p>
-          <div className="rise mt-8 space-y-5 text-left" style={{ "--i": 3 } as React.CSSProperties}>
-            <SearchBar big lang={lang} />
-            <div className="flex flex-wrap justify-center gap-2">
-              {cats.filter((c) => c._count.businesses).map((c) => <Link key={c.id} href={`/search?q=${encodeURIComponent(c.name)}`} className="rounded-full border border-white/30 bg-white/10 px-3 py-1.5 text-sm hover:bg-white hover:text-pine-800">{nm(lang, c)}</Link>)}
+      {/* Hero: the range at sunset edge to edge, the words on the darker left so the lit peaks stay clear */}
+      <section className="relative isolate flex min-h-[36rem] items-center overflow-hidden bg-pine-950 text-white md:min-h-[38rem]">
+        <picture>
+          <source media="(max-width: 767px)" srcSet="/hero/mountains-sm.webp" />
+          <img src="/hero/mountains.webp" alt="" fetchPriority="high" className="absolute inset-0 -z-20 size-full object-cover" />
+        </picture>
+        <div className="absolute inset-0 -z-10 bg-pine-950/55 md:bg-transparent md:bg-gradient-to-r md:from-pine-950/90 md:via-pine-950/55 md:to-pine-950/5" />
+        <div className="shell py-14 md:py-20">
+          <div className="max-w-2xl">
+            <p className="rise flex items-center gap-2 text-sm font-semibold text-orange-300"><MapPin size={16} weight="fill" />Kedarnath, Tungnath, Madhmaheswar</p>
+            <h1 className="rise mt-4 text-4xl leading-[1.08] font-extrabold tracking-[-0.04em] text-balance md:text-6xl" style={{ "--i": 1 } as React.CSSProperties}>
+              {T("Your yatra, sorted with the people who live there.")}
+            </h1>
+            <p className="rise mt-5 max-w-[52ch] text-base leading-relaxed text-pine-50 md:text-lg" style={{ "--i": 2 } as React.CSSProperties}>
+              {T("Homestays, taxis, trek operators and guides across the Garhwal circuit. Compare them, read real reviews, then message the owner on WhatsApp directly.")}
+            </p>
+            <div className="rise mt-8 space-y-4" style={{ "--i": 3 } as React.CSSProperties}>
+              <SearchBar big lang={lang} />
+              <div className="flex flex-wrap gap-2">
+                {cats.filter((c) => c._count.businesses).map((c) => <Link key={c.id} href={`/search?q=${encodeURIComponent(c.name)}`} className="rounded-full border border-white/30 bg-pine-950/40 px-3 py-1.5 text-sm backdrop-blur hover:bg-white hover:text-pine-800">{nm(lang, c)}</Link>)}
+              </div>
             </div>
+            {listed.length >= 50 && <dl className="rise mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-white/20 pt-6" style={{ "--i": 4 } as React.CSSProperties}>
+              {[[listed.length, "listings"], [dests.length, "destinations"], [cats.length, "categories"]].map(([n, l]) => (
+                <div key={l}><dt className="sr-only">{T(l as string)}</dt><dd className="font-mono text-2xl font-semibold tracking-tight">{n}</dd><p className="text-xs text-pine-200">{T(l as string)}</p></div>
+              ))}
+            </dl>}
           </div>
-          {listed.length >= 50 && <dl className="rise mx-auto mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-white/20 pt-6" style={{ "--i": 4 } as React.CSSProperties}>
-            {[[listed.length, "listings"], [dests.length, "destinations"], [cats.length, "categories"]].map(([n, l]) => (
-              <div key={l}><dt className="sr-only">{T(l as string)}</dt><dd className="font-mono text-2xl font-semibold tracking-tight">{n}</dd><p className="text-xs text-pine-200">{T(l as string)}</p></div>
-            ))}
-          </dl>}
-        </div></div>
+        </div>
+        <a href="https://commons.wikimedia.org/wiki/File:Evening_Panorama_Natadol.jpg" target="_blank" rel="noreferrer" className="absolute right-3 bottom-3 rounded-full bg-pine-950/60 px-2.5 py-1 text-[11px] text-white">Shivam Maini, CC BY 4.0</a>
       </section>
 
       {/* Categories */}
