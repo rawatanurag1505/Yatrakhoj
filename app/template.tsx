@@ -1,5 +1,5 @@
 import { ConsentReset } from "@/components/Consent";
-import Link from "@/components/L";
+import Link, { LangProvider } from "@/components/L";
 import { Bell, CaretDown, List, SignOut } from "@phosphor-icons/react/dist/ssr";
 import { indexFor, PAGE_KIND } from "@/lib/blog";
 import { db } from "@/lib/db";
@@ -21,7 +21,7 @@ import { nm, tr, type Lang } from "@/lib/i18n";
 export default async function Template({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   // SRCH-01: the search row sits under the header and scrolls away, so it never covers in-page anchors. Pages with their own box don't get a second one.
-  return <><Header lang={lang} /><HeaderSearch><div className="shell pt-3 print:hidden"><div className="mx-auto max-w-2xl"><SearchBar id="q-head" lang={lang} /></div></div></HeaderSearch><div className="flex-1">{children}</div><Footer lang={lang} /></>;
+  return <LangProvider lang={lang}><Header lang={lang} /><HeaderSearch><div className="shell pt-3 print:hidden"><div className="mx-auto max-w-2xl"><SearchBar id="q-head" lang={lang} /></div></div></HeaderSearch><div className="flex-1">{children}</div><Footer lang={lang} /></LangProvider>;
 }
 
 const NAV: [string, string][] = [["/#destinations", "Destinations"], ["/search?q=Homestays", "Stay"], ["/search?q=Taxi", "Taxi & Travel"], ["/search?q=Trek%20Operators", "Treks & tours"], ["/blog", "Travel guides"]];
