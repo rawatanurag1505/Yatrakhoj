@@ -10,14 +10,15 @@ import SaveHeart from "./SaveHeart";
 // every list that renders cards uses this include, so the cover photo is always there
 export const cardInclude = { category: true, destination: true, photos: { orderBy: { position: "asc" }, take: 1 } } as const;
 
-type B = { id: number; slug: string; name: string; nameHi?: string | null; featured?: boolean; recommended: boolean; verifiedUntil: Date | null; rating: number; reviewCount: number; priceFrom: number | null; plan: string; category: { name: string; nameHi?: string | null }; destination: { name: string; nameHi?: string | null }; photos: { file: string; alt: string }[] };
+export type B = { id: number; slug: string; name: string; nameHi?: string | null; featured?: boolean; recommended: boolean; verifiedUntil: Date | null; rating: number; reviewCount: number; priceFrom: number | null; plan: string; category: { name: string; nameHi?: string | null }; destination: { name: string; nameHi?: string | null }; photos: { file: string; alt: string }[] };
 // `slot` = shown in a paid placement: it always carries the Sponsored label (FEAT-02, no switch) and its clicks are counted
 export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: number; slot?: string }) {
   const lang = await getLang(), cover = b.photos[0];
   return (
+    // inside an `@container` wrapper (search) a card given a whole row lies on its side instead of becoming a giant picture
     <div className="relative">
     <Link href={`/business/${b.slug}`} {...(slot && { "data-track": "placement_click", "data-bid": b.id, "data-slot": slot })}
-      className={`group rise lift block overflow-hidden rounded-[1.125rem] border bg-white ${slot ? "border-amber-300/80" : "border-gray-200"}`} style={{ "--i": i } as React.CSSProperties}>
+      className={`group rise lift block overflow-hidden rounded-[1.125rem] border bg-white @2xl:grid @2xl:grid-cols-[26rem_minmax(0,1fr)] @2xl:items-center ${slot ? "border-amber-300/80" : "border-gray-200"}`} style={{ "--i": i } as React.CSSProperties}>
       <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
         {cover
           ? <img src={photoUrl(cover.file, true)} alt={cover.alt} loading="lazy" className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]" />
@@ -26,7 +27,7 @@ export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: numbe
         <span className="absolute top-3 left-3 rounded-full border border-white/50 bg-white/80 px-2.5 py-1 text-xs font-medium text-gray-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur">{nm(lang, b.category)}</span>
         <span className="absolute top-3 right-3 flex gap-1.5"><Badges b={b} sponsored={!!slot} lang={lang} /></span>
       </div>
-      <div className="space-y-2 p-5">
+      <div className="space-y-2 p-5 @2xl:space-y-3 @2xl:p-8 @2xl:text-base">
         <div className="flex items-start justify-between gap-3">
           <h3 className="leading-snug font-bold tracking-tight text-pine-800 group-hover:text-orange-600">{nm(lang, b)}</h3>
           <Stars b={b} lang={lang} />
@@ -38,7 +39,7 @@ export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: numbe
       </div>
     </Link>
     <Link href={`/business/${b.slug}#enquire`} aria-label={`${tr(lang, "Enquire on WhatsApp")}: ${b.name}`} className="btn-ghost mt-2 flex h-10 w-full justify-center text-sm"><WhatsappLogo size={16} weight="fill" className="text-green-600" />{tr(lang, "Enquire on WhatsApp")}</Link>
-    <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/3]"><SaveHeart id={b.id} slug={b.slug} name={b.name} /></div>
+    <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/3] @2xl:right-auto @2xl:w-[26rem]"><SaveHeart id={b.id} slug={b.slug} name={b.name} /></div>
     </div>
   );
 }
