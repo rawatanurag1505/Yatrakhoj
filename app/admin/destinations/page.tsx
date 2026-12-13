@@ -119,8 +119,8 @@ export default async function Destinations({ searchParams }: { searchParams: Pro
             <p><Link href={`/${d.slug}`} className="font-medium hover:underline">{d.name}</Link> <span className="font-mono text-xs text-gray-500">{d.lat}, {d.lng}</span> · <Link href={`/admin/destinations/${d.id}`} className="text-sm font-bold text-pine-800 hover:underline">Edit guide content</Link>{!d.published && <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-700">Draft</span>}{isStale(d.reviewedAt) && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">Review due</span>}</p>
             <form action={save} className="space-y-2">
               <input type="hidden" name="id" value={d.id} />
-              <textarea name="geojson" required rows={3} placeholder='{"type":"Polygon","coordinates":[[[79.05,30.72],…]]}' className="input w-full py-2 font-mono text-xs" />
-              <div className="flex gap-2"><input name="source" required maxLength={120} defaultValue={d.boundarySource ?? "© OpenStreetMap contributors"} className="input h-9 flex-1 text-sm" />
+              <textarea name="geojson" required aria-label={`${d.name} boundary GeoJSON`} rows={3} placeholder='{"type":"Polygon","coordinates":[[[79.05,30.72],…]]}' className="input w-full py-2 font-mono text-xs" />
+              <div className="flex gap-2"><input name="source" required maxLength={120} aria-label="Boundary source" defaultValue={d.boundarySource ?? "© OpenStreetMap contributors"} className="input h-9 flex-1 text-sm" />
                 <button className="btn-primary h-9 px-4">{d.boundary ? "Replace" : "Save"}</button></div>
             </form>
             {d.boundary && <Act action={clear} fields={{ id: d.id }} ask="Reason to remove" className="bg-red-700">Remove</Act>}
@@ -133,7 +133,7 @@ export default async function Destinations({ searchParams }: { searchParams: Pro
                 <div key={l.id} className="flex flex-wrap items-center gap-2"><span>{l.name}{l.nameHi && ` · ${l.nameHi}`} <span className="text-xs text-gray-500">{l._count.businesses} listing(s)</span></span>
                   <Act action={removeLocality} fields={{ id: l.id }} ask="Reason to remove" className="bg-red-700">Remove</Act></div>))}
               <form action={addLocality} className="flex flex-wrap gap-2"><input type="hidden" name="id" value={d.id} />
-                <input name="name" required maxLength={80} placeholder="Gaurikund" className="input h-9" /><input name="nameHi" maxLength={80} placeholder="Hindi (optional)" className="input h-9" />
+                <input name="name" required maxLength={80} aria-label="Locality name" placeholder="Gaurikund" className="input h-9" /><input name="nameHi" maxLength={80} aria-label="Locality name in Hindi" placeholder="Hindi (optional)" className="input h-9" />
                 <button className="btn h-9 bg-gray-700 px-3 text-white">Add locality</button></form>
             </div>
           </div>

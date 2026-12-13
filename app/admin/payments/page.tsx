@@ -106,8 +106,8 @@ export default async function Payments({ searchParams }: { searchParams: Promise
           <form key={p.key} action={setPrice} className="flex flex-wrap items-center gap-2 text-sm">
             <input type="hidden" name="key" value={p.key} />
             <span className="w-24">{p.name}</span>
-            {p.key !== "free" && <>₹<input name="price" type="number" min={0} step="0.01" defaultValue={p.pricePaise / 100} className={`${i} w-28`} />
-            for <input name="months" type="number" min={1} max={36} defaultValue={p.months} className={`${i} w-16`} /> months</>}
+            {p.key !== "free" && <>₹<input name="price" type="number" aria-label={`${p.key} price in rupees`} min={0} step="0.01" defaultValue={p.pricePaise / 100} className={`${i} w-28`} />
+            for <input name="months" type="number" aria-label={`${p.key} months`} min={1} max={36} defaultValue={p.months} className={`${i} w-16`} /> months</>}
             {(["photos", "videos", "faqs"] as const).map((k) => <label key={k} className="flex items-center gap-1">{k}<input name={k} type="number" min={0} max={1000} defaultValue={p[k] ?? ""} placeholder="default" className={`${i} w-20`} /></label>)}
             <button className="btn h-9 bg-gray-800 px-4 text-white hover:bg-gray-700">Save</button>
           </form>
@@ -133,8 +133,8 @@ export default async function Payments({ searchParams }: { searchParams: Promise
             </div>}
             {["paid", "partially_refunded"].includes(p.status) && <form action={doRefund} className="flex gap-1">
               <input type="hidden" name="id" value={p.id} />
-              ₹<input name="amount" type="number" min={1} step="0.01" max={(p.totalPaise - p.refundedPaise) / 100} defaultValue={(p.totalPaise - p.refundedPaise) / 100} className={`${i} w-28`} />
-              <input name="reason" required maxLength={300} placeholder="Reason for refund" className={`${i} w-44`} />
+              ₹<input name="amount" type="number" aria-label="Refund amount in rupees" min={1} step="0.01" max={(p.totalPaise - p.refundedPaise) / 100} defaultValue={(p.totalPaise - p.refundedPaise) / 100} className={`${i} w-28`} />
+              <input name="reason" required maxLength={300} aria-label="Reason for refund" placeholder="Reason for refund" className={`${i} w-44`} />
               <button className="btn h-9 bg-gray-800 px-4 text-white hover:bg-gray-700">Refund</button>
             </form>}
           </div>

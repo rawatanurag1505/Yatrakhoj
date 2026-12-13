@@ -43,16 +43,16 @@ export default async function Videos({ id }: { id: number }) {
         <div className="grid gap-3 md:grid-cols-2">
           <form method="post" action={`/dashboard/${id}/video`} encType="multipart/form-data" className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4">
             <p className="text-sm font-medium">Upload a video</p>
-            <input type="file" name="video" accept="video/mp4,video/quicktime" required />
-            <input name="title" maxLength={150} placeholder="What it shows (optional)" className="w-full rounded-2xl border border-gray-200/80 bg-white p-3 text-sm" />
+            <label className="block space-y-1 text-sm font-semibold text-gray-700"><span className="block">Choose a video</span><input type="file" name="video" accept="video/mp4,video/quicktime" required /></label>
+            <label className="block space-y-1 text-sm font-semibold text-gray-700"><span className="block">What it shows (optional)</span><input name="title" maxLength={150} className="w-full rounded-2xl border border-gray-200/80 bg-white p-3 text-sm" /></label>
             <p className="text-xs text-gray-500">MP4 or iPhone video, up to 100 MB. We convert it for smooth playback on phones and remove location data.</p>
             <button className="btn-primary">Upload</button>
           </form>
           <form action={addLink} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4">
             <input type="hidden" name="bid" value={id} />
             <p className="text-sm font-medium">Or add a YouTube or Instagram link</p>
-            <input name="url" type="url" required placeholder="https://youtube.com/watch?v=…" className="w-full rounded-2xl border border-gray-200/80 bg-white p-3 text-sm" />
-            <input name="title" maxLength={150} placeholder="What it shows (optional)" className="w-full rounded-2xl border border-gray-200/80 bg-white p-3 text-sm" />
+            <label className="block space-y-1 text-sm font-semibold text-gray-700"><span className="block">YouTube link</span><input name="url" type="url" required placeholder="https://youtube.com/watch?v=…" className="w-full rounded-2xl border border-gray-200/80 bg-white p-3 text-sm" /></label>
+            <label className="block space-y-1 text-sm font-semibold text-gray-700"><span className="block">What it shows (optional)</span><input name="title" maxLength={150} className="w-full rounded-2xl border border-gray-200/80 bg-white p-3 text-sm" /></label>
             <button className="btn-primary">Add link</button>
           </form>
         </div>

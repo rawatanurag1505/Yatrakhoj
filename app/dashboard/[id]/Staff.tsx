@@ -31,7 +31,7 @@ export default async function Staff({ id }: { id: number }) {
       ))}
       <form action={addStaff} className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200/80 bg-white p-4 text-sm">
         <input type="hidden" name="bid" value={id} />
-        <input name="mobile" required pattern="[0-9]{10}" inputMode="numeric" placeholder="Staff mobile (10 digits)" className="input w-56" />
+        <input name="mobile" aria-label="Staff mobile number" required pattern="[0-9]{10}" inputMode="numeric" placeholder="Staff mobile (10 digits)" className="input w-56" />
         {PERMS.map((p) => <label key={p}><input type="checkbox" name={p} defaultChecked={p === "enquiries"} /> {LABEL[p]}</label>)}
         <button className="btn-primary">Add or update</button>
       </form>

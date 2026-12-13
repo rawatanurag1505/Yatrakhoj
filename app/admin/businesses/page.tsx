@@ -104,15 +104,15 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
   return (
     <main className="space-y-3">
       <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Businesses</h1>
-      <form className="flex gap-2">
-        <input name="q" defaultValue={q} placeholder="Name or mobile" className={`${i} flex-1`} />
-        <select name="status" defaultValue={status ?? ""} className={i}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+      <form className="flex flex-wrap gap-2">
+        <input name="q" defaultValue={q} aria-label="Name or mobile" placeholder="Name or mobile" className={`${i} flex-1`} />
+        <select name="status" defaultValue={status ?? ""} aria-label="Status" className={i}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
         <button className="btn h-9 bg-gray-900 px-4 text-white">Filter</button>
       </form>
       {sp.msg && <p role="status" className="notice">{sp.msg}</p>}
       {!scope && <details className="rounded-2xl border border-gray-200/80 bg-white p-4 text-sm"><summary className="cursor-pointer font-bold">Add listings</summary>
         <p className="my-2 text-gray-600">One at a time from <Link href="/sales/listings" className="underline">assisted registration</Link>, or upload a CSV with the columns: name, owner, mobile, category, destination, address, description (optional).</p>
-        <form action={importCsv} className="flex flex-wrap items-center gap-2"><input type="file" name="file" accept=".csv,text/csv" required /><button className="btn h-9 bg-gray-800 px-4 text-white">Import</button></form></details>}
+        <form action={importCsv} className="flex flex-wrap items-center gap-2"><input type="file" name="file" aria-label="CSV file" accept=".csv,text/csv" required /><button className="btn h-9 bg-gray-800 px-4 text-white">Import</button></form></details>}
       <p className="text-sm text-gray-600">{list.length} shown</p>
       {list.map((b) => (
         <div key={b.id} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4">
@@ -121,16 +121,18 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
               <p className="text-sm text-gray-600">{b.category.name} · {b.destination.name} · owner {b.owner?.mobile ?? "unclaimed"} · {b._count.enquiries} enquiries</p></div>
             <p className="text-sm"><span className="rounded bg-gray-100 px-2 py-0.5">{b.status}</span> <span className="rounded bg-amber-50 px-2 py-0.5">{b.plan}{b.planExpiresAt && ` until ${b.planExpiresAt.toLocaleDateString("en-IN")}`}</span></p>
           </div>
+          <details className="text-sm"><summary className="w-fit cursor-pointer py-1 font-semibold text-pine-800">Manage<span className="sr-only"> {b.name}</span></summary>
+          <div className="mt-2 space-y-2">
           <div className="flex flex-wrap gap-3">
             {b.status === "approved" && <Act action={setStatus} fields={{ id: b.id, status: "suspended" }} ask="Reason to suspend" className="bg-red-600">Suspend</Act>}
             {b.status === "suspended" && <Act action={setStatus} fields={{ id: b.id, status: "approved" }} ask="Reason to reinstate" className="bg-green-700">Reinstate</Act>}
             <Act action={setRecommended} fields={{ id: b.id, on: b.recommended ? "0" : "1" }} ask={b.recommended ? "Reason to remove" : "Why recommend?"} className={b.recommended ? "bg-gray-600" : "bg-pine-700"}>{b.recommended ? "Unrecommend" : "Recommend"}</Act>
             <Act action={setFeatured} fields={{ id: b.id, on: b.featured ? "0" : "1" }} ask={b.featured ? "Reason to remove" : "Why feature?"} className={b.featured ? "bg-gray-600" : "bg-pine-700"}>{b.featured ? "Unfeature" : "Feature"}</Act>
-            <form action={setPlan} className="flex gap-1">
+            <form action={setPlan} className="flex flex-wrap gap-1">
               <input type="hidden" name="id" value={b.id} />
-              <select name="plan" defaultValue={b.plan} className={i}>{PLANS.map((p) => <option key={p}>{p}</option>)}</select>
-              <input name="months" type="number" min={1} max={36} defaultValue={12} title="Months (ignored for free)" className={`${i} w-16`} />
-              <input name="reason" required maxLength={300} placeholder="Reason for plan change" className={`${i} w-44`} />
+              <select name="plan" defaultValue={b.plan} aria-label="Plan" className={i}>{PLANS.map((p) => <option key={p}>{p}</option>)}</select>
+              <input name="months" type="number" aria-label="Months" min={1} max={36} defaultValue={12} title="Months (ignored for free)" className={`${i} w-16`} />
+              <input name="reason" required maxLength={300} aria-label="Reason for plan change" placeholder="Reason for plan change" className={`${i} w-44`} />
               <button className="btn h-9 bg-gray-800 px-4 text-white hover:bg-gray-700">Set plan</button>
             </form>
           </div>
@@ -142,6 +144,8 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
               <input name="seoTitle" maxLength={70} defaultValue={b.seoTitle ?? ""} placeholder="Page title (optional)" aria-label="SEO title" className={`${i} w-64`} />
               <input name="seoDescription" maxLength={170} defaultValue={b.seoDescription ?? ""} placeholder="Description (optional)" aria-label="SEO description" className={`${i} flex-1`} />
               <button className="btn h-9 bg-gray-700 px-3 text-white">Save</button></form></details>
+          </div>
+          </details>
         </div>
       ))}
     </main>

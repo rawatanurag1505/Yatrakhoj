@@ -17,12 +17,12 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
     <main className="space-y-3">
       <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Audit log</h1>
       <form className="flex flex-wrap gap-2">
-        <input name="actor" defaultValue={actor} placeholder="Admin mobile" className={i} />
-        <input name="action" defaultValue={action} placeholder="Action, e.g. business. or user.block" className={i} />
-        <input name="target" defaultValue={target} placeholder="Record, e.g. business:5" className={i} />
+        <input name="actor" defaultValue={actor} aria-label="Admin mobile" placeholder="Admin mobile" className={i} />
+        <input name="action" defaultValue={action} aria-label="Action" placeholder="Action, e.g. business. or user.block" className={i} />
+        <input name="target" defaultValue={target} aria-label="Record" placeholder="Record, e.g. business:5" className={i} />
         <button className="btn h-9 bg-gray-900 px-4 text-white">Filter</button>
       </form>
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="border-b text-left text-gray-600"><th className="py-2">When</th><th>Who</th><th>Action</th><th>Record</th><th>Detail</th></tr></thead>
         <tbody>
           {rows.map((r) => (
@@ -32,7 +32,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {!rows.length && <p className="text-sm text-gray-500">Nothing logged{actor || action || target ? " for these filters" : " yet"}.</p>}
     </main>
   );

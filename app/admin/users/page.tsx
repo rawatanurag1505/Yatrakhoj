@@ -75,13 +75,13 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="space-y-3">
       <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Users</h1>
-      <form className="flex gap-2">
-        <input name="q" defaultValue={q} placeholder="Mobile or name" className={`${i} flex-1`} />
-        <select name="role" defaultValue={sp.role ?? ""} className={i}>
+      <form className="flex flex-wrap gap-2">
+        <input name="q" defaultValue={q} aria-label="Mobile or name" placeholder="Mobile or name" className={`${i} flex-1`} />
+        <select name="role" defaultValue={sp.role ?? ""} aria-label="Show" className={i}>
           <option value="">Everyone</option><option value="owners">Business owners</option><option value="sales">Sales</option><option value="admins">Admins</option><option value="blocked">Blocked</option></select>
         <button className="btn h-9 bg-gray-900 px-4 text-white">Filter</button>
       </form>
-      <table className="w-full text-sm">
+      <div className="relative overflow-x-auto"><table className="w-full text-sm [&_td]:pr-3 [&_th]:pr-3">
         <thead><tr className="border-b text-left text-gray-600"><th className="py-2">Mobile</th><th>Name</th><th>Role</th><th>Businesses</th><th>Reviews</th><th>Joined</th><th /></tr></thead>
         <tbody>
           {users.map((u) => (
@@ -90,24 +90,24 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
               <td>{u.isAdmin ? "Admin" : u.adminRole ? u.adminRole.name : u._count.businesses ? "Owner" : "Traveller"}{u.isSales && <span className="ml-1 rounded bg-blue-100 px-1 text-blue-700">sales</span>}{u.isVerifier && <span className="ml-1 rounded bg-pine-50 px-1 text-pine-700">verifier</span>}{u.blocked && <span className="ml-1 rounded bg-red-100 px-1 text-red-700">blocked</span>}</td>
               <td className="tabular-nums">{u._count.businesses}</td><td className="tabular-nums">{u._count.reviews}</td>
               <td>{u.createdAt.toLocaleDateString("en-IN")}</td>
-              <td className="space-y-1 py-1">{!u.isAdmin && (
+              <td className="py-1">{!u.isAdmin && (<details><summary className="w-fit cursor-pointer py-1 font-semibold text-pine-800">Manage<span className="sr-only"> {u.name ?? u.mobile}</span></summary><div className="mt-1 space-y-1">
                 <form action={setRole} className="flex flex-wrap gap-1"><input type="hidden" name="id" value={u.id} />
                   <select name="role" defaultValue={u.adminRoleId ?? ""} aria-label="Admin role" className="h-9 px-2 text-sm"><option value="">No admin role</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-                  <input name="password" type="password" autoComplete="new-password" minLength={10} placeholder="Admin password (if new)" className="h-9 w-44 px-3 text-sm" />
-                  <input name="reason" required maxLength={300} placeholder="Reason" className="h-9 w-32 px-3 text-sm" /><button className="btn h-9 bg-pine-800 px-3 text-white">Set role</button></form>)}
-                {!u.isAdmin && (u.isSales
+                  <input name="password" type="password" aria-label="Admin password, if new" autoComplete="new-password" minLength={10} placeholder="Admin password (if new)" className="h-9 w-44 px-3 text-sm" />
+                  <input name="reason" required maxLength={300} aria-label="Reason for role change" placeholder="Reason" className="h-9 w-32 px-3 text-sm" /><button className="btn h-9 bg-pine-800 px-3 text-white">Set role</button></form>
+                {(u.isSales
                 ? <Act action={setSales} fields={{ id: u.id, sales: 0 }} ask="Reason to remove sales" className="bg-gray-600">Remove sales</Act>
                 : <Act action={setSales} fields={{ id: u.id, sales: 1 }} ask="Reason to make sales" className="bg-blue-700">Make sales</Act>)}
-                {!u.isAdmin && (u.isVerifier
+                {(u.isVerifier
                 ? <Act action={setVerifier} fields={{ id: u.id, on: 0 }} ask="Reason to remove verifier" className="bg-gray-600">Remove verifier</Act>
                 : <Act action={setVerifier} fields={{ id: u.id, on: 1 }} ask="Reason to make verifier" className="bg-pine-700">Make verifier</Act>)}
-                {!u.isAdmin && (u.blocked
+                {(u.blocked
                 ? <Act action={setBlocked} fields={{ id: u.id, blocked: 0 }} ask="Reason to unblock" className="bg-green-700">Unblock</Act>
-                : <Act action={setBlocked} fields={{ id: u.id, blocked: 1 }} ask="Reason to block" className="bg-red-600">Block</Act>)}</td>
+                : <Act action={setBlocked} fields={{ id: u.id, blocked: 1 }} ask="Reason to block" className="bg-red-600">Block</Act>)}</div></details>)}</td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <details className="rounded-2xl border border-gray-200/80 bg-white p-4 text-sm"><summary className="cursor-pointer font-bold">Enquiry blocklist</summary>
         <form action={saveBlocklist} className="mt-2 space-y-2">
           <textarea name="mobiles" rows={4} defaultValue={(await db.setting.findUnique({ where: { key: "enquiry_blocklist" } }))?.value} aria-label="Blocked mobile numbers" placeholder="10-digit numbers, one per line" className="input h-auto w-full py-2 font-mono" />

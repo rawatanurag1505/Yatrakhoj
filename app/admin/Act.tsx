@@ -4,9 +4,9 @@ export default function Act({ action, fields, ask, className = "bg-gray-700", ch
   action: (fd: FormData) => Promise<void>; fields: Record<string, string | number>; ask?: string; className?: string; children: React.ReactNode;
 }) {
   return (
-    <form action={action} className="flex gap-1">
+    <form action={action} className="flex flex-wrap gap-1">
       {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      {ask && <input name="reason" required maxLength={300} placeholder={ask} className="h-9 w-44 px-3 text-sm" />}
+      {ask && <input name="reason" required maxLength={300} aria-label={ask} placeholder={ask} className="h-9 w-44 px-3 text-sm" />}
       <button className={`btn h-9 px-4 text-white ${className}`}>{children}</button>
     </form>
   );

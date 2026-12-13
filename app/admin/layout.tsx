@@ -22,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <span title={u.name ?? u.mobile} className="grid size-10 place-items-center rounded-full bg-pine-800 text-xs font-bold text-white">{(u.name ?? "A").slice(0, 2).toUpperCase()}</span>
       </div>
       <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-8">
-        <aside className="lg:sticky lg:top-28 lg:self-start"><AdminNav areas={areas} /></aside>
+        <aside className="min-w-0 lg:sticky lg:top-28 lg:self-start"><AdminNav areas={areas} /></aside>
         <div className="min-w-0">{children}</div>
       </div>
     </div>

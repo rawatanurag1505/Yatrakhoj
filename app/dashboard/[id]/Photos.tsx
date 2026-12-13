@@ -66,8 +66,8 @@ export default async function Photos({ id }: { id: number }) {
       {b.photos.length < limit ? (
         <form action={upload} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4">
           <input type="hidden" name="bid" value={id} />
-          <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required />
-          <input name="alt" maxLength={150} placeholder="Describe the photos (optional, helps search and screen readers)" className="w-full rounded-2xl border border-gray-200/80 bg-white p-3 text-sm" />
+          <label className="block space-y-1 text-sm font-semibold text-gray-700"><span className="block">Choose photos</span><input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required /></label>
+          <label className="block space-y-1 text-sm font-semibold text-gray-700"><span className="block">Photo description (optional)</span><input name="alt" maxLength={150} placeholder="Describe the photos (optional, helps search and screen readers)" className="w-full rounded-2xl border border-gray-200/80 bg-white p-3 text-sm" /></label>
           <p className="text-xs text-gray-500">JPG, PNG or WebP, up to 10 MB, at least 800 px wide. Location data is removed automatically.</p>
           <button className="btn-primary">Upload</button>
         </form>
