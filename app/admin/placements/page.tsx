@@ -1,3 +1,6 @@
+import { Plus } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
@@ -52,19 +55,21 @@ export default async function Placements({ searchParams }: { searchParams: Promi
 
   return (
     <main className="space-y-8">
-      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Placements</h1>
-        <p className="text-sm text-gray-600">Paid top positions. Every one shows a Sponsored label. Premium-plan listings also rotate through their category page without a booking.</p></div>
-      {msg && <p className="notice">{msg}</p>}
-      {ending.length > 0 && <p className="notice">Ending within 7 days: {ending.map((p) => `${p.business.name} (${SLOTS[p.slot as Slot].label}, ${day(p.endsAt)})`).join("; ")}</p>}
-
-      <form action={create} className="grid gap-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-5 sm:grid-cols-2 lg:grid-cols-3">
+      <PageHeader title="Placements" sub={<>Paid top positions. Every one shows a Sponsored label. Premium-plan listings also rotate through their category page without a booking.</>}>
+        <Drawer label="Book placement" primary icon={<Plus size={16} />}>
+          <form action={create} className="grid gap-4 sm:grid-cols-2">
         <label className="label">Listing<select name="businessId" required className="input h-10">{businesses.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.destination.name}</option>)}</select></label>
         <label className="label">Slot<select name="slot" className="input h-10">{Object.entries(SLOTS).map(([k, v]) => <option key={k} value={k}>{v.label} (max {v.cap})</option>)}</select></label>
         <div className="grid grid-cols-2 gap-2"><label className="label">From<input name="startsAt" type="date" required className="input h-10" /></label><label className="label">Until<input name="endsAt" type="date" required className="input h-10" /></label></div>
         <label className="label sm:col-span-2">Note (what was paid, invoice or reason)<input name="reason" required maxLength={300} className="input h-10" /></label>
-        <button className="btn-primary h-10 self-end">Book placement</button>
-        <p className="hint sm:col-span-2 lg:col-span-3">Destination and category slots are on the listing&apos;s own destination and category pages. The search slot shows only when the listing matches what was searched.</p>
+        <button className="btn-primary h-11 sm:col-span-2">Book placement</button>
+        <p className="hint sm:col-span-2">Destination and category slots are on the listing&apos;s own destination and category pages. The search slot shows only when the listing matches what was searched.</p>
       </form>
+        </Drawer>
+      </PageHeader>
+      {msg && <p className="notice">{msg}</p>}
+      {ending.length > 0 && <p className="notice">Ending within 7 days: {ending.map((p) => `${p.business.name} (${SLOTS[p.slot as Slot].label}, ${day(p.endsAt)})`).join("; ")}</p>}
+
 
       <div className="overflow-x-auto rounded-[1.25rem] border border-gray-200/80 bg-white">
         <table className="w-full min-w-[760px] text-sm">

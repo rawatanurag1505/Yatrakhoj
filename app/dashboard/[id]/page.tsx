@@ -1,3 +1,4 @@
+import { DownloadSimple } from "@phosphor-icons/react/dist/ssr";
 import ConfirmNumber from "./ConfirmNumber";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -94,8 +95,9 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       {at("home") && can.has("staff") && <Campaigns b={b} period={period} isAdmin={user.isAdmin} />}
       {at("leads") && can.has("enquiries") && (
         <section id="leads" className="scroll-mt-24 space-y-4">
-          <div className="flex items-end justify-between"><h2 className="text-xl font-semibold tracking-tight">Lead inbox</h2>
-            <span className="font-mono text-xs text-gray-500">{enquiries.filter((e) => e.status === "new").length} new</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold tracking-tight">Lead inbox</h2>
+            <span className="flex items-center gap-3"><span className="font-mono text-xs text-gray-500">{enquiries.filter((e) => e.status === "new").length} new</span>
+              {!!enquiries.length && <a href={`/dashboard/${b.id}/leads.csv${filtered && `?${filtered}`}`} className="btn-ghost h-10 px-4"><DownloadSimple size={16} />Export CSV</a>}</span></div>
           {/* ENQ-12/15: follow-ups due today or overdue, and leads still New after 48 hours */}
           {(todo.due.length > 0 || todo.stale.length > 0) && (
             <div className="space-y-2 rounded-[1.25rem] border border-amber-200 bg-amber-50 p-4 text-sm">
@@ -116,7 +118,6 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
               <label className="text-gray-600">To <input type="date" name="to" defaultValue={sp.to} className="input h-9 w-auto" /></label>
               <button className="btn-ghost h-9 px-4">Filter</button>
               {filtered && <a href={`/dashboard/${b.id}?s=leads`} className="underline">Clear</a>}
-              <a href={`/dashboard/${b.id}/leads.csv${filtered && `?${filtered}`}`} className="ml-auto underline">Download CSV</a>
             </form>
           )}
           {!!enquiries.length && !shown.length && <p className="text-sm text-gray-500">No enquiries match these filters.</p>}

@@ -1,3 +1,6 @@
+import { Plus } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import { redirect } from "next/navigation";
 import { audit, requireAdmin } from "@/lib/admin";
 import { attrFields } from "@/lib/attributes";
@@ -53,16 +56,18 @@ export default async function Categories({ searchParams }: { searchParams: Promi
   const { msg } = await searchParams, list = await db.category.findMany({ orderBy: [{ groupName: "asc" }, { name: "asc" }], include: { _count: { select: { businesses: true } } } });
   return (
     <main className="space-y-6">
-      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Categories</h1>
-        <p className="text-sm text-gray-600">Switching a category off hides it from menus, filters and the registration form. Listings already in it stay live.</p></div>
-      {msg && <p role="status" className="notice">{msg}</p>}
-      <form action={add} className="flex flex-wrap items-end gap-2 rounded-[1.25rem] border border-gray-200/80 bg-white p-4 text-sm">
+      <PageHeader title="Categories" sub={<>Switching a category off hides it from menus, filters and the registration form. Listings already in it stay live.</>}>
+        <Drawer label="Add category" primary icon={<Plus size={16} />}>
+          <form action={add} className="space-y-4">
         <label className="label">New category<input name="name" required maxLength={60} className="input h-9" /></label>
         <label className="label">In Hindi (optional)<input name="nameHi" maxLength={60} className="input h-9" /></label>
         <label className="label">Group<select name="group" className="input h-9">{GROUPS.map((g) => <option key={g}>{g}</option>)}</select></label>
         <button className="btn-primary h-9 px-4">Add category</button>
         <p className="hint w-full">The group sets the listing form fields, price unit and review questions.</p>
       </form>
+        </Drawer>
+      </PageHeader>
+      {msg && <p role="status" className="notice">{msg}</p>}
       <ul className="divide-y divide-gray-200 rounded-[1.25rem] border border-gray-200/80 bg-white text-sm">{list.map((c) => (
         <li key={c.id} className="flex flex-wrap items-center gap-3 p-4">
           <form action={rename} className="flex flex-1 flex-wrap items-center gap-2"><input type="hidden" name="id" value={c.id} />

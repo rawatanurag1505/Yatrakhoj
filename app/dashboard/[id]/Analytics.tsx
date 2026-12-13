@@ -14,7 +14,11 @@ export default async function Analytics({ b, period, advanced, from, to }: { fro
   return (
     <section id="analytics" className="scroll-mt-24 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="text-xl font-semibold tracking-tight">Performance</h2><p className="text-xs text-gray-500">Unique per visitor per day. Your own team&apos;s visits aren&apos;t counted.</p></div>
+        <div className="mr-auto"><h2 className="text-xl font-semibold tracking-tight">Performance</h2><p className="text-xs text-gray-500">Unique per visitor per day. Your own team&apos;s visits aren&apos;t counted.</p></div>
+        {advanced && <div className="flex gap-2">
+          <a href={`/dashboard/${b.id}/analytics.csv?${query}`} className="btn-ghost h-10 px-4"><DownloadSimple size={16} />Export CSV</a>
+          <a href={`/dashboard/${b.id}/analytics.pdf?${query}`} className="btn-ghost h-10 px-4"><DownloadSimple size={16} />PDF</a>
+        </div>}
         <nav aria-label="Period" className="flex rounded-full border border-gray-200 bg-white p-1 text-sm">
           {(Object.keys(PERIODS) as Period[]).map((k) => (
             <Link key={k} href={`?p=${k}#analytics`} scroll={false} aria-current={!custom && k === period ? "page" : undefined}
@@ -52,10 +56,6 @@ export default async function Analytics({ b, period, advanced, from, to }: { fro
               <li key={s[0]}><div className="flex justify-between"><span className="capitalize">{s[0]}</span><span className="font-mono">{s[1]}</span></div>
                 <div className="mt-1 h-1.5 rounded-full bg-gray-100"><div className="h-full rounded-full bg-pine-600" style={{ width: `${(s[1] / enq) * 100}%` }} /></div></li>
             ))}</ul> : <p className="text-sm text-gray-500">No enquiries in this period.</p>}
-            <div className="grid grid-cols-2 gap-2">
-              <a href={`/dashboard/${b.id}/analytics.csv?${query}`} className="btn-ghost h-9"><DownloadSimple size={16} />CSV</a>
-              <a href={`/dashboard/${b.id}/analytics.pdf?${query}`} className="btn-ghost h-9"><DownloadSimple size={16} />PDF</a>
-            </div>
           </div>
         </div>
         <Benchmarks rows={bench} minPeers={cfg!.minPeers} />

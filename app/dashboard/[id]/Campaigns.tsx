@@ -1,3 +1,4 @@
+import Drawer from "@/components/Drawer";
 import { randomBytes } from "node:crypto";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
@@ -66,17 +67,21 @@ export default async function Campaigns({ b, period, isAdmin }: { b: { id: numbe
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h2 className="text-xl font-semibold tracking-tight">Campaign links</h2>
           <p className="text-xs text-gray-500">Put a link in a post, ad or flyer. Visits, clicks and enquiries within 30 days of tapping it are credited to it.</p></div>
-        <Link href={`/dashboard/${b.id}/promote`} className="btn-primary h-10"><MegaphoneSimple size={16} />Promote my business</Link>
-      </div>
-
-      <form action={create} className="grid gap-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-5 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/dashboard/${b.id}/promote`} className="btn-ghost h-10 px-4"><MegaphoneSimple size={16} />Promote my business</Link>
+          <Drawer label="New link" title="New campaign link" primary icon={<LinkSimple size={16} />}>
+          <form action={create} className="space-y-4">
         <input type="hidden" name="bid" value={b.id} />
         <div className="field"><label htmlFor="cmp-name" className="label">Campaign name</label><input id="cmp-name" name="name" required maxLength={60} placeholder="Diwali Instagram post" className="input" /></div>
         <div className="field"><label htmlFor="cmp-target" className="label">Opens</label>
           <select id="cmp-target" name="target" className="input"><option value="profile">Your page</option><option value="destination">{b.destination.name} page</option></select></div>
         <div className="field"><label htmlFor="cmp-exp" className="label">Ends <span className="text-gray-400">(optional)</span></label><input id="cmp-exp" name="expires" type="date" className="input" /></div>
-        <button className="btn-primary h-11"><LinkSimple size={16} />Create link</button>
+        <button className="btn-primary h-11 w-full"><LinkSimple size={16} />Create link</button>
       </form>
+        </Drawer>
+        </div>
+      </div>
+
 
       {list.length ? (
         <div className="overflow-x-auto rounded-[1.25rem] border border-gray-200/80 bg-white">

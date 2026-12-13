@@ -75,6 +75,9 @@
   :where(input, select, textarea):focus-visible {
     outline: none; border-color: var(--color-pine-500); box-shadow: 0 0 0 4px color-mix(in oklch, var(--color-pine-400) 22%, transparent);
   }
+  /* preflight zeroes radii with more weight than the :where rule above, so the fields are rounded again here */
+  input:not([type="checkbox"], [type="radio"]), select, textarea { border-radius: 0.75rem; }
+  body:has(.drawer[open]) { overflow: hidden; }
   :where(input[type="radio"], input[type="checkbox"]) { accent-color: var(--color-pine-700); }
   :where(input[type="file"])::file-selector-button {
     margin-right: 0.75rem; border: 1px solid var(--color-gray-300); border-radius: 999px; background: white; padding: 0.35rem 0.9rem; font-size: 0.8rem; cursor: pointer;
@@ -91,7 +94,7 @@
 @utility btn-primary { @apply btn bg-orange-500 text-pine-900 shadow-[0_7px_18px_rgba(242,140,40,0.22)] hover:-translate-y-px hover:bg-orange-600 hover:text-white; }
 @utility btn-blue { @apply btn bg-pine-800 text-white hover:bg-pine-700; }
 @utility btn-ghost { @apply btn border border-gray-300 bg-white text-pine-800 hover:border-pine-800; }
-@utility field { @apply grid gap-2; }
+@utility field { @apply grid content-start gap-2; }
 @utility label { @apply text-sm font-medium text-gray-800; }
 @utility hint { @apply text-xs text-gray-500; }
 @utility input { @apply h-11 w-full px-3.5 text-[15px]; }
@@ -114,6 +117,12 @@
 .breathe { animation: breathe 2.4s ease-in-out infinite; }
 .lift { transition: transform 0.4s var(--ease-out-expo), box-shadow 0.4s var(--ease-out-expo); }
 .lift:hover { transform: translateY(-3px); box-shadow: 0 28px 50px -30px rgba(18, 59, 93, 0.28); }
+
+/* side panel for adding and importing (components/Drawer.tsx) */
+.drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(34rem, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; padding: 0; background: white; color: var(--color-ink); box-shadow: -24px 0 60px -30px rgba(7, 31, 53, 0.45); }
+.drawer[open] { display: flex; flex-direction: column; animation: drawer-in 0.35s var(--ease-out-expo); }
+.drawer::backdrop { background: rgba(7, 31, 53, 0.42); }
+@keyframes drawer-in { from { transform: translateX(100%); } to { transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition-duration: 0s !important; }

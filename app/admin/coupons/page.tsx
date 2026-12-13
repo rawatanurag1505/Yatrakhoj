@@ -1,3 +1,6 @@
+import { Plus } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import { redirect } from "next/navigation";
 import { audit, requireAdmin } from "@/lib/admin";
 import { describe, normalize } from "@/lib/coupons";
@@ -45,15 +48,15 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
   ]);
   return (
     <div className="space-y-8">
-      <h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Coupons</h1>
-      {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}
-      <form action={create} className="panel grid max-w-2xl gap-4 p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
+      <PageHeader title="Coupons">
+        <Drawer label="Create coupon" primary icon={<Plus size={16} />}>
+          <form action={create} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="field"><label className="label" htmlFor="code">Code</label><input id="code" name="code" required maxLength={30} className="input font-mono uppercase" /></div>
           <div className="field"><label className="label" htmlFor="kind">Type</label><select id="kind" name="kind" className="input"><option value="percent">Percent off</option><option value="flat">Flat ₹ off</option></select></div>
           <div className="field"><label className="label" htmlFor="value">Amount (% or ₹)</label><input id="value" name="value" required type="number" min="1" step="1" className="input" /></div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="field"><label className="label" htmlFor="maxUses">Total uses (blank = no limit)</label><input id="maxUses" name="maxUses" type="number" min="1" className="input" /></div>
           <div className="field"><label className="label" htmlFor="startsAt">Valid from (IST)</label><input id="startsAt" name="startsAt" type="date" className="input" /></div>
           <div className="field"><label className="label" htmlFor="endsAt">Valid through (IST)</label><input id="endsAt" name="endsAt" type="date" className="input" /></div>
@@ -61,8 +64,11 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
         <fieldset className="flex flex-wrap gap-4 text-sm"><legend className="label">Plans (none ticked = every plan)</legend>
           {plans.map((p) => <label key={p.key} className="flex items-center gap-2"><input type="checkbox" name="plans" value={p.key} />{p.name}</label>)}</fieldset>
         <p className="hint">One use per business. The discount comes off the plan price before GST. A coupon never takes the price below ₹1.</p>
-        <button className="btn-primary h-10 w-fit">Create coupon</button>
+        <button className="btn-primary h-11 w-full">Create coupon</button>
       </form>
+        </Drawer>
+      </PageHeader>
+      {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}
       <table className="w-full text-left text-sm">
         <thead className="text-xs text-gray-500 uppercase"><tr><th className="py-2">Code</th><th>Offer</th><th>Plans</th><th>Valid</th><th>Used</th><th>Discount given</th><th /></tr></thead>
         <tbody>{list.map((c) => {

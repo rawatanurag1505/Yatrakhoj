@@ -1,3 +1,4 @@
+import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
 import { requireSales } from "@/lib/admin";
 import { db } from "@/lib/db";
@@ -20,28 +21,32 @@ export default async function Renewals() {
   const name = new Map(execs.map((e) => [e.id, e.name ?? e.mobile]));
   return (
     <main className="space-y-6">
-      <div><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">Renewals due</h1>
-        <p className="text-sm text-gray-600">Paid plans ending in the next 60 days, and lapsed ones still in their 7-day grace period. {list.length} in all.</p></div>
+      <PageHeader title="Renewals due" sub={<>Paid plans ending in the next 60 days, and lapsed ones still in their 7-day grace period. {list.length} in all.</>}></PageHeader>
+      <dl className="flex flex-wrap gap-x-10 gap-y-3">
+        {([["Due in 7 days", list.filter((b) => { const d = b.planExpiresAt!.getTime() - now; return d >= 0 && d <= 7 * DAY; }).length], ["Lapsed, in grace", list.filter((b) => b.planExpiresAt!.getTime() < now).length], ...(u.isAdmin ? [["Without an owner", list.filter((b) => !b.createdById).length]] : [])] as [string, number][]).map(([k, n]) => (
+          <div key={k}><dt className="text-xs text-gray-500">{k}</dt><dd className={`font-mono text-2xl font-semibold ${n ? "text-orange-700" : "text-pine-900"}`}>{n}</dd></div>
+        ))}
+      </dl>
       {list.length ? (
-        <div className="overflow-x-auto rounded-[1.25rem] border border-gray-200/80 bg-white">
+        <div className="relative overflow-x-auto border-t-2 border-pine-900">
           <table className="w-full min-w-[720px] text-sm">
-            <thead className="text-left text-xs text-gray-500"><tr className="border-b border-gray-200"><th className="p-4 font-medium">Business</th><th className="p-4 font-medium">Plan</th><th className="p-4 font-medium">Ends</th><th className="p-4 font-medium">Owner</th><th className="p-4 font-medium">{u.isAdmin ? "Account owner" : ""}</th></tr></thead>
+            <thead className="text-left text-xs text-gray-500"><tr className="border-b border-gray-200"><th className="py-3 pr-4 font-medium">Business</th><th className="py-3 pr-4 font-medium">Plan</th><th className="py-3 pr-4 font-medium">Ends</th><th className="py-3 pr-4 font-medium">Owner</th><th className="py-3 pr-4 font-medium">{u.isAdmin ? "Account owner" : ""}</th></tr></thead>
             <tbody className="divide-y divide-gray-100">
               {list.map((b) => {
                 const days = Math.ceil((b.planExpiresAt!.getTime() - now) / DAY), link = `${SITE}/dashboard/${b.id}/billing`;
                 return (
                   <tr key={b.id}>
-                    <td className="p-4">{b.prospect ? <Link href={`/sales/p/${b.prospect.id}`} className="font-medium hover:underline">{b.name}</Link> : <b className="font-medium">{b.name}</b>}<span className="block text-xs text-gray-500">{b.destination.name}</span></td>
-                    <td className="p-4 capitalize">{b.plan}</td>
-                    <td className="p-4"><span className={days <= 7 ? "font-medium text-red-700" : ""}>{days < 0 ? `lapsed ${-days}d ago` : days === 0 ? "today" : `in ${days}d`}</span>
+                    <td className="py-3 pr-4">{b.prospect ? <Link href={`/sales/p/${b.prospect.id}`} className="font-medium hover:underline">{b.name}</Link> : <b className="font-medium">{b.name}</b>}<span className="block text-xs text-gray-500">{b.destination.name}</span></td>
+                    <td className="py-3 pr-4 capitalize">{b.plan}</td>
+                    <td className="py-3 pr-4"><span className={days <= 7 ? "font-medium text-red-700" : ""}>{days < 0 ? `lapsed ${-days}d ago` : days === 0 ? "today" : `in ${days}d`}</span>
                       <span className="block text-xs text-gray-500">{b.planExpiresAt!.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</span></td>
-                    <td className="p-4"><a href={`tel:${b.phone}`} className="font-mono text-xs text-pine-700 hover:underline">{b.ownerName} · {b.phone}</a>
-                      <a href={`https://wa.me/${b.whatsapp}?text=${encodeURIComponent(`Namaste ${b.ownerName}, your YatraKhoj ${b.plan} plan for ${b.name} ends soon. Renew here: ${link}`)}`} target="_blank" rel="noopener" className="block text-xs text-pine-700 underline">Send renewal link</a></td>
-                    <td className="p-4">{u.isAdmin && (
+                    <td className="py-3 pr-4"><a href={`tel:${b.phone}`} className="font-mono text-xs text-pine-700 hover:underline">{b.ownerName} · {b.phone}</a>
+                      <a href={`https://wa.me/${b.whatsapp}?text=${encodeURIComponent(`Namaste ${b.ownerName}, your YatraKhoj ${b.plan} plan for ${b.name} ends soon. Renew here: ${link}`)}`} target="_blank" rel="noopener" className="btn-ghost mt-1.5 h-8 px-3 text-xs">Send renewal link</a></td>
+                    <td className="py-3 pr-4">{u.isAdmin && (
                       <form action={assignAccount} className="flex gap-1"><input type="hidden" name="bid" value={b.id} />
-                        <select name="to" aria-label={`Account owner for ${b.name}`} defaultValue={b.createdById ?? ""} className="h-8 px-2 text-xs">
+                        <select name="to" aria-label={`Account owner for ${b.name}`} defaultValue={b.createdById ?? ""} className="h-9 px-2 text-xs">
                           {!b.createdById && <option value="">Unassigned</option>}{execs.map((e) => <option key={e.id} value={e.id}>{e.name ?? e.mobile}</option>)}</select>
-                        <button className="btn-ghost h-8 px-3 text-xs">Assign</button></form>
+                        <button className="btn-ghost h-9 px-3 text-xs">Assign</button></form>
                     )}{u.isAdmin && !b.createdById && <span className="text-xs text-red-700">needs an owner</span>}{u.isAdmin && b.createdById && !name.has(b.createdById) && <span className="text-xs text-gray-500">owner isn&apos;t in sales</span>}</td>
                   </tr>
                 );
@@ -49,7 +54,7 @@ export default async function Renewals() {
             </tbody>
           </table>
         </div>
-      ) : <p className="rounded-[1.5rem] border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">No renewals due in the next 60 days.</p>}
+      ) : <p className="border-y border-gray-200 py-10 text-sm text-gray-500">No renewals due in the next 60 days.</p>}
     </main>
   );
 }

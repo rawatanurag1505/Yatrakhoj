@@ -1,3 +1,5 @@
+import { Plus } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { addPhotos, makeCover as cover, mediaOf, movePhotoUp, removePhoto, setAlt } from "@/lib/media";
@@ -46,7 +48,18 @@ export default async function Photos({ id }: { id: number }) {
   const limit = (await planLimits(b.plan)).photos, me = await currentUser(), why = !!me?.isAdmin && b.ownerId !== me.id;
   return (
     <section id="photos" className="scroll-mt-24 space-y-4">
-      <h2 className="text-xl font-semibold tracking-tight">Photos ({b.photos.length}/{limit})</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">Photos ({b.photos.length}/{limit})</h2>
+        {b.photos.length < limit && <Drawer label="Add photos" primary icon={<Plus size={16} />}>
+          <form action={upload} className="space-y-4">
+          <input type="hidden" name="bid" value={id} />
+          <label className="block space-y-1 text-sm font-semibold text-gray-700"><span className="block">Choose photos</span><input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required /></label>
+          <label className="block space-y-1 text-sm font-semibold text-gray-700"><span className="block">Photo description (optional)</span><input name="alt" maxLength={150} placeholder="Describe the photos (optional, helps search and screen readers)" className="w-full rounded-2xl border border-gray-200/80 bg-white p-3 text-sm" /></label>
+          <p className="text-xs text-gray-500">JPG, PNG or WebP, up to 10 MB, at least 800 px wide. Location data is removed automatically.</p>
+          <button className="btn-primary h-11 w-full">Upload</button>
+        </form>
+        </Drawer>}
+      </div>
       <div className="grid grid-cols-3 gap-2">
         {b.photos.map((p, i) => (
           <div key={p.id} className="space-y-1">
@@ -63,15 +76,7 @@ export default async function Photos({ id }: { id: number }) {
           </div>
         ))}
       </div>
-      {b.photos.length < limit ? (
-        <form action={upload} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4">
-          <input type="hidden" name="bid" value={id} />
-          <label className="block space-y-1 text-sm font-semibold text-gray-700"><span className="block">Choose photos</span><input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required /></label>
-          <label className="block space-y-1 text-sm font-semibold text-gray-700"><span className="block">Photo description (optional)</span><input name="alt" maxLength={150} placeholder="Describe the photos (optional, helps search and screen readers)" className="w-full rounded-2xl border border-gray-200/80 bg-white p-3 text-sm" /></label>
-          <p className="text-xs text-gray-500">JPG, PNG or WebP, up to 10 MB, at least 800 px wide. Location data is removed automatically.</p>
-          <button className="btn-primary">Upload</button>
-        </form>
-      ) : <p className="text-sm">Photo limit reached for the {b.plan} plan. Upgrade to add more.</p>}
+      {b.photos.length >= limit && <p className="text-sm">Photo limit reached for the {b.plan} plan. Upgrade to add more.</p>}
     </section>
   );
 }

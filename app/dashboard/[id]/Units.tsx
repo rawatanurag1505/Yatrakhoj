@@ -1,3 +1,5 @@
+import { Plus } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { todayIst } from "@/lib/bookings";
@@ -31,7 +33,22 @@ export default async function Units({ b }: { b: { id: number; category: { groupN
   const stay = b.category.groupName === "Stay";
   return (
     <section id="units" className="scroll-mt-24 space-y-2">
-      <h2 className="text-xl font-semibold tracking-tight">{stay ? "Rooms and availability" : "Vehicles and availability"}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">{stay ? "Rooms and availability" : "Vehicles and availability"}</h2>
+        <Drawer label={stay ? "Add room" : "Add vehicle"} primary icon={<Plus size={16} />}>
+          <form action={add} className="grid grid-cols-2 gap-4"><input type="hidden" name="bid" value={b.id} />
+          <label className="grid content-start gap-1.5">Name<input name="name" required maxLength={60} placeholder={stay ? "Deluxe double" : "Innova"} className="input" /></label>
+          <label className="grid content-start gap-1.5">Guests<input name="capacity" type="number" min={1} max={50} defaultValue={2} required className="input" /></label>
+          <label className="grid content-start gap-1.5">How many<input name="quantity" type="number" min={1} max={500} defaultValue={1} required className="input" /></label>
+          <label className="grid content-start gap-1.5">Price ₹ {stay ? "per night" : "per day"}<input name="price" type="number" min={1} required className="input" /></label>
+          {stay && <>
+          <label className="grid content-start gap-1.5">Bed<input name="bed" maxLength={40} placeholder="1 king bed" className="input" /></label>
+          <label className="grid content-start gap-1.5">Size (sq ft)<input name="size" type="number" min={1} max={5000} className="input" /></label>
+          <label className="grid content-start gap-1.5">Features<input name="features" maxLength={100} placeholder="Mountain view, Balcony" className="input" /></label></>}
+          <button className="btn-primary col-span-2 h-11">Save</button>
+        </form>
+        </Drawer>
+      </div>
       <div className="space-y-4 rounded-[1.25rem] border border-gray-200/80 bg-white p-5 text-sm">
         <p className="hint">List what you rent out and close the dates you can&apos;t take guests. Online booking is coming; for now this keeps your details ready.</p>
         {units.map((u) => (
@@ -51,17 +68,6 @@ export default async function Units({ b }: { b: { id: number; category: { groupN
             ))}
           </div>
         ))}
-        <form action={add} className="flex flex-wrap items-end gap-2"><input type="hidden" name="bid" value={b.id} />
-          <label className="space-y-1">Name<input name="name" required maxLength={60} placeholder={stay ? "Deluxe double" : "Innova"} className="input h-10 w-44" /></label>
-          <label className="space-y-1">Guests<input name="capacity" type="number" min={1} max={50} defaultValue={2} required className="input h-10 w-20" /></label>
-          <label className="space-y-1">How many<input name="quantity" type="number" min={1} max={500} defaultValue={1} required className="input h-10 w-24" /></label>
-          <label className="space-y-1">Price ₹ {stay ? "per night" : "per day"}<input name="price" type="number" min={1} required className="input h-10 w-32" /></label>
-          {stay && <>
-          <label className="space-y-1">Bed<input name="bed" maxLength={40} placeholder="1 king bed" className="input h-10 w-36" /></label>
-          <label className="space-y-1">Size (sq ft)<input name="size" type="number" min={1} max={5000} className="input h-10 w-24" /></label>
-          <label className="space-y-1">Features<input name="features" maxLength={100} placeholder="Mountain view, Balcony" className="input h-10 w-52" /></label></>}
-          <button className="btn-primary h-10 px-4">Add</button>
-        </form>
       </div>
     </section>
   );

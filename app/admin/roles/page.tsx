@@ -1,3 +1,6 @@
+import { Plus } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
@@ -62,13 +65,15 @@ export default async function Roles({ searchParams }: { searchParams: Promise<{ 
   const places = await db.destination.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
   return (
     <main className="space-y-6">
-      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Admin roles</h1>
-        <p className="text-sm text-gray-600">A role opens only the admin areas you tick. Users, roles, the audit log and verification stay with super admins. Give someone a role from the Users page.</p></div>
-      {msg && <p role="status" className="notice">{msg}</p>}
-      <form action={create} className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-4 text-sm">
+      <PageHeader title="Admin roles" sub={<>A role opens only the admin areas you tick. Users, roles, the audit log and verification stay with super admins. Give someone a role from the Users page.</>}>
+        <Drawer label="Create role" title="New role" primary icon={<Plus size={16} />}>
+          <form action={create} className="space-y-4">
         <label className="label">New role<input name="name" required maxLength={40} placeholder="Content editor" className="input h-9 w-64" /></label>
         <Boxes on={[]} /><Places list={places} on={[]} /><button className="btn-primary h-9 px-4">Create role</button>
       </form>
+        </Drawer>
+      </PageHeader>
+      {msg && <p role="status" className="notice">{msg}</p>}
       <ul className="space-y-3">{roles.map((r) => (
         <li key={r.id} className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-4 text-sm">
           <form action={update} className="space-y-3"><input type="hidden" name="id" value={r.id} />

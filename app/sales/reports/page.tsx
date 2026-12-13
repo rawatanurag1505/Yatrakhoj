@@ -1,3 +1,4 @@
+import PageHeader from "@/components/PageHeader";
 import { requireSales } from "@/lib/admin";
 import { mine, STAGES } from "@/lib/crm";
 import { db } from "@/lib/db";
@@ -33,22 +34,23 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     rev.set(key, (rev.get(key) ?? 0) + p.totalPaise - p.refundedPaise);
   }
   const count = (s: string) => byStage.find((x) => x.stage === s)?._count ?? 0, top = Math.max(1, funnel[0][1]);
-  const box = "space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-5";
+  const box = "space-y-3 border-t-2 border-pine-900 pt-3";
   return (
     <main className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em]">Reports</h1><p className="text-sm text-gray-600">{u.isAdmin ? "Whole team." : "Your prospects and accounts."}</p></div>
-        <nav aria-label="Revenue period" className="flex rounded-full border border-gray-200 bg-white p-1 text-sm">
-          {[30, 90, 365].map((x) => <a key={x} href={`?d=${x}`} aria-current={x === d ? "page" : undefined} className={`rounded-full px-3 py-1 ${x === d ? "bg-ink text-white" : "text-gray-600"}`}>{x} days</a>)}
+      <PageHeader title="Reports" sub={u.isAdmin ? "Whole team." : "Your prospects and accounts."}>
+        <nav aria-label="Revenue period" className="flex rounded-xl bg-gray-100 p-1 text-sm">
+          {[30, 90, 365].map((x) => <a key={x} href={`?d=${x}`} aria-current={x === d ? "page" : undefined} className={`rounded-lg px-3 py-1.5 ${x === d ? "bg-white font-semibold text-pine-900 shadow-[0_1px_3px_rgba(18,59,93,0.14)]" : "text-gray-600"}`}>{x} days</a>)}
         </nav>
-      </div>
-      <div className="grid gap-5 md:grid-cols-2">
-        <section className={box}><h2 className="text-sm font-semibold">Pipeline now</h2>
-          <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">{STAGES.map(([k, l]) => <div key={k} className="rounded-xl bg-gray-50 p-3"><dt className="text-xs text-gray-500">{l}</dt><dd className="font-mono text-xl font-semibold">{count(k)}</dd></div>)}</dl>
-        </section>
-        <section className={box}><h2 className="text-sm font-semibold">Conversion funnel</h2><p className="text-xs text-gray-500">Prospects that got at least this far.</p>
+      </PageHeader>
+      <dl className="grid grid-cols-2 gap-x-8 gap-y-4 rounded-2xl bg-pine-900 p-6 text-white lg:grid-cols-[2fr_1fr_1fr_1fr]">
+        {([[`Collected, last ${d} days`, rupees([...rev.values()].reduce((t, v) => t + v, 0))], ["Prospects", funnel[0]?.[1] ?? 0], ["Paid", count("paid")], ["Renewals in 60 days", renewals]] as const).map(([k, v]) => (
+          <div key={k}><dt className="text-xs text-pine-200">{k}</dt><dd className="font-mono text-2xl font-semibold">{v}</dd></div>
+        ))}
+      </dl>
+      <div className="grid gap-x-10 gap-y-10 md:grid-cols-2">
+        <section className={box}><h2 className="text-sm font-semibold">Conversion funnel</h2><p className="text-xs text-gray-500">Prospects that got at least this far, with how many sit at each stage now.</p>
           <ul className="space-y-2 text-sm">{funnel.map(([l, n]) => (
-            <li key={l}><div className="flex justify-between"><span>{l}</span><span className="font-mono">{n} <span className="text-gray-500">({Math.round((n / top) * 100)}%)</span></span></div>
+            <li key={l}><div className="flex justify-between gap-3"><span>{l}</span><span className="font-mono">{n} <span className="text-gray-500">({Math.round((n / top) * 100)}%, {count(STAGES.find(([, label]) => label === l)?.[0] ?? "")} now)</span></span></div>
               <div className="mt-1 h-1.5 rounded-full bg-gray-100"><div className="h-full rounded-full bg-pine-600" style={{ width: `${(n / top) * 100}%` }} /></div></li>))}</ul>
         </section>
         <section className={box}><h2 className="text-sm font-semibold">Collected by executive, last {d} days</h2><p className="text-xs text-gray-500">Paid minus refunds, including GST, credited to each listing&apos;s account owner.</p>

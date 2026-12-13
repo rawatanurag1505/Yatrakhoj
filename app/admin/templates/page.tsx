@@ -1,3 +1,6 @@
+import { Plus } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { audit, reason, requireAdmin } from "@/lib/admin";
@@ -53,7 +56,7 @@ async function takeDown(fd: FormData) {
 function Fields({ t, cats }: { t?: Awaited<ReturnType<typeof db.template.findFirst>>; cats: { slug: string; name: string }[] }) {
   const f = "field", l = "label", i = "input h-10";
   return (
-    <form action={save} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form action={save} className={`grid gap-3 sm:grid-cols-2 ${t ? "lg:grid-cols-4" : ""}`}>
       <input type="hidden" name="id" value={t?.id ?? ""} />
       <div className={f}><label className={l}>Name<input name="name" required maxLength={60} defaultValue={t?.name} className={i} /></label></div>
       <div className={f}><label className={l}>Tag line<input name="eyebrow" required maxLength={30} defaultValue={t?.eyebrow} placeholder="DIWALI OFFER" className={i} /></label></div>
@@ -63,7 +66,7 @@ function Fields({ t, cats }: { t?: Awaited<ReturnType<typeof db.template.findFir
       <div className={f}><label className={l}>Colour<input name="accent" type="color" defaultValue={t?.accent ?? "#1f4e46"} className="h-10 w-full rounded-xl border border-gray-200 bg-white p-1" /></label></div>
       <div className="grid grid-cols-2 gap-2"><div className={f}><label className={l}>From<input name="startsAt" type="date" defaultValue={day(t?.startsAt ?? null)} className={i} /></label></div>
         <div className={f}><label className={l}>Until<input name="endsAt" type="date" defaultValue={day(t?.endsAt ?? null)} className={i} /></label></div></div>
-      <div className="sm:col-span-2 lg:col-span-4"><button className="btn-primary h-10">{t ? "Save changes" : "Create template"}</button></div>
+      <div className={`sm:col-span-2 ${t ? "lg:col-span-4" : ""}`}><button className="btn-primary h-10">{t ? "Save changes" : "Create template"}</button></div>
     </form>
   );
 }
@@ -78,9 +81,11 @@ export default async function Templates() {
   const now = new Date();
   return (
     <main className="space-y-10">
-      <section className="space-y-4"><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Creative templates</h1>
-        <p className="text-sm text-gray-600">Owners on the Business and Premium plans pick from enabled templates for their category. Dates limit a template to a season, such as a festival.</p>
-        <div className="rounded-[1.25rem] border border-gray-200/80 bg-white p-5"><h2 className="mb-3 text-sm font-semibold">New template</h2><Fields cats={cats} /></div>
+      <section className="space-y-4"><PageHeader title="Creative templates" sub={<>Owners on the Business and Premium plans pick from enabled templates for their category. Dates limit a template to a season, such as a festival.</>}>
+        <Drawer label="New template" primary icon={<Plus size={16} />}>
+          <Fields cats={cats} />
+        </Drawer>
+      </PageHeader>
         <ul className="divide-y divide-gray-200 rounded-[1.25rem] border border-gray-200/80 bg-white">
           {templates.map((t) => {
             const live = t.enabled && (!t.startsAt || t.startsAt <= now) && (!t.endsAt || t.endsAt >= now);

@@ -1,3 +1,6 @@
+import { Plus } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
@@ -94,22 +97,26 @@ export default async function Destinations({ searchParams }: { searchParams: Pro
   const [list, regions] = await Promise.all([db.destination.findMany({ orderBy: { name: "asc" }, include: { localities: { orderBy: { name: "asc" }, include: { _count: { select: { businesses: true } } } } } }), db.region.findMany({ orderBy: { name: "asc" } })]);
   return (
     <main className="space-y-8">
-      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Destinations</h1>
-        <p className="text-sm text-gray-600">Regions, localities and boundary outlines for destination maps. Draw one at geojson.io, or export an OpenStreetMap boundary, and paste the GeoJSON. OpenStreetMap data needs the credit “© OpenStreetMap contributors”.</p></div>
-      {msg && <p className="notice">{msg}</p>}
-      <form action={create} className="grid gap-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-4 text-sm sm:grid-cols-[1fr_120px_120px]">
-        <label className="label">New destination<input name="name" required maxLength={80} placeholder="Gaurikund" className="input h-9" /></label>
-        <label className="label">Latitude<input name="lat" required inputMode="decimal" placeholder="30.65" className="input h-9" /></label>
-        <label className="label">Longitude<input name="lng" required inputMode="decimal" placeholder="79.02" className="input h-9" /></label>
-        <label className="label sm:col-span-3">Overview<textarea name="overview" required rows={2} maxLength={1500} className="w-full px-3 py-2" /></label>
-        <div className="sm:col-span-3"><button className="btn-primary h-9 px-4">Add destination</button></div>
-      </form>
-      <form action={addRegion} className="flex flex-wrap items-end gap-2 rounded-[1.25rem] border border-gray-200/80 bg-white p-4">
+      <PageHeader title="Destinations" sub={<>Regions, localities and boundary outlines for destination maps. Draw one at geojson.io, or export an OpenStreetMap boundary, and paste the GeoJSON. OpenStreetMap data needs the credit “© OpenStreetMap contributors”.</>}>
+        <Drawer label="Add region" icon={<Plus size={16} />}>
+          <form action={addRegion} className="space-y-4">
         <label className="label">New region<input name="name" required maxLength={80} placeholder="Kedarnath valley" className="input h-9" /></label>
         <label className="label">In Hindi (optional)<input name="nameHi" maxLength={80} className="input h-9" /></label>
         <button className="btn-primary h-9 px-4">Add region</button>
         <p className="hint w-full">Regions: {regions.map((r) => r.name).join(", ") || "none yet"}. A travel alert can target a whole region.</p>
       </form>
+        </Drawer>
+        <Drawer label="Add destination" primary icon={<Plus size={16} />}>
+          <form action={create} className="grid gap-4 sm:grid-cols-2">
+        <label className="label">New destination<input name="name" required maxLength={80} placeholder="Gaurikund" className="input h-9" /></label>
+        <label className="label">Latitude<input name="lat" required inputMode="decimal" placeholder="30.65" className="input h-9" /></label>
+        <label className="label">Longitude<input name="lng" required inputMode="decimal" placeholder="79.02" className="input h-9" /></label>
+        <label className="label sm:col-span-2">Overview<textarea name="overview" required rows={2} maxLength={1500} className="w-full px-3 py-2" /></label>
+        <div className="sm:col-span-2"><button className="btn-primary h-9 px-4">Add destination</button></div>
+      </form>
+        </Drawer>
+      </PageHeader>
+      {msg && <p className="notice">{msg}</p>}
       <ul className="space-y-4">{list.map((d) => (
         <li key={d.id} className="grid gap-4 rounded-[1.25rem] border border-gray-200/80 bg-white p-5 md:grid-cols-[260px_1fr]">
           <div className="aspect-[16/10] overflow-hidden rounded-xl border border-gray-200">

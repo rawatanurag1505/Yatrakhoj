@@ -1,3 +1,6 @@
+import { Plus, UploadSimple } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -103,16 +106,21 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
   const i = "h-9 px-3 text-sm";
   return (
     <main className="space-y-3">
-      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Businesses</h1>
+      <PageHeader title="Businesses">
+        {!scope && <>
+          <Drawer label="Import" title="Import listings" icon={<UploadSimple size={16} />}>
+          <p className="mb-4 text-gray-600">Upload a CSV with the columns: name, owner, mobile, category, destination, address, description (optional).</p>
+          <form action={importCsv} className="space-y-4"><input type="file" name="file" aria-label="CSV file" accept=".csv,text/csv" required /><button className="btn-primary h-11 w-full">Import</button></form>
+        </Drawer>
+          <Link href="/sales/listings" className="btn-primary h-10 px-4"><Plus size={16} />Add listing</Link>
+        </>}
+      </PageHeader>
       <form className="flex flex-wrap gap-2">
         <input name="q" defaultValue={q} aria-label="Name or mobile" placeholder="Name or mobile" className={`${i} flex-1`} />
         <select name="status" defaultValue={status ?? ""} aria-label="Status" className={i}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
         <button className="btn h-9 bg-gray-900 px-4 text-white">Filter</button>
       </form>
       {sp.msg && <p role="status" className="notice">{sp.msg}</p>}
-      {!scope && <details className="rounded-2xl border border-gray-200/80 bg-white p-4 text-sm"><summary className="cursor-pointer font-bold">Add listings</summary>
-        <p className="my-2 text-gray-600">One at a time from <Link href="/sales/listings" className="underline">assisted registration</Link>, or upload a CSV with the columns: name, owner, mobile, category, destination, address, description (optional).</p>
-        <form action={importCsv} className="flex flex-wrap items-center gap-2"><input type="file" name="file" aria-label="CSV file" accept=".csv,text/csv" required /><button className="btn h-9 bg-gray-800 px-4 text-white">Import</button></form></details>}
       <p className="text-sm text-gray-600">{list.length} shown</p>
       {list.map((b) => (
         <div key={b.id} className="space-y-2 rounded-2xl border border-gray-200/80 bg-white p-4">

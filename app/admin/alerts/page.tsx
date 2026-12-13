@@ -1,3 +1,6 @@
+import { Plus } from "@phosphor-icons/react/dist/ssr";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { KINDS, sourceOk } from "@/lib/alerts";
@@ -46,21 +49,23 @@ export default async function Alerts({ searchParams }: { searchParams: Promise<{
   const where = (id: number | null) => dests.find((d) => d.id === id)?.name ?? "All destinations";
   return (
     <main className="space-y-8">
-      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Travel alerts</h1>
-        <p className="text-sm text-gray-600">Shown as a banner on the destination&apos;s pages and its listings between the two times. Alerts for all destinations also show on the home page.</p></div>
-      {msg && <p className="notice">{msg}</p>}
-
-      <form action={create} className="grid gap-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-5 sm:grid-cols-2 lg:grid-cols-3">
+      <PageHeader title="Travel alerts" sub={<>Shown as a banner on the destination&apos;s pages and its listings between the two times. Alerts for all destinations also show on the home page.</>}>
+        <Drawer label="Add alert" title="New travel alert" primary icon={<Plus size={16} />}>
+          <form action={create} className="grid gap-4 sm:grid-cols-2">
         <label className="label">Type<select name="kind" className="input h-10">{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="label">Where<select name="where" className="input h-10"><option value="">All destinations</option>
           {!!regions.length && <optgroup label="Region">{regions.map((r) => <option key={r.id} value={`r:${r.id}`}>{r.name} (all its destinations)</option>)}</optgroup>}
           <optgroup label="Destination">{dests.map((d) => <option key={d.id} value={`d:${d.id}`}>{d.name}</option>)}</optgroup></select></label>
         <label className="label">Source link<input name="sourceUrl" type="url" required placeholder="https://" className="input h-10" /></label>
-        <label className="label sm:col-span-2 lg:col-span-3">Alert<input name="title" required maxLength={200} placeholder="Gaurikund road closed near Sonprayag after landslide" className="input h-10" /></label>
-        <label className="label sm:col-span-2 lg:col-span-3">Alert in Hindi (optional)<input name="titleHi" maxLength={200} className="input h-10" /></label>
+        <label className="label sm:col-span-2">Alert<input name="title" required maxLength={200} placeholder="Gaurikund road closed near Sonprayag after landslide" className="input h-10" /></label>
+        <label className="label sm:col-span-2">Alert in Hindi (optional)<input name="titleHi" maxLength={200} className="input h-10" /></label>
         <div className="grid grid-cols-2 gap-2 sm:col-span-2"><label className="label">From (IST)<input name="startsAt" type="datetime-local" required className="input h-10" /></label><label className="label">Until (IST)<input name="endsAt" type="datetime-local" required className="input h-10" /></label></div>
-        <button className="btn-primary h-10 self-end">Save alert</button>
+        <button className="btn-primary h-11 sm:col-span-2">Save alert</button>
       </form>
+        </Drawer>
+      </PageHeader>
+      {msg && <p className="notice">{msg}</p>}
+
 
       <div className="overflow-x-auto rounded-[1.25rem] border border-gray-200/80 bg-white">
         <table className="w-full min-w-[760px] text-sm">

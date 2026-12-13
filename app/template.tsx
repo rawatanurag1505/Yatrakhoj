@@ -7,6 +7,8 @@ import { unreadCount } from "@/lib/inbox";
 import { photoUrl } from "@/lib/photos";
 import { currentUser } from "@/lib/session";
 import Logo from "@/components/Logo";
+import NavLink from "@/components/NavLink";
+import { localize } from "@/lib/langurl";
 import HeaderSearch from "@/components/HeaderSearch";
 import SearchBar from "@/components/SearchBar";
 import LangSwitch from "@/components/LangSwitch";
@@ -27,34 +29,39 @@ const NAV: [string, string][] = [["/#destinations", "Destinations"], ["/search?q
 async function Header({ lang }: { lang: Lang }) {
   const u = await currentUser(), T = (s: string) => tr(lang, s), unread = u ? await unreadCount(u.id) : 0;
   const nav = (await hasGuides(lang)) ? NAV : NAV.filter(([h]) => h !== "/blog");
-  const link = "rounded-lg px-3 py-2 font-semibold whitespace-nowrap text-gray-700 hover:text-orange-600";
+  const link = "rounded-lg px-3 py-2 font-medium whitespace-nowrap text-gray-600 hover:bg-gray-100 hover:text-pine-900 aria-[current=page]:font-semibold aria-[current=page]:text-pine-900";
+  const tab = "rounded-lg px-3 py-1.5 font-medium whitespace-nowrap text-gray-600 hover:text-pine-900 aria-[current=page]:bg-white aria-[current=page]:font-semibold aria-[current=page]:text-pine-900 aria-[current=page]:shadow-[0_1px_3px_rgba(18,59,93,0.14)]";
+  const work: [string, string][] = u ? [["/dashboard", "My businesses"], ...(u.isSales || u.isAdmin ? [["/sales", "Sales"] as [string, string]] : []), ...(u.isAdmin || u.adminRole ? [["/admin", "Admin"] as [string, string]] : [])] : [];
+  const initials = u?.name ? u.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : u?.mobile.slice(-2);
   return (
-    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur-xl print:hidden">
-      <div className="bg-navy py-2 text-xs text-pine-100 max-sm:hidden">
+    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/90 backdrop-blur-xl print:hidden">
+      {!u && <div className="bg-navy py-2 text-xs text-pine-100 max-sm:hidden">
         <div className="shell flex justify-between gap-4"><span>{T("Local stays, taxis, treks and guides across the Garhwal Himalayas")}</span><span>{T("Made for curious travellers · Built for local businesses")}</span></div>
-      </div>
-      <div className="shell flex h-[72px] items-center gap-4">
+      </div>}
+      <div className="shell flex h-16 items-center gap-4">
         <Logo />
-        <nav className="ml-auto hidden items-center gap-3 text-sm lg:flex" aria-label="Main">
-          {nav.map(([h, l]) => <Link key={h} href={h} className={link}>{T(l)}</Link>)}
+        {/* signed in, the workspace switch needs the room, so the public links wait for a wider screen */}
+        <nav className={`hidden items-center gap-1 border-l border-gray-200 pl-4 text-sm ${u ? "xl:flex" : "lg:flex"}`} aria-label="Main">
+          {nav.map(([h, l]) => <NavLink key={h} href={localize(lang, h)} className={link}>{T(l)}</NavLink>)}
         </nav>
-        <div className="ml-auto flex items-center gap-1.5 text-sm lg:ml-0">
+        <div className="ml-auto flex items-center gap-1.5 text-sm">
           <LangSwitch lang={lang} className={`${link} max-sm:px-2`} />
           {u ? <>
-            <Link href="/dashboard" className={`${link} hidden sm:block`}>{T("My businesses")}</Link>
-            {(u.isSales || u.isAdmin) && <Link href="/sales" className={`${link} hidden sm:block`}>{T("Sales")}</Link>}
-            {(u.isAdmin || u.adminRole) && <Link href="/admin" className={`${link} hidden sm:block`}>{T("Admin")}</Link>}
-            <Link href="/notifications" aria-label={`${T("Notifications")}: ${unread} unread`} className="relative grid size-10 place-items-center rounded-xl border border-gray-300 text-pine-800 hover:border-pine-800">
-              <Bell size={18} />{unread > 0 && <span className="absolute -top-1.5 -right-1.5 rounded-full bg-orange-500 px-1.5 text-[10px] font-extrabold text-pine-900">{unread > 9 ? "9+" : unread}</span>}
+            <nav aria-label="Workspace" className="hidden items-center gap-0.5 rounded-xl bg-gray-100 p-1 sm:flex">
+              {work.map(([h, l]) => <NavLink key={h} href={h} className={tab}>{T(l)}</NavLink>)}
+            </nav>
+            <Link href="/notifications" aria-label={`${T("Notifications")}: ${unread} unread`} className="relative grid size-10 place-items-center rounded-xl text-pine-800 hover:bg-gray-100">
+              <Bell size={20} />{unread > 0 && <span className="absolute top-0.5 right-0.5 rounded-full bg-orange-500 px-1.5 text-[10px] font-extrabold text-pine-900">{unread > 9 ? "9+" : unread}</span>}
             </Link>
             <details className="relative [&[open]>summary_svg]:rotate-180">
-              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-gray-300 bg-white py-1 pr-3 pl-1 hover:border-pine-800 [&::-webkit-details-marker]:hidden">
-                <span className="grid size-7 place-items-center overflow-hidden rounded-lg bg-pine-100 font-mono text-[11px] font-semibold text-pine-800">{u.photo ? <img src={photoUrl(u.photo, true)} alt="" className="size-full object-cover" /> : u.name ? u.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : u.mobile.slice(-2)}</span>
-                <span className="hidden font-mono text-xs text-gray-600 sm:inline">{u.mobile.slice(0, 5)} {u.mobile.slice(5)}</span>
+              <summary aria-label={T("My account")} className="flex cursor-pointer list-none items-center gap-2 rounded-xl py-1 pr-2 pl-1 hover:bg-gray-100 [&::-webkit-details-marker]:hidden">
+                <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-pine-800 text-[11px] font-semibold text-white">{u.photo ? <img src={photoUrl(u.photo, true)} alt="" className="size-full object-cover" /> : initials}</span>
+                {u.name && <span className="hidden max-w-24 truncate font-semibold text-pine-900 md:inline">{u.name.split(/\s+/)[0]}</span>}
                 <CaretDown size={12} className="text-gray-500 transition-transform" />
               </summary>
               <div className="panel absolute right-0 mt-2 w-56 overflow-hidden p-1.5 text-sm">
-                {[["/dashboard", "My businesses"], ...(u.isSales || u.isAdmin ? [["/sales", "Sales"]] : []), ...(u.isAdmin || u.adminRole ? [["/admin", "Admin"]] : [])].map(([h, l]) => (
+                <p className="mb-1 border-b border-gray-200 px-3 pt-1 pb-2"><span className="block truncate font-semibold text-pine-900">{u.name}</span><span className="font-mono text-xs text-gray-500">{u.mobile}</span></p>
+                {work.map(([h, l]) => (
                   <Link key={h} href={h} className="block rounded-lg px-3 py-2 hover:bg-gray-100 sm:hidden">{l}</Link>
                 ))}
                 <Link href="/account" className="block rounded-lg px-3 py-2 hover:bg-gray-100">{T("My account")}</Link>
@@ -71,7 +78,7 @@ async function Header({ lang }: { lang: Lang }) {
             <Link href="/login?mode=signup" className="text-sm font-bold text-pine-800 max-lg:hidden">{T("Sign up")}</Link></>
             <Link href="/register" className="btn-primary h-10 px-4 max-sm:px-3 max-sm:text-xs">{T("List your business")}</Link>
           </>}
-          <details className="lg:hidden">
+          <details className={u ? "xl:hidden" : "lg:hidden"}>
             <summary className="grid size-10 cursor-pointer list-none place-items-center rounded-xl border border-gray-300 [&::-webkit-details-marker]:hidden" aria-label="Menu"><List size={20} /></summary>
             <nav className="absolute inset-x-0 top-full grid border-b border-gray-200 bg-white px-5 pb-3 shadow-lg" aria-label="Mobile">
               {nav.map(([h, l]) => <Link key={h} href={h} className="border-b border-gray-200 py-3 text-sm font-bold text-pine-800 last:border-0">{T(l)}</Link>)}
