@@ -1,4 +1,3 @@
-import { SlidersHorizontal } from "@phosphor-icons/react/dist/ssr";
 import Section from "@/components/Section";
 import Drawer from "@/components/Drawer";
 import PageHeader from "@/components/PageHeader";
@@ -6,6 +5,7 @@ import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { benchmarkConfig, DEFAULTS, FLOOR_PEERS } from "@/lib/benchmarks";
 import { db } from "@/lib/db";
+import Act from "../Act";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Benchmarks" };
 
@@ -36,23 +36,31 @@ export default async function Benchmarks({ searchParams }: { searchParams: Promi
     { id: "minBase", label: "Traffic each needs", hint: "Views or impressions behind a rate.", value: cfg.minBase, def: DEFAULTS.minBase, unit: "", input: { min: 1, max: 10000 } },
     { id: "bandPct", label: "“In line” band (%)", hint: "Within this of the median counts as in line.", value: cfg.band * 100, def: DEFAULTS.band * 100, unit: "%", input: { min: 0, max: 50, step: "any" } },
   ];
+  // one row is edited or reset at a time, but `save` takes all three, so the other two are sent unchanged
+  const current = Object.fromEntries(rows.map((r) => [r.id, r.value]));
   return (
     <div className="space-y-6">
-      <PageHeader title="Benchmark thresholds" sub={<>Control when an owner sees how they compare with similar listings. Higher numbers mean fewer comparisons but harder to trace to any one business; peers can never go below {FLOOR_PEERS}.</>}>
-        <Drawer label="Change thresholds" primary icon={<SlidersHorizontal size={16} />}>
-          <form action={save} className="space-y-4">
-            {rows.map((r) => <label key={r.id} className="label">{r.label}<input name={r.id} type="number" {...r.input} defaultValue={r.value} required className="input" /></label>)}
-            <label className="label">Reason for the change<input name="reason" required maxLength={300} className="input" /></label>
-            <button className="btn-primary h-11 w-full">Save thresholds</button>
-          </form>
-        </Drawer>
-      </PageHeader>
+      <PageHeader title="Benchmark thresholds" sub={<>Control when an owner sees how they compare with similar listings. Higher numbers mean fewer comparisons but harder to trace to any one business; peers can never go below {FLOOR_PEERS}.</>} />
       {msg && <p role="status" className="notice">{msg}</p>}
-      <Section title="In use now">
+      <Section title="In use now" sub="Removing your own value puts the default back. A threshold itself can't be deleted: every comparison needs one.">
         {rows.map((r) => (
-          <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-4">
+          <div key={r.id} className="grid items-start gap-x-6 gap-y-3 py-4 md:grid-cols-[minmax(0,1fr)_8rem_20rem]">
             <div><p className="font-semibold text-gray-900">{r.label}</p><p className="text-gray-600">{r.hint}</p></div>
-            <p className="text-right"><span className="font-mono text-2xl font-semibold text-pine-900">{r.value}{r.unit}</span><span className="block text-xs text-gray-500">Default {r.def}{r.unit}</span></p>
+            <p className="md:text-right"><span className="font-mono text-2xl font-semibold text-pine-900">{r.value}{r.unit}</span><span className="block text-xs text-gray-500">{r.value === r.def ? "Default" : `Default ${r.def}${r.unit}`}</span></p>
+            <div className="flex flex-wrap items-start gap-2 md:justify-end">
+              <Drawer label="Edit" title={r.label} ariaLabel={`Edit ${r.label}`}>
+                <form action={save} className="space-y-4">
+                  {rows.filter((o) => o.id !== r.id).map((o) => <input key={o.id} type="hidden" name={o.id} value={o.value} />)}
+                  <label className="label">{r.label}<input name={r.id} type="number" {...r.input} defaultValue={r.value} required className="input" /></label>
+                  <p className="hint">{r.hint} Default {r.def}{r.unit}.</p>
+                  <label className="label">Reason for the change<input name="reason" required maxLength={300} className="input" /></label>
+                  <button className="btn-primary h-11 w-full">Save</button>
+                </form>
+              </Drawer>
+              {r.value === r.def
+                ? <button type="button" disabled title="Already the default" className="btn h-10 cursor-not-allowed border border-gray-200 px-3.5 text-sm text-gray-400">Remove</button>
+                : <Act action={save} fields={{ ...current, [r.id]: r.def }} ask="Reason to remove" tone="danger">Remove</Act>}
+            </div>
           </div>
         ))}
       </Section>

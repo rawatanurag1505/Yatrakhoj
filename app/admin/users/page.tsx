@@ -1,3 +1,4 @@
+import { Briefcase, Prohibit, SealCheck } from "@phosphor-icons/react/dist/ssr";
 import Section from "@/components/Section";
 import Drawer from "@/components/Drawer";
 import PageHeader from "@/components/PageHeader";
@@ -6,7 +7,6 @@ import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { assignRole } from "@/lib/roles";
-import Act from "../Act";
 export const dynamic = "force-dynamic";
 
 // ADM-05: blocking ends every session at once; currentUser() also refuses blocked users, so nothing else needs a check
@@ -65,6 +65,26 @@ async function saveBlocklist(fd: FormData) {
   revalidatePath("/admin/users");
 }
 
+// one permission: what it allows, whether it is on, and the reason box that changes it (the reason goes to the audit log)
+function Access({ icon, title, hint, on, verb, action, fields, danger }: {
+  icon: React.ReactNode; title: string; hint: string; on: boolean; verb: string; action: (fd: FormData) => Promise<void>; fields: Record<string, number>; danger?: boolean;
+}) {
+  return (
+    <details className="group">
+      <summary className="grid cursor-pointer list-none grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
+        <span className={`grid size-9 place-items-center rounded-lg ${on ? (danger ? "bg-red-50 text-red-700" : "bg-pine-800 text-white") : "bg-gray-100 text-gray-500"}`}>{icon}</span>
+        <span><span className="block font-semibold text-gray-900">{title}{on && <span className={`ml-2 text-xs font-medium ${danger ? "text-red-700" : "text-pine-700"}`}>On</span>}</span><span className="block text-xs text-gray-500">{hint}</span></span>
+        <span className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition active:scale-[0.98] group-open:bg-gray-100 ${danger && !on ? "border-red-200 text-red-700 hover:bg-red-50" : "border-gray-200 text-pine-900 hover:bg-gray-50"}`}>{verb}</span>
+      </summary>
+      <form action={action} className="space-y-2 pb-4 sm:pl-12">
+        {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        <label className="label">Reason<input name="reason" required maxLength={300} className="input" /></label>
+        <button className={`btn h-10 w-full text-sm text-white ${danger && !on ? "bg-red-700 hover:bg-red-800" : "bg-pine-800 hover:bg-pine-900"}`}>{danger ? `Confirm ${verb.toLowerCase()}` : `${verb} ${title.toLowerCase()} access`}</button>
+      </form>
+    </details>
+  );
+}
+
 export default async function Users({ searchParams }: { searchParams: Promise<{ q?: string; role?: string; msg?: string }> }) {
   await requireAdmin("super");
   const sp = await searchParams, q = (sp.q ?? "").trim();
@@ -115,18 +135,12 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                       <label className="label">Admin password (only if they have none)<input name="password" type="password" autoComplete="new-password" minLength={10} className="input" /></label>
                       <label className="label">Reason for the change<input name="reason" required maxLength={300} className="input" /></label>
                       <button className="btn-primary h-11 w-full">Set role</button></form>
-                    <div className="space-y-3 border-t-2 border-pine-900 pt-3">
+                    <div className="border-t-2 border-pine-900 pt-3">
                       <h3 className="font-bold text-pine-900">Access</h3>
-                      <div className="flex flex-col items-start gap-2">
-                        {u.isSales
-                          ? <Act action={setSales} fields={{ id: u.id, sales: 0 }} ask="Reason to remove sales">Remove sales</Act>
-                          : <Act action={setSales} fields={{ id: u.id, sales: 1 }} ask="Reason to make sales" tone="go">Make sales</Act>}
-                        {u.isVerifier
-                          ? <Act action={setVerifier} fields={{ id: u.id, on: 0 }} ask="Reason to remove verifier">Remove verifier</Act>
-                          : <Act action={setVerifier} fields={{ id: u.id, on: 1 }} ask="Reason to make verifier" tone="go">Make verifier</Act>}
-                        {u.blocked
-                          ? <Act action={setBlocked} fields={{ id: u.id, blocked: 0 }} ask="Reason to unblock" tone="go">Unblock</Act>
-                          : <Act action={setBlocked} fields={{ id: u.id, blocked: 1 }} ask="Reason to block" tone="danger">Block</Act>}
+                      <div className="divide-y divide-gray-200">
+                        <Access key={`sales-${u.isSales}`} icon={<Briefcase size={18} />} title="Sales" hint="Works the sales pipeline and prospects." on={u.isSales} verb={u.isSales ? "Remove" : "Grant"} action={setSales} fields={{ id: u.id, sales: u.isSales ? 0 : 1 }} />
+                        <Access key={`verifier-${u.isVerifier}`} icon={<SealCheck size={18} />} title="Verifier" hint="Checks uploaded business documents." on={u.isVerifier} verb={u.isVerifier ? "Remove" : "Grant"} action={setVerifier} fields={{ id: u.id, on: u.isVerifier ? 0 : 1 }} />
+                        <Access key={`blocked-${u.blocked}`} danger icon={<Prohibit size={18} />} title="Block" hint={u.blocked ? "Cannot log in." : "Signs them out everywhere and stops them logging in."} on={u.blocked} verb={u.blocked ? "Unblock" : "Block"} action={setBlocked} fields={{ id: u.id, blocked: u.blocked ? 0 : 1 }} />
                       </div>
                     </div>
                   </div>

@@ -107,6 +107,8 @@
 @utility chip { @apply inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3.5 py-1.5 text-sm text-gray-700 hover:border-pine-600 hover:text-pine-800; }
 @utility notice { @apply rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900; }
 @utility shell { @apply mx-auto w-full max-w-7xl px-4 md:px-8; }
+/* admin and sales are working screens: they use the whole window, and the header and footer follow so edges line up */
+body:has([data-workspace]) .shell { max-width: none; }
 
 /* Motion: transform/opacity only, cascaded with --i, all off for reduced-motion users */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

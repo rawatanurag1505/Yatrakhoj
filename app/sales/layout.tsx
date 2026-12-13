@@ -9,7 +9,7 @@ export default async function SalesLayout({ children }: { children: React.ReactN
   const nav = [["Pipeline", "/sales", Kanban], ["Renewals", "/sales/renewals", ArrowsClockwise], ["Assisted listings", "/sales/listings", Storefront], ["Promotions", "/sales/promotions", Megaphone], ["Reports", "/sales/reports", ChartBar]] as const;
   // same frame as the admin workspace: a quiet rail, one scrolling row on a phone
   return (
-    <div className="shell grid gap-6 py-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10 lg:py-8">
+    <div data-workspace className="shell grid gap-6 py-6 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-8 lg:py-8">
       <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
         <nav aria-label="Sales" className="flex gap-1 overflow-x-auto border-b border-gray-200 pb-2 text-sm lg:block lg:space-y-0.5 lg:border-r lg:border-b-0 lg:pr-4 lg:pb-0">
           <p className="hidden px-3 pb-1 text-xs font-semibold text-gray-500 lg:block">Sales CRM</p>
