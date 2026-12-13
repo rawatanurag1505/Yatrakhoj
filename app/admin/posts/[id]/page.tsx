@@ -18,7 +18,7 @@ export default async function Editor({ params, searchParams }: { params: Promise
   if (id !== "new" && !p) notFound();
   const hi = p?.lang === "hi";
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">{p ? (hi ? "Edit Hindi post" : "Edit post") : "New post"}</h1>
         {p && p.status === "published" && <Link href={`/blog/${p.slug}`} className="text-sm underline">View live</Link>}

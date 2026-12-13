@@ -99,7 +99,7 @@ export default async function Promote({ params, searchParams }: { params: Promis
     </div>
   );
   if (!canPromote(b.plan, user.isAdmin)) return (
-    <div className="max-w-3xl space-y-6 py-10">{head("Promote my business", "Ready-to-post creatives with your logo, offer and WhatsApp button.")}
+    <div className="space-y-6 py-10">{head("Promote my business", "Ready-to-post creatives with your logo, offer and WhatsApp button.")}
       <p className="flex items-center gap-2 rounded-[1.25rem] border border-dashed border-gray-300 p-5 text-sm text-gray-600"><LockSimple size={18} />Available on the Business and Premium plans. <Link href={`/dashboard/${b.id}/billing`} className="font-medium text-pine-700 underline">Upgrade</Link></p>
     </div>
   );
@@ -114,10 +114,10 @@ export default async function Promote({ params, searchParams }: { params: Promis
       db.campaign.findMany({ where: { businessId: b.id, templateId: { not: null } }, orderBy: { createdAt: "desc" }, take: 24 }),
     ]);
     return (
-      <div className="max-w-5xl space-y-10 py-10">
+      <div className="space-y-10 py-10">
         {head("Promote my business", `Pick a template, add your offer and download a post for Instagram, Facebook or WhatsApp. ${usage}.`)}
         <section className="space-y-4"><h2 className="text-xl font-semibold tracking-tight">1. Choose a template</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))]">
             {templates.map((t) => (
               <form key={t.id} action={start}><input type="hidden" name="bid" value={b.id} /><input type="hidden" name="tid" value={t.id} />
                 <button className="lift group flex h-full w-full flex-col items-start gap-3 overflow-hidden rounded-[1.25rem] border border-gray-200/80 bg-white p-5 text-left">
@@ -153,7 +153,7 @@ export default async function Promote({ params, searchParams }: { params: Promis
 
   // Step 2-4: photo, offer, CTA with a live preview (PROMO-04, PROMO-07)
   if (c.status === "draft") return (
-    <div className="max-w-6xl space-y-8 py-10">
+    <div className="space-y-8 py-10">
       {head(c.template!.name, `Fill in your offer, check the preview, then generate. ${usage}.`)}
       <div className="grid gap-8 lg:grid-cols-[1fr_440px]">
         <form action={save} className="space-y-6">
@@ -207,7 +207,7 @@ export default async function Promote({ params, searchParams }: { params: Promis
   const url = `${SITE}/go/${c.code}`, cap = caption(b, i, url);
   const accounts = c.status === "active" ? await db.socialAccount.findMany({ where: { businessId: b.id, platform: { not: "youtube" } } }) : [];
   return (
-    <div className="max-w-6xl space-y-8 py-10">
+    <div className="space-y-8 py-10">
       {head(c.name, c.status === "removed" ? "This creative was taken down by YatraKhoj and can't be downloaded." : "Download a size, copy the caption, and post it. Every tap on the link shows up under Campaign links on your dashboard.")}
       {c.status !== "removed" && <>
         <div className="grid gap-5 md:grid-cols-[1fr_0.56fr_1fr] md:items-start">

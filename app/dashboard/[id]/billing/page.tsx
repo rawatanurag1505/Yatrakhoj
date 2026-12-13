@@ -35,7 +35,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
   const daysLeft = exp ? Math.ceil((exp.getTime() - now) / 86400_000) : 0;
 
   return (
-    <div className="max-w-5xl space-y-10 py-10">
+    <div className="space-y-10 py-10">
       <div className="space-y-3">
         <Link href={`/dashboard/${b.id}`} className="text-sm text-gray-500 hover:text-ink">← {b.name}</Link>
         <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.035em] md:text-4xl">Plan & billing</h1>
@@ -76,7 +76,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
           <div className="flex gap-2"><input id="coupon" name="coupon" defaultValue={code} maxLength={30} className="input font-mono uppercase" /><button className="btn h-10 border border-gray-300 bg-white px-4">Apply</button></div>
           {code && (good && couponRow ? <p className="hint text-pine-700">{code} applied: {describe(couponRow)}.</p> : <p role="alert" className="hint text-red-600">{bad && "error" in bad ? bad.error : "That code isn't valid."}</p>)}</form>
         {!razorpayReady() && <p className="notice">Online payment isn&apos;t switched on yet. Our team can take payment offline and activate your plan.</p>}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))]">
           {plans.filter((p) => p.pricePaise > 0).map((p) => {
             const q = quote(b, p, current);
             const a = applied.get(p.key), cdisc = a && "couponId" in a ? a.discountPaise : 0, disc = cdisc || (refDisc.get(p.key) ?? 0), net = "error" in q ? 0 : q.amountPaise - disc;

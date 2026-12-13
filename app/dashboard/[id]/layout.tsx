@@ -9,7 +9,7 @@ import DashNav from "./DashNav";
 export default async function DashLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const id = Number((await params).id), user = await requireUser(`/dashboard/${Number((await params).id)}`);
   const b = Number.isInteger(id) ? await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") } }) : null;
-  if (!b) return <main className="shell max-w-5xl py-10">{children}</main>;
+  if (!b) return <main data-workspace className="shell py-10">{children}</main>;
   const can = await permsFor(user, b);
   const [mine, newLeads] = await Promise.all([
     db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -25,7 +25,7 @@ export default async function DashLayout({ children, params }: { children: React
     { label: "Help", href: "/help", external: true },
   ];
   return (
-    <main className="shell max-w-7xl space-y-6 py-8">
+    <main data-workspace className="shell space-y-6 py-8">
       <div className="flex flex-wrap items-center gap-3">
         <details className="relative [&[open]>summary_svg]:rotate-180">
           <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 hover:border-pine-800 [&::-webkit-details-marker]:hidden">

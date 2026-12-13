@@ -38,7 +38,7 @@ export default async function Sales({ searchParams }: { searchParams: Promise<{ 
   const { msg, created } = await searchParams;
   const i = "input";
   return (
-    <main className="max-w-3xl space-y-10">
+    <main className="space-y-10">
       <PageHeader title="Assisted listings">
         {list.length > 0 && <Drawer label="Record payment" title="Record an offline payment" icon={<CurrencyInr size={16} />}>
           <form action={recordOffline} className="grid gap-4 sm:grid-cols-2"><input type="hidden" name="back" value="/sales/listings" />
