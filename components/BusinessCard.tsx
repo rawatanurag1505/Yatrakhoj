@@ -5,15 +5,16 @@ import { photoUrl } from "@/lib/photos";
 import { nm, tr, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import Ridges from "./Ridges";
+import { stockPhoto } from "@/lib/stock";
 import SaveHeart from "./SaveHeart";
 
 // every list that renders cards uses this include, so the cover photo is always there
 export const cardInclude = { category: true, destination: true, photos: { orderBy: { position: "asc" }, take: 1 } } as const;
 
-export type B = { id: number; slug: string; name: string; nameHi?: string | null; featured?: boolean; recommended: boolean; verifiedUntil: Date | null; rating: number; reviewCount: number; priceFrom: number | null; plan: string; category: { name: string; nameHi?: string | null }; destination: { name: string; nameHi?: string | null }; photos: { file: string; alt: string }[] };
+export type B = { id: number; slug: string; name: string; nameHi?: string | null; featured?: boolean; recommended: boolean; verifiedUntil: Date | null; rating: number; reviewCount: number; priceFrom: number | null; plan: string; category: { slug: string; name: string; nameHi?: string | null }; destination: { name: string; nameHi?: string | null }; photos: { file: string; alt: string }[] };
 // `slot` = shown in a paid placement: it always carries the Sponsored label (FEAT-02, no switch) and its clicks are counted
 export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: number; slot?: string }) {
-  const lang = await getLang(), cover = b.photos[0];
+  const lang = await getLang(), cover = b.photos[0], stock = cover ? null : stockPhoto(b.category.slug, b.id);
   return (
     <div className="relative">
     <Link href={`/business/${b.slug}`} {...(slot && { "data-track": "placement_click", "data-bid": b.id, "data-slot": slot })}
@@ -21,8 +22,10 @@ export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: numbe
       <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
         {cover
           ? <img src={photoUrl(cover.file, true)} alt={cover.alt} loading="lazy" className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]" />
+          : stock ? <img src={stock.src} alt={tr(lang, "Representative photo")} loading="lazy" className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]" />
           : <Ridges seed={b.slug} className="size-full transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]" />}
-        {!cover && <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-gray-700">{tr(lang, "No photos yet")}</span>}
+        {!cover && !stock && <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-gray-700">{tr(lang, "No photos yet")}</span>}
+        {stock && <span className="absolute bottom-3 left-3 max-w-[calc(100%-5rem)] rounded-lg bg-white/90 px-2.5 py-1 text-xs leading-tight font-medium text-gray-700">{tr(lang, "Representative photo")}<span className="block truncate text-[10px] font-normal text-gray-500">{stock.credit}</span></span>}
         <span className="absolute top-3 left-3 rounded-full border border-white/50 bg-white/80 px-2.5 py-1 text-xs font-medium text-gray-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur">{nm(lang, b.category)}</span>
         <span className="absolute top-3 right-3 flex gap-1.5"><Badges b={b} sponsored={!!slot} lang={lang} /></span>
       </div>

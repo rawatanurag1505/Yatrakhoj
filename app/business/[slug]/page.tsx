@@ -17,6 +17,7 @@ import PageHead from "@/components/PageHead";
 import TravelAlerts from "@/components/TravelAlerts";
 import SaveToTrip from "@/components/SaveToTrip";
 import Ridges from "@/components/Ridges";
+import { stockPhoto } from "@/lib/stock";
 import Track from "@/components/Track";
 import { db } from "@/lib/db";
 import { fieldsFor } from "@/lib/enquiry";
@@ -99,7 +100,7 @@ export default async function Profile({ params, searchParams }: P) {
     return [a, v.length ? v.reduce((x, y) => x + y, 0) / v.length : 0, v.length] as const;
   }).filter(([, , n]) => n > 0);
   const dist = [5, 4, 3, 2, 1].map((s) => [s, b.reviews.filter((r) => r.rating === s).length] as const);
-  const [cover, ...gallery] = b.photos;
+  const [cover, ...gallery] = b.photos, stock = cover ? null : stockPhoto(b.category.slug, b.id);
   const many = gallery.length >= 3, tiles = gallery.slice(0, many ? 4 : 2), more = gallery.slice(tiles.length);
   const word = b.rating >= 4.5 ? "Excellent" : b.rating >= 4 ? "Very good" : b.rating >= 3 ? "Good" : "Rated";
   const noun = { Stay: "stay", Transport: "service", Travel: "operator", Food: "place" }[b.category.groupName] ?? "business";
@@ -145,8 +146,9 @@ export default async function Profile({ params, searchParams }: P) {
       {/* Gallery: one large photo and up to four tiles, like the design */}
       <div className={`rise grid gap-3 ${many ? "md:h-[420px] md:grid-cols-4 md:grid-rows-2" : tiles.length ? "md:grid-cols-[2fr_1fr]" : ""}`} style={{ "--i": 3 } as React.CSSProperties}>
         <div className={`relative overflow-hidden rounded-[1.125rem] border border-gray-200 bg-gray-100 ${many ? "aspect-[16/10] md:col-span-2 md:row-span-2 md:aspect-auto" : cover ? "aspect-[16/10]" : "aspect-[3/1] md:aspect-[5/1]"}`}>
-          {cover ? <img src={photoUrl(cover.file)} alt={cover.alt} className="size-full object-cover" /> : <Ridges seed={b.slug} animate className="size-full" />}
-          {!cover && <span className="absolute bottom-4 left-4 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-bold text-pine-800">{tr(lang, "No photos yet")}</span>}
+          {cover ? <img src={photoUrl(cover.file)} alt={cover.alt} className="size-full object-cover" /> : stock ? <img src={stock.src} alt={tr(lang, "Representative photo")} className="size-full object-cover" /> : <Ridges seed={b.slug} animate className="size-full" />}
+          {stock && <a href={stock.source} target="_blank" rel="noreferrer" className="absolute bottom-4 left-4 max-w-[calc(100%-2rem)] rounded-lg bg-white/90 px-3 py-1.5 text-xs font-bold text-pine-800">{tr(lang, "Representative photo")}<span className="block truncate font-normal text-gray-600">{stock.credit}</span></a>}
+          {!cover && !stock && <span className="absolute bottom-4 left-4 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-bold text-pine-800">{tr(lang, "No photos yet")}</span>}
           {b.photos.length > 0 && <span className="absolute bottom-4 left-4 flex items-center gap-1.5 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-bold text-pine-800 backdrop-blur"><Camera size={14} />{b.photos.length} photo{b.photos.length > 1 ? "s" : ""}</span>}
         </div>
         {!!tiles.length && <div className={many ? "hidden md:contents" : "hidden gap-3 md:grid md:grid-rows-2"}>
