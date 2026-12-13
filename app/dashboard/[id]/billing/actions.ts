@@ -2,7 +2,7 @@
 import { startAutoRenew, stopAutoRenew } from "@/lib/autorenew";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { activate, createPayment, razorpayKeyId, razorpayReady, rzp, verifyCheckout } from "@/lib/payments";
+import { activate, createPayment, failPayment, razorpayKeyId, razorpayReady, rzp, verifyCheckout } from "@/lib/payments";
 import { applyReferralCode } from "@/lib/referrals";
 import { currentUser, ownBusinesses } from "@/lib/session";
 
@@ -39,7 +39,9 @@ export async function confirmPayment(orderId: string, paymentId: string, signatu
 }
 
 export async function markFailed(orderId: string, reason: string) {
-  await db.payment.updateMany({ where: { razorpayOrderId: orderId, status: "created" }, data: { status: "failed", failureReason: reason.slice(0, 200) || "Payment failed" } });
+  // only the owner of the order may mark it
+  const p = await db.payment.findUnique({ where: { razorpayOrderId: orderId } });
+  if (p && (await ownedBusiness(p.businessId))) await failPayment({ id: p.id }, reason);
 }
 
 // PAY-15

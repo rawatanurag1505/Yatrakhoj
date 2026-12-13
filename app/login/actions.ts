@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
-import { checkPassword, requestOtp, verifyOtp } from "@/lib/auth";
+import { checkPassword, digest, requestOtp, verifyOtp } from "@/lib/auth";
+import { clientIp, limit } from "@/lib/limit";
 import { audit } from "@/lib/admin";
 import { createSession, endSession, safeNext } from "@/lib/session";
 
@@ -8,6 +9,9 @@ const MOBILE = /^\d{10}$/;
 
 export async function sendCode(mobile: string) {
   if (!MOBILE.test(mobile)) return { error: "Enter a 10-digit mobile number." };
+  // AUTH-08: each code costs an SMS, so one address can't ask for codes for endless numbers
+  const ip = await clientIp();
+  if (ip && !(await limit(`otp:${digest(ip)}`, 20, 3600_000))) return { error: "Too many codes requested. Try again later." };
   const r = await requestOtp(mobile);
   return r.ok ? {} : { error: r.error };
 }

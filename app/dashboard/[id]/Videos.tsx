@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { addVideoLink, mediaOf, removeVideo } from "@/lib/media";
 import { currentUser } from "@/lib/session";
-import { posterUrl, VIDEO_LIMIT } from "@/lib/videos";
+import { planLimits } from "@/lib/limits";
+import { posterUrl } from "@/lib/videos";
 
 // Same split as Photos: the rules live in lib/media.ts
 const myBusiness = async (id: number) => { const user = await currentUser(); return user && mediaOf(user, id); };
@@ -18,7 +19,7 @@ async function addLink(fd: FormData) {
 async function remove(fd: FormData) {
   "use server";
   const id = Number(fd.get("bid")), user = await currentUser();
-  if (user) done(id, await removeVideo(user, id, Number(fd.get("vid"))));
+  if (user) done(id, await removeVideo(user, id, Number(fd.get("vid")), String(fd.get("reason") ?? "")));
 }
 
 const label = { youtube: "YouTube", instagram: "Instagram", upload: "Uploaded" } as Record<string, string>;
@@ -27,7 +28,8 @@ const state = { queued: "Processing…", processing: "Processing…", failed: "C
 export default async function Videos({ id }: { id: number }) {
   const b = await myBusiness(id);
   if (!b) return null;
-  const limit = VIDEO_LIMIT[b.plan] ?? 0, room = b.videos.length < limit;
+  const me = await currentUser(), why = !!me?.isAdmin && b.ownerId !== me.id;
+  const limit = (await planLimits(b.plan)).videos, room = b.videos.length < limit;
   return (
     <section id="videos" className="scroll-mt-24 space-y-4">
       <h2 className="text-xl font-semibold tracking-tight">Videos ({b.videos.length}/{limit})</h2>
@@ -35,7 +37,7 @@ export default async function Videos({ id }: { id: number }) {
         <li key={v.id} className="flex items-center gap-3 p-3">
           {v.kind === "upload" && v.status === "ready" ? <img src={posterUrl(v.ref)} alt="" className="h-12 w-20 rounded object-cover" /> : <span className="grid h-12 w-20 place-items-center rounded bg-gray-100 text-xs text-gray-500">{label[v.kind]}</span>}
           <div className="min-w-0 flex-1"><p className="truncate font-medium">{v.title}</p><p className={`text-xs ${v.status === "failed" ? "text-red-700" : "text-gray-500"}`}>{state[v.status] ?? label[v.kind]}</p></div>
-          <form action={remove}><input type="hidden" name="bid" value={id} /><input type="hidden" name="vid" value={v.id} /><button className="text-xs text-red-600 underline">Delete</button></form>
+          <form action={remove}><input type="hidden" name="bid" value={id} /><input type="hidden" name="vid" value={v.id} />{why && <input name="reason" required maxLength={300} placeholder="Why remove it?" aria-label="Reason" className="mr-1 h-7 w-32 px-2 text-xs" />}<button className="text-xs text-red-600 underline">Delete</button></form>
         </li>))}</ul>}
       {room ? (
         <div className="grid gap-3 md:grid-cols-2">

@@ -37,7 +37,7 @@ export async function record(events: In[], who: Who, now = Date.now()) {
     try {
       await db.event.create({
         data: {
-          type: e.type, businessId: e.businessId ?? null, destinationId: e.destinationId ?? null, campaignId, day: istDay(now), sessionId: who.sid, userId: who.userId,
+          type: e.type, businessId: e.businessId ?? null, destinationId: e.destinationId ?? null, campaignId, day: istDay(now), sessionId: who.sid, userId: e.type === "search_performed" ? null : who.userId, // SRCH-15: searches carry no personal data
           device: device(who.ua), source: e.source?.slice(0, 40) ?? null, props: JSON.stringify(e.props ?? {}).slice(0, 500), dedupe: dedupeKey(e.type, who.sid, target, now),
         },
       });
@@ -64,6 +64,13 @@ export type Period = keyof typeof PERIODS;
 export const range = (days: number, endOffset = 0, now = Date.now()) =>
   ({ from: istDay(now - (endOffset + days - 1) * 86400_000), to: istDay(now - endOffset * 86400_000) });
 
+// DASH-02: a period the owner picks, at most a year; null when the dates don't make sense
+export function customRange(from?: string, to?: string) {
+  const at = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? Date.parse(`${d}T12:00:00+05:30`) : NaN), a = at(from), z = at(to);
+  const days = Math.round((z - a) / 86400_000) + 1;
+  return days >= 1 && days <= 366 ? { from: from!, to: to!, days, prev: { from: istDay(a - days * 86400_000), to: istDay(a - 86400_000) } } : null;
+}
+
 export async function counts(businessId: number, r: { from: string; to: string }) {
   const g = await db.event.groupBy({ by: ["type"], where: { businessId, day: { gte: r.from, lte: r.to } }, _count: true });
   return Object.fromEntries(g.map((x) => [x.type, x._count])) as Record<string, number>;
@@ -73,13 +80,13 @@ export async function counts(businessId: number, r: { from: string; to: string }
 const CARDS = [["profile_view", "Profile views"], ["search_impression", "Search impressions"], ["whatsapp_click", "WhatsApp clicks"], ["call_click", "Phone clicks"], ["directions_click", "Direction clicks"], ["website_click", "Website clicks"]] as const;
 const span = (r: { from: string; to: string }) => ({ gte: new Date(`${r.from}T00:00:00+05:30`), lte: new Date(`${r.to}T23:59:59.999+05:30`) });
 
-export async function summary(businessId: number, period: Period, advanced: boolean) {
-  const days = PERIODS[period], cur = range(days), prev = range(days, days), b = businessId;
+export async function summary(businessId: number, period: Period, advanced: boolean, custom?: ReturnType<typeof customRange>) {
+  const days = custom?.days ?? PERIODS[period], cur = custom ? { from: custom.from, to: custom.to } : range(days), prev = custom?.prev ?? range(days, days), b = businessId;
   const [c, p, enq, enqPrev, rev, revPrev, trend, sources] = await Promise.all([
     counts(b, cur), counts(b, prev),
     db.enquiry.count({ where: { businessId: b, createdAt: span(cur) } }), db.enquiry.count({ where: { businessId: b, createdAt: span(prev) } }),
     db.review.count({ where: { businessId: b, status: "published", createdAt: span(cur) } }), db.review.count({ where: { businessId: b, status: "published", createdAt: span(prev) } }),
-    advanced ? db.event.groupBy({ by: ["day"], where: { businessId: b, type: "profile_view", day: { gte: range(Math.max(days, 7)).from, lte: cur.to } }, _count: true }) : [],
+    advanced ? db.event.groupBy({ by: ["day"], where: { businessId: b, type: "profile_view", day: { gte: custom ? cur.from : range(Math.max(days, 7)).from, lte: cur.to } }, _count: true }) : [],
     advanced ? db.enquiry.groupBy({ by: ["source"], where: { businessId: b, createdAt: span(cur) }, _count: true, orderBy: { _count: { source: "desc" } } }) : [],
   ]);
   const cards: [string, number, number][] = [...CARDS.map(([k, l]) => [l, c[k] ?? 0, p[k] ?? 0] as [string, number, number]), ["Enquiries", enq, enqPrev], ["Reviews", rev, revPrev]];

@@ -41,7 +41,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
   const sel = "h-10 rounded-xl border border-gray-300 bg-white px-3 text-sm";
   return (
     <main className="shell space-y-8 pt-8 md:pt-12">
-      <Track events={[{ type: "search_performed", props: { q: q.slice(0, 100), results: list.length, filters: chips.length } }, { type: "search_impression", businessIds: organic.map((b) => b.id), props: { page: "search" } }]} />
+      <Track events={[{ type: "search_performed", props: { q: q.slice(0, 100), results: list.length, filters: chips.map(([label]) => label).join(", ").slice(0, 120), filterCount: chips.length } }, { type: "search_impression", businessIds: organic.map((b) => b.id), props: { page: "search" } }]} />
       <div className="max-w-2xl space-y-4">
         <SearchBar q={q} lang={lang} />
         <p className="text-sm text-gray-500" aria-live="polite">

@@ -3,6 +3,7 @@ import PageHead from "@/components/PageHead";
 import Ridges from "@/components/Ridges";
 import { indexFor } from "@/lib/blog";
 import { nm } from "@/lib/i18n";
+import { photoUrl } from "@/lib/photos";
 import { getLang } from "@/lib/lang";
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default async function Blog({ searchParams }: { searchParams: Promise<{ t
           {posts.map((p) => (
             <li key={p.id}>
               <Link href={`/blog/${p.slug}`} className="lift group block h-full overflow-hidden rounded-[1.125rem] border border-gray-200 bg-white">
-                <Ridges seed={p.slug} className="aspect-[16/9] w-full" />
+                {p.image ? <img src={photoUrl(p.image, true)} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" /> : <Ridges seed={p.slug} className="aspect-[16/9] w-full" />}
                 <div className="space-y-2 p-5">
                   {p.destination && <p className="eyebrow">{nm(lang, p.destination)}</p>}
                   <h2 lang={p.lang} className="text-lg leading-snug font-bold tracking-tight text-pine-800">{p.title}</h2>

@@ -18,10 +18,11 @@ export async function generateMetadata() {
 // photo and video limits (lib/photos, lib/videos), the search-ranking boost (lib/enquiry), and the gates on campaigns, creatives and analytics.
 const ORDER = ["free", "starter", "growth", "business", "premium"];
 const RANK = ["Standard", "Slightly higher", "Higher", "High", "Highest"];
-const rows = (key: string) => {
+const rows = (key: string, max: { photos: number | null; videos: number | null } | undefined) => {
+  const photos = max?.photos ?? PHOTO_LIMIT[key], videos = max?.videos ?? VIDEO_LIMIT[key];
   const i = ORDER.indexOf(key);
   return [
-    `Up to ${PHOTO_LIMIT[key]} photos and ${VIDEO_LIMIT[key]} video${VIDEO_LIMIT[key] > 1 ? "s" : ""}`,
+    `Up to ${photos} photos and ${videos} video${videos > 1 ? "s" : ""}`,
     `${RANK[i]} placement in search results`,
     ...(i >= 3 ? ["Campaign links and promotional creatives", "Premium badge on your listing"] : []),
     ...(i >= 4 ? ["Advanced analytics, peer benchmarks and PDF/CSV reports", "Promotion requests handled by our team"] : []),
@@ -72,7 +73,7 @@ export default async function ForBusiness() {
                 <p className="mt-3"><span className="font-mono text-3xl font-semibold tracking-tight text-ink">{p.pricePaise ? `₹${(p.pricePaise / 100).toLocaleString("en-IN")}` : "Free"}</span>
                   {p.pricePaise > 0 && <span className="block text-xs text-gray-500">for {p.months === 12 ? "a year" : `${p.months} months`}</span>}</p>
                 <ul className="mt-5 flex-1 space-y-2.5 text-sm text-gray-700">
-                  {rows(p.key).map((r) => <li key={r} className="flex gap-2"><Check size={16} weight="bold" className="mt-0.5 shrink-0 text-green-600" />{r}</li>)}
+                  {rows(p.key, p).map((r) => <li key={r} className="flex gap-2"><Check size={16} weight="bold" className="mt-0.5 shrink-0 text-green-600" />{r}</li>)}
                 </ul>
                 <Link href="/register" className={`mt-6 h-11 ${p.pricePaise ? "btn-ghost" : "btn-primary"}`}>{p.pricePaise ? "Start free, upgrade later" : "List free"}</Link>
               </article>

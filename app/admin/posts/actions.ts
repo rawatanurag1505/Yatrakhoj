@@ -1,7 +1,8 @@
 "use server";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
-import { restoreRevision, savePost, startHindi } from "@/lib/blog";
+import { restoreRevision, savePost, startHindi, STATUSES, type PostStatus } from "@/lib/blog";
+import { deletePhotoFiles, processPhoto } from "@/lib/photos";
 import { db } from "@/lib/db";
 
 const day = (v: FormDataEntryValue | null) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? new Date(`${v}T00:00:00+05:30`) : null);
@@ -9,10 +10,22 @@ const day = (v: FormDataEntryValue | null) => (/^\d{4}-\d{2}-\d{2}$/.test(String
 // create (no id) or edit; returns to the editor so the admin sees what was saved
 export async function save(f: FormData) {
   const admin = await requireAdmin("posts"), id = Number(f.get("id")) || null, s = (k: string) => String(f.get(k) ?? "");
+  const file = f.get("image");
+  let image: string | undefined;
+  if (file instanceof File && file.size) {
+    try { image = await processPhoto(Buffer.from(await file.arrayBuffer())); }
+    catch (e) { redirect(`/admin/posts/${id ?? "new"}?err=${encodeURIComponent((e as Error).message)}`); }
+  }
+  const before = id ? await db.post.findUnique({ where: { id }, select: { image: true } }) : null;
+  const status = s("status") as PostStatus;
   const post = await savePost(id, {
+    image, tags: s("tags"), seoTitle: s("seoTitle").trim().slice(0, 70) || null, related: s("related"),
     title: s("title"), slug: s("slug") || s("title"), excerpt: s("excerpt"), body: s("body"),
-    destinationId: Number(f.get("destinationId")) || null, kind: s("kind"), status: s("status") === "published" ? "published" : "draft", publishedAt: day(f.get("publishedAt")),
+    destinationId: Number(f.get("destinationId")) || null, kind: s("kind"), status: status in STATUSES ? status : "draft", publishedAt: day(f.get("publishedAt")),
   }, admin.id);
+  // the picture that was replaced, or the new one if nothing was saved
+  const unused = post ? image && before?.image : image;
+  if (unused) await deletePhotoFiles(unused);
   if (!post) redirect(id ? `/admin/posts/${id}?err=Needs+a+title,+text+and+a+slug+nobody+else+uses` : "/admin/posts?err=Needs+a+title,+text+and+a+slug+nobody+else+uses");
   await audit(admin.id, id ? "post.edit" : "post.create", `post:${post.id}`, `${post.title} · ${post.status}`);
   redirect(`/admin/posts/${post.id}`);
@@ -39,6 +52,7 @@ export async function remove(f: FormData) {
   if (!reason(f)) redirect(`/admin/posts/${id}?err=Say+why`);
   if (p.translation) redirect(`/admin/posts/${id}?err=Delete+the+Hindi+version+first`);
   await db.post.delete({ where: { id } });
+  if (p.image) await deletePhotoFiles(p.image);
   await audit(admin.id, "post.delete", `post:${id}`, `${p.title} · ${reason(f)}`);
   redirect("/admin/posts");
 }

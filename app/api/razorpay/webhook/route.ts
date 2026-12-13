@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { handleSubscriptionEvent } from "@/lib/autorenew";
-import { activate, verifyWebhook } from "@/lib/payments";
+import { activate, failPayment, verifyWebhook } from "@/lib/payments";
 
 // PAY-03: signature-verified, idempotent. Razorpay retries on non-2xx, so anything we've already handled returns 200.
 export async function POST(req: Request) {
@@ -16,6 +16,6 @@ export async function POST(req: Request) {
 
   if (ev.event === "payment.captured" || ev.event === "order.paid") await activate(p.id, { razorpayPaymentId: pay.id });
   // PAY-10: keep the reason; a later successful retry on the same order still activates (failed -> paid is allowed)
-  if (ev.event === "payment.failed") await db.payment.updateMany({ where: { id: p.id, status: "created" }, data: { status: "failed", failureReason: pay.error_description ?? "Payment failed" } });
+  if (ev.event === "payment.failed") await failPayment({ id: p.id }, pay.error_description ?? "");
   return Response.json({ ok: true });
 }

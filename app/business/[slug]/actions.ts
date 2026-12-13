@@ -1,4 +1,5 @@
 "use server";
+import { reportReviewBy } from "@/lib/reviews";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getLang } from "@/lib/lang";
@@ -37,8 +38,7 @@ export async function replyToReview(fd: FormData) {
 
 export async function reportReview(fd: FormData) {
   const slug = String(fd.get("slug"));
-  if (!(await currentUser())) redirect(`/login?next=${encodeURIComponent(`/business/${slug}#reviews`)}`);
-  // ponytail: a counter, not per-user report rows; add a Report table if report spam shows up
-  await db.review.updateMany({ where: { id: Number(fd.get("id")), status: "published" }, data: { reports: { increment: 1 } } });
-  await back(slug, "Thanks, our team will take a look.");
+  const user = await currentUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(`/business/${slug}#reviews`)}`);
+  await back(slug, await reportReviewBy(user.id, Number(fd.get("id")), String(fd.get("reason"))));
 }

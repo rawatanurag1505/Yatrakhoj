@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin, requireAdminFor } from "@/lib/admin";
 import { importListings } from "@/lib/listings";
+import { changeSlug } from "@/lib/redirects";
 import { scopeOf } from "@/lib/roles";
 import { endVerification } from "@/lib/verification";
 import { db } from "@/lib/db";
@@ -48,6 +49,25 @@ async function setRecommended(fd: FormData) {
   if (!why) return;
   const b = await db.business.update({ where: { id }, data: { recommended: on } });
   await audit(admin.id, on ? "business.recommend" : "business.unrecommend", `business:${id}`, why);
+  revalidatePath("/admin/businesses");
+  revalidatePath(`/business/${b.slug}`);
+}
+
+async function setSlug(fd: FormData) {
+  "use server";
+  const id = Number(fd.get("id")), admin = await requireAdminFor("businesses", id), slug = String(fd.get("slug") ?? "");
+  const err = await changeSlug(id, slug);
+  if (!err) await audit(admin.id, "business.slug", `business:${id}`, slug);
+  redirect(`/admin/businesses?msg=${encodeURIComponent(err ?? "Page address changed. The old one redirects.")}`);
+}
+
+// FEAT-01/04: an admin flag, with the reason in the audit log
+async function setFeatured(fd: FormData) {
+  "use server";
+  const id = Number(fd.get("id")), admin = await requireAdminFor("businesses", id), on = fd.get("on") === "1", why = reason(fd);
+  if (!why) return;
+  const b = await db.business.update({ where: { id }, data: { featured: on } });
+  await audit(admin.id, on ? "business.feature" : "business.unfeature", `business:${id}`, why);
   revalidatePath("/admin/businesses");
   revalidatePath(`/business/${b.slug}`);
 }
@@ -105,6 +125,7 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
             {b.status === "approved" && <Act action={setStatus} fields={{ id: b.id, status: "suspended" }} ask="Reason to suspend" className="bg-red-600">Suspend</Act>}
             {b.status === "suspended" && <Act action={setStatus} fields={{ id: b.id, status: "approved" }} ask="Reason to reinstate" className="bg-green-700">Reinstate</Act>}
             <Act action={setRecommended} fields={{ id: b.id, on: b.recommended ? "0" : "1" }} ask={b.recommended ? "Reason to remove" : "Why recommend?"} className={b.recommended ? "bg-gray-600" : "bg-pine-700"}>{b.recommended ? "Unrecommend" : "Recommend"}</Act>
+            <Act action={setFeatured} fields={{ id: b.id, on: b.featured ? "0" : "1" }} ask={b.featured ? "Reason to remove" : "Why feature?"} className={b.featured ? "bg-gray-600" : "bg-pine-700"}>{b.featured ? "Unfeature" : "Feature"}</Act>
             <form action={setPlan} className="flex gap-1">
               <input type="hidden" name="id" value={b.id} />
               <select name="plan" defaultValue={b.plan} className={i}>{PLANS.map((p) => <option key={p}>{p}</option>)}</select>
@@ -113,6 +134,9 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
               <button className="btn h-9 bg-gray-800 px-4 text-white hover:bg-gray-700">Set plan</button>
             </form>
           </div>
+          <details className="text-sm"><summary className="cursor-pointer text-gray-600">Page address</summary>
+            <form action={setSlug} className="mt-2 flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={b.id} /><span className="text-gray-500">/business/</span>
+              <input name="slug" required maxLength={100} defaultValue={b.slug} aria-label="Page address" className={`${i} flex-1`} /><button className="btn h-9 bg-gray-700 px-3 text-white">Change</button></form></details>
           <details className="text-sm"><summary className="cursor-pointer text-gray-600">Search engine text</summary>
             <form action={setSeo} className="mt-2 flex flex-wrap gap-2"><input type="hidden" name="id" value={b.id} />
               <input name="seoTitle" maxLength={70} defaultValue={b.seoTitle ?? ""} placeholder="Page title (optional)" aria-label="SEO title" className={`${i} w-64`} />

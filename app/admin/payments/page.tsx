@@ -45,11 +45,14 @@ async function resend(fd: FormData) {
 async function setPrice(fd: FormData) {
   "use server";
   const admin = await requireAdmin("payments"), key = String(fd.get("key")), rupee = Number(fd.get("price")), months = Number(fd.get("months"));
-  if (!(rupee >= 0) || !Number.isInteger(months) || months < 1 || months > 36) return back("Enter a price of 0 or more and 1 to 36 months.");
+  const free = key === "free"; // no price or term, only limits
+  if (!free && (!(rupee >= 0) || !Number.isInteger(months) || months < 1 || months > 36)) return back("Enter a price of 0 or more and 1 to 36 months.");
   const before = await db.plan.findUnique({ where: { key } });
-  if (!before || key === "free") return;
-  await db.plan.update({ where: { key }, data: { pricePaise: Math.round(rupee * 100), months } });
-  await audit(admin.id, "plan.price", `plan:${key}`, `${before.pricePaise / 100}/${before.months}m -> ${rupee}/${months}m`);
+  if (!before) return;
+  // empty box = the built-in limit
+  const max = (k: string) => { const raw = String(fd.get(k) ?? "").trim(), n = Number(raw); return raw && Number.isInteger(n) && n >= 0 && n <= 1000 ? n : null; };
+  await db.plan.update({ where: { key }, data: { ...(!free && { pricePaise: Math.round(rupee * 100), months }), photos: max("photos"), videos: max("videos"), faqs: max("faqs") } });
+  await audit(admin.id, "plan.price", `plan:${key}`, `${free ? "free" : `${before.pricePaise / 100}/${before.months}m -> ${rupee}/${months}m`} · photos/videos/faqs ${["photos", "videos", "faqs"].map((k) => max(k) ?? "default").join("/")}`);
   revalidatePath("/admin/payments");
 }
 
@@ -98,13 +101,14 @@ export default async function Payments({ searchParams }: { searchParams: Promise
           <label className="label">Invoice number prefix (1 to 4 letters)<input name="prefix" maxLength={4} defaultValue={co.prefix} className="input h-9 w-28" /></label>
           <button className="btn-primary h-9 w-fit px-4">Save</button></form></details>
       <section className="space-y-2">
-        <h2 className="font-semibold">Plan prices (before GST)</h2>
-        {plans.filter((p) => p.key !== "free").map((p) => (
-          <form key={p.key} action={setPrice} className="flex items-center gap-2 text-sm">
+        <h2 className="font-semibold">Plan prices (before GST) and limits</h2>
+        {plans.map((p) => (
+          <form key={p.key} action={setPrice} className="flex flex-wrap items-center gap-2 text-sm">
             <input type="hidden" name="key" value={p.key} />
             <span className="w-24">{p.name}</span>
-            ₹<input name="price" type="number" min={0} step="0.01" defaultValue={p.pricePaise / 100} className={`${i} w-28`} />
-            for <input name="months" type="number" min={1} max={36} defaultValue={p.months} className={`${i} w-16`} /> months
+            {p.key !== "free" && <>₹<input name="price" type="number" min={0} step="0.01" defaultValue={p.pricePaise / 100} className={`${i} w-28`} />
+            for <input name="months" type="number" min={1} max={36} defaultValue={p.months} className={`${i} w-16`} /> months</>}
+            {(["photos", "videos", "faqs"] as const).map((k) => <label key={k} className="flex items-center gap-1">{k}<input name={k} type="number" min={0} max={1000} defaultValue={p[k] ?? ""} placeholder="default" className={`${i} w-20`} /></label>)}
             <button className="btn h-9 bg-gray-800 px-4 text-white hover:bg-gray-700">Save</button>
           </form>
         ))}

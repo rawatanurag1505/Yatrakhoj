@@ -1,4 +1,5 @@
 import type { Prisma, User } from "@prisma/client";
+import { audit } from "./admin";
 import { endOfTodayIst } from "./crm";
 import { db } from "./db";
 import { ownBusinesses } from "./session";
@@ -54,7 +55,12 @@ export const LEAD_STATUSES = ["new", "contacted", "interested", "follow-up", "bo
 export async function updateLead(user: User, id: number, patch: { status?: string; note?: string; followUpAt?: Date | null }, businessId?: number) {
   if (patch.status !== undefined && !LEAD_STATUSES.includes(patch.status)) return false;
   const data = { ...(patch.status !== undefined && { status: patch.status }), ...(patch.note !== undefined && { note: patch.note.trim().slice(0, 1000) }), ...(patch.followUpAt !== undefined && { followUpAt: patch.followUpAt }) };
-  return !!Object.keys(data).length && (await db.enquiry.updateMany({ where: { id, ...(businessId && { businessId }), business: ownBusinesses(user, "enquiries") }, data })).count > 0;
+  if (!Object.keys(data).length) return false;
+  const where = { id, ...(businessId && { businessId }), business: ownBusinesses(user, "enquiries") };
+  const old = await db.enquiry.findFirst({ where, select: { status: true } });
+  const done = (await db.enquiry.updateMany({ where, data })).count > 0;
+  if (done && data.status && old && old.status !== data.status) await audit(user.id, "lead.status", `enquiry:${id}`, `${old.status} -> ${data.status}`);
+  return done;
 }
 
 // ENQ-07: the inbox filters, shared by the dashboard list and its CSV download so both always show the same rows

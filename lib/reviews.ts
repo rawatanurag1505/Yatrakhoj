@@ -2,6 +2,7 @@ import { notifyOwner, notifyUsers } from "./inbox";
 import type { User } from "@prisma/client";
 import { digest } from "./auth";
 import { db } from "./db";
+import { limit } from "./limit";
 import { deletePhotoFiles, processPhoto } from "./photos";
 import { ownBusinesses } from "./session";
 
@@ -84,4 +85,16 @@ export async function replyToReview(user: User, reviewId: number, reply: string)
   await db.review.update({ where: { id: reviewId }, data: { reply: text } });
   if (text && !old.reply) await notifyUsers([old.userId], `${old.business.name} replied to your review.`, `/business/${old.business.slug}#reviews`);
   return true;
+}
+
+export const REVIEW_REASONS = ["Fake or not genuine", "Offensive language", "Spam or advertising", "About another business", "Something else"];
+export async function reportReviewBy(userId: number, reviewId: number, why: string) {
+  if (!REVIEW_REASONS.includes(why)) return "Choose a reason.";
+  const r = await db.review.findFirst({ where: { id: reviewId, status: "published", userId: { not: userId } } });
+  if (!r) return "That review isn't available.";
+  const thanks = "Thanks, our team will take a look.";
+  if (!(await limit(`review-report:${userId}:${reviewId}`, 1, 30 * 86400_000))) return thanks;
+  if (!(await limit(`review-report:${userId}`, 5, 86400_000))) return "You've sent several reports today. Please contact us instead.";
+  await db.review.update({ where: { id: r.id }, data: { reports: { increment: 1 }, reportNote: [...new Set([...r.reportNote.split(", ").filter(Boolean), why])].join(", ") } });
+  return thanks;
 }

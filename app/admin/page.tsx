@@ -20,7 +20,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const days = PERIODS.includes(asked) ? asked : 30;
   const since = new Date(Date.now() - days * 86400_000), recent = { createdAt: { gt: since } };
 
-  const [total, active, pending, newBiz, paid, enquiries, reviews, users, newUsers, queue, perBiz, plans, money, toApprove, ev] = await Promise.all([
+  const [total, active, pending, newBiz, paid, enquiries, reviews, users, newUsers, queue, perBiz, plans, money, toApprove, campaigns, ev] = await Promise.all([
     db.business.count(),
     db.business.count({ where: { status: "approved" } }),
     db.business.count({ where: { status: "pending" } }),
@@ -36,6 +36,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     // collected = paid minus refunds, by payment date, GST included
     db.payment.aggregate({ where: { status: { in: ["paid", "partially_refunded", "refunded"] }, paidAt: { gt: since } }, _sum: { totalPaise: true, refundedPaise: true } }),
     db.payment.count({ where: { status: "pending_approval" } }),
+    db.campaign.count({ where: { status: "active" } }),
     db.event.groupBy({ by: ["type"], where: { day: { gte: range(days).from } }, _count: true }),
   ]);
   const dueReview = (await db.destination.findMany({ select: { reviewedAt: true } })).filter((x) => isStale(x.reviewedAt)).length;
@@ -51,7 +52,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     [`Collected (${days}d, incl. GST)`, rupees((money._sum.totalPaise ?? 0) - (money._sum.refundedPaise ?? 0)), "/admin/payments?status=paid"],
     ["Offline payments to approve", toApprove, "/admin/payments?status=pending_approval"],
     [`WhatsApp enquiries (${days}d)`, enquiries], [`Reviews published (${days}d)`, reviews], ["Reviews to check", queue, "/admin/approvals"],
-    ["Users", users], [`New users (${days}d)`, newUsers],
+    ["Users", users], ["Active campaigns", campaigns], [`New users (${days}d)`, newUsers],
     [`Profile views (${days}d)`, e.profile_view ?? 0], [`Searches (${days}d)`, e.search_performed ?? 0], [`Phone clicks (${days}d)`, e.call_click ?? 0], [`Direction clicks (${days}d)`, e.directions_click ?? 0],
   ];
   const headline = cards.filter(([l]) => ["Businesses", "Users", `WhatsApp enquiries (${days}d)`, `Collected (${days}d, incl. GST)`].includes(l));

@@ -14,7 +14,7 @@ type Data = {
   cgst: number; sgst: number; igst: number; tax: number; total: number; method: string; reference: string | null;
 };
 
-// PAY-08. ponytail: printable HTML, "Save as PDF" from the browser's print dialog; add a PDF library if invoices must be emailed
+// PAY-08: the web invoice; lib/invoice.ts makes the downloadable PDF
 export default async function Invoice({ params }: { params: Promise<{ number: string }> }) {
   const { number } = await params;
   const user = await requireUser(`/invoice/${number}`);
@@ -25,7 +25,7 @@ export default async function Invoice({ params }: { params: Promise<{ number: st
     <main className="mx-auto max-w-2xl space-y-6 p-8 text-sm">
       <div className="flex items-start justify-between">
         <div><h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Tax invoice</h1><p>No. <b>{inv.number}</b> · {inv.issuedAt.toLocaleDateString("en-IN")}</p></div>
-        <PrintButton />
+        <div className="flex gap-2 print:hidden"><a href={`/invoice/${inv.number}/pdf`} className="btn-ghost h-10">Download PDF</a><PrintButton /></div>
       </div>
       <div className="grid grid-cols-2 gap-6">
         <div><p className="text-gray-500">From</p><p className="font-semibold">{d.seller.name}</p><p>{d.seller.address}</p>

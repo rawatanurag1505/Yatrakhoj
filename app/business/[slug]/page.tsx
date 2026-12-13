@@ -1,3 +1,4 @@
+import { REVIEW_REASONS } from "@/lib/reviews";
 import Link from "@/components/L";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -321,7 +322,7 @@ export default async function Profile({ params, searchParams }: P) {
                       <label htmlFor={`reply-${r.id}`} className="sr-only">Public reply</label>
                       <input id={`reply-${r.id}`} name="reply" defaultValue={r.reply ?? ""} maxLength={1000} placeholder="Reply publicly" className="h-10 flex-1 px-3 text-sm" /><button className="btn-ghost h-10">Save reply</button></form>
                   ) : r.userId !== user?.id && (
-                    <form action={reportReview}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="slug" value={b.slug} /><button className="text-xs text-gray-400 hover:text-gray-700">Report this review</button></form>
+                    <form action={reportReview}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="slug" value={b.slug} /><select name="reason" required defaultValue="" aria-label="Why report this review?" className="h-8 px-2 text-xs"><option value="" disabled>Why report it?</option>{REVIEW_REASONS.map((x) => <option key={x}>{x}</option>)}</select> <button className="text-xs text-gray-500 underline hover:text-gray-700">Report this review</button></form>
                   )}
                 </article>
               ))}

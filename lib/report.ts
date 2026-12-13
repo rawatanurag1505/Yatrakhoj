@@ -1,18 +1,19 @@
 // ANL-07: one-page PDF of the Performance section, from the same summary() the dashboard and CSV use.
-import { PERIODS, range, summary, type Period } from "./analytics";
+import { PERIODS, range, summary, type Period, customRange } from "./analytics";
 import { benchmarks, fmtRate, gapText } from "./benchmarks";
 import { A4, pdf, type Op } from "./pdf";
 
 const M = 50, pct = (n: number, before: number) => (before ? `${n >= before ? "+" : "-"}${Math.abs(Math.round(((n - before) / before) * 100))}%` : n ? "new" : "-");
 
-export async function analyticsPdf(b: { id: number; categoryId: number; destinationId: number; name: string; plan: string; planExpiresAt: Date | null; destination: { name: string } }, period: Period) {
-  const [s, bench] = await Promise.all([summary(b.id, period, true), benchmarks(b, range(PERIODS[period]), range(PERIODS[period], PERIODS[period]))]), ops: Op[] = [];
+export async function analyticsPdf(b: { id: number; categoryId: number; destinationId: number; name: string; plan: string; planExpiresAt: Date | null; destination: { name: string } }, period: Period, custom?: ReturnType<typeof customRange>) {
+  const len = custom?.days ?? PERIODS[period];
+  const [s, bench] = await Promise.all([summary(b.id, period, true, custom), benchmarks(b, custom ? { from: custom.from, to: custom.to } : range(len), custom?.prev ?? range(len, len))]), ops: Op[] = [];
   const text = (x: number, y: number, t: string, size = 10, bold = false, gray = 0) => ops.push({ t: "text", x, y, s: t, size, bold, gray });
   const line = (y: number) => ops.push({ t: "rect", x: M, y, w: A4.w - 2 * M, h: 0.5, gray: 0.75 });
   let y = A4.h - 60;
   text(M, y, "YatraKhoj performance report", 18, true); y -= 24;
   text(M, y, `${b.name}, ${b.destination.name}`, 12, true); y -= 16;
-  text(M, y, `${s.cur.from} to ${s.cur.to} (${PERIODS[period]} day${PERIODS[period] === 1 ? "" : "s"}), compared with the ${PERIODS[period]} before it`, 9, false, 0.35); y -= 13;
+  text(M, y, `${s.cur.from} to ${s.cur.to} (${len} day${len === 1 ? "" : "s"}), compared with the ${len} before it`, 9, false, 0.35); y -= 13;
   text(M, y, `Plan: ${b.plan}${b.planExpiresAt ? `, until ${b.planExpiresAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}` : ""}. Counts are unique per visitor per day; your own team's visits are not counted.`, 9, false, 0.35); y -= 30;
 
   text(M, y, "Metric", 9, true, 0.35); text(330, y, "This period", 9, true, 0.35); text(420, y, "Previous", 9, true, 0.35); text(490, y, "Change", 9, true, 0.35); y -= 6; line(y); y -= 15;

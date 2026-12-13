@@ -52,6 +52,16 @@ async function setRole(fd: FormData) {
   revalidatePath("/admin/users");
 }
 
+// ENQ-08: numbers that may not send enquiries, one per line
+async function saveBlocklist(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin("super");
+  const value = [...new Set(String(fd.get("mobiles") ?? "").split(/[\s,]+/).map((m) => m.replace(/\D/g, "").slice(-10)).filter((m) => m.length === 10))].slice(0, 500).join("\n");
+  await db.setting.upsert({ where: { key: "enquiry_blocklist" }, create: { key: "enquiry_blocklist", value }, update: { value } });
+  await audit(admin.id, "enquiry.blocklist", "setting:enquiry_blocklist", `${value ? value.split("\n").length : 0} number(s)`);
+  revalidatePath("/admin/users");
+}
+
 export default async function Users({ searchParams }: { searchParams: Promise<{ q?: string; role?: string; msg?: string }> }) {
   await requireAdmin("super");
   const sp = await searchParams, q = (sp.q ?? "").trim();
@@ -98,6 +108,10 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
           ))}
         </tbody>
       </table>
+      <details className="rounded-2xl border border-gray-200/80 bg-white p-4 text-sm"><summary className="cursor-pointer font-bold">Enquiry blocklist</summary>
+        <form action={saveBlocklist} className="mt-2 space-y-2">
+          <textarea name="mobiles" rows={4} defaultValue={(await db.setting.findUnique({ where: { key: "enquiry_blocklist" } }))?.value} aria-label="Blocked mobile numbers" placeholder="10-digit numbers, one per line" className="input h-auto w-full py-2 font-mono" />
+          <button className="btn h-9 bg-gray-800 px-4 text-white">Save</button></form></details>
     </main>
   );
 }

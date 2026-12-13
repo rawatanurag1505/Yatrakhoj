@@ -7,7 +7,7 @@ export const metadata = { title: "Posts" };
 export default async function Posts({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   await requireAdmin("posts");
   const [sp, posts] = await Promise.all([searchParams, db.post.findMany({ orderBy: { id: "desc" }, include: { translation: true, translationOf: true } })]);
-  const now = new Date(), state = (p: { status: string; publishedAt: Date | null }) => (p.status !== "published" ? "Draft" : p.publishedAt! > now ? "Scheduled" : "Published");
+  const now = new Date(), state = (p: { status: string; publishedAt: Date | null }) => (p.status === "review" ? "In review" : p.status !== "published" ? "Draft" : p.publishedAt! > now ? "Scheduled" : "Published");
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between"><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Posts</h1><Link href="/admin/posts/new" className="btn-primary h-10">New post</Link></div>

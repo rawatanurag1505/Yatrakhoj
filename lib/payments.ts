@@ -3,6 +3,7 @@ import type { Business, Plan } from "@prisma/client";
 import { db } from "./db";
 import { applyCoupon } from "./coupons";
 import { sendSms } from "./notify";
+import { notifyOwner } from "./inbox";
 import { alertOwner } from "./notifications";
 import { notifyReferrer, referralDiscount, settleReferrals } from "./referrals";
 import { weeklySummary } from "./summary";
@@ -44,7 +45,8 @@ export const buyerState = (gstin?: string | null) => (gstin && GSTIN.test(gstin)
 type Term = Pick<Business, "plan" | "planExpiresAt">;
 export type Quote = { kind: "new" | "renewal" | "upgrade"; amountPaise: number } | { error: string };
 
-export function quote(b: Term, target: Plan, current: Plan | null, now = Date.now()): Quote {
+type PlanTerm = Pick<Plan, "key" | "name" | "pricePaise" | "months" | "sort">;
+export function quote(b: Term, target: PlanTerm, current: PlanTerm | null, now = Date.now()): Quote {
   if (target.pricePaise <= 0) return { error: "The free plan needs no payment." };
   const active = b.plan !== "free" && !!b.planExpiresAt && b.planExpiresAt.getTime() > now;
   if (!active) return { kind: "new", amountPaise: target.pricePaise };
@@ -114,7 +116,12 @@ export async function activate(paymentId: number, set: { razorpayPaymentId?: str
     };
     return tx.invoice.update({ where: { id: inv.id }, data: { number, data: JSON.stringify(data) } });
   });
-  if (issued) notifyReferrer(paymentId).catch(() => {}); // PAY-16: never holds up the payment
+  if (issued) {
+    notifyReferrer(paymentId).catch(() => {}); // PAY-16: never holds up the payment
+    // PAY-08: the invoice goes to the owner's confirmed email
+    db.payment.findUniqueOrThrow({ where: { id: paymentId } }).then((p) => alertOwner(p.businessId, "invoice", issued.number, undefined,
+      { title: `Invoice ${issued.number}`, body: `Your ${p.plan} plan is active. Invoice ${issued.number} is ready to download.`, url: `/invoice/${issued.number}/pdf` })).catch(() => {});
+  }
   return issued;
 }
 
@@ -140,6 +147,17 @@ export const verifyWebhook = (rawBody: string, signature: string | null) =>
 type RzpPayment = { id: string; order_id: string; status: string; error_description?: string };
 
 // PAY-11: full refund drops the business to Free; a partial refund keeps the plan
+export async function failPayment(where: { id: number } | { razorpayOrderId: string }, reason: string) {
+  const p = await db.payment.findUnique({ where });
+  if (!p) return;
+  const why = reason.slice(0, 200) || "Payment failed";
+  const changed = await db.payment.updateMany({ where: { id: p.id, status: "created" }, data: { status: "failed", failureReason: why } });
+  if (!changed.count) return;
+  const href = `/dashboard/${p.businessId}/billing`, text = `Your payment for the ${p.plan} plan didn't go through: ${why}. Your plan is unchanged; you can try again.`;
+  await notifyOwner(p.businessId, text, href);
+  await alertOwner(p.businessId, "payment_failed", String(p.id), undefined, { title: "Payment failed", body: text, url: href });
+}
+
 export async function refund(paymentId: number, amountPaise: number) {
   const p = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
   if (!["paid", "partially_refunded"].includes(p.status)) throw new Error("Only paid payments can be refunded.");
@@ -155,6 +173,7 @@ export async function refund(paymentId: number, amountPaise: number) {
 
 // --- daily job: reminders, expiry after grace, reconciliation (PAY-05, PAY-06, PAY-10) ---------
 export async function dailyJob(now = new Date()) {
+  await db.hit.deleteMany({ where: { at: { lt: new Date(now.getTime() - 31 * DAY) } } });
   const log: string[] = [...(await checkSocial()), ...(await verificationJob(now)), ...(await weeklySummary(now))]; // SOC-04, VER-09/10, ANL-07
   const paid = await db.business.findMany({ where: { plan: { not: "free" }, planExpiresAt: { not: null } } });
   for (const b of paid) {

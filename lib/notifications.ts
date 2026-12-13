@@ -26,7 +26,8 @@ export async function notify(m: Msg, now = new Date()): Promise<"sent" | "skippe
   const skip = async (why: string) => { await db.notification.upsert({ where: { dedupe: m.dedupe }, update: {}, create: row("skipped", why) }); return "skipped" as const; };
 
   if (await db.notification.findFirst({ where: { dedupe: m.dedupe, status: { in: ["sent", "delivered"] } } })) return "skipped"; // NOT-06 de-dupe
-  if (!(await hasOptIn(m.mobile, m.channel, m.purpose))) return skip("no opt-in");              // NOT-03/05: consent first
+  // NOT-05: consent first; the exception is email about your own business, which is transactional and only goes to a confirmed address
+  if (!(m.channel === "email" && m.purpose === "alerts") && !(await hasOptIn(m.mobile, m.channel, m.purpose))) return skip("no opt-in");
   if (m.purpose === "marketing") {
     if (quietHours(now)) return skip("quiet hours");
     const recent = await db.notification.count({ where: { mobile: m.mobile, channel: m.channel, purpose: "marketing", status: { in: ["sent", "delivered"] }, createdAt: { gt: new Date(now.getTime() - 7 * DAY) } } });
@@ -54,12 +55,16 @@ export async function notify(m: Msg, now = new Date()): Promise<"sent" | "skippe
   }
 }
 
-// Alerts about one business go to its owner on every channel the owner opted in to
-export async function alertOwner(businessId: number, event: string, key: string, wa: NonNullable<Msg["wa"]>, push: PushMsg) {
+// Alerts about one business go to its owner: WhatsApp and push if they opted in, email if their address is confirmed.
+// `text` replaces the push body in the email when the email should carry more detail.
+export async function alertOwner(businessId: number, event: string, key: string, wa: NonNullable<Msg["wa"]> | undefined, push: PushMsg, text?: string) {
   const b = await db.business.findUnique({ where: { id: businessId }, include: { owner: true } });
   if (!b?.owner) return;
-  for (const channel of ["whatsapp", "push"] as const)
-    await notify({ mobile: b.owner.mobile, channel, purpose: "alerts", event, dedupe: `${event}:${key}:${channel}`, wa, push });
+  const email = { subject: `YatraKhoj: ${push.title}`, text: `${text ?? push.body}\n\n${process.env.SITE_URL ?? "http://localhost:3000"}${push.url ?? ""}` };
+  for (const channel of ["whatsapp", "push", "email"] as const) {
+    if ((channel === "whatsapp" && !wa) || (channel === "email" && !(b.owner.email && b.owner.emailVerifiedAt))) continue;
+    await notify({ mobile: b.owner.mobile, channel, purpose: "alerts", event, dedupe: `${event}:${key}:${channel}`, wa, push, email });
+  }
 }
 
 // --- NOT-09: who a broadcast can reach. Opt-in is checked per person when sending, so these are only candidates. ---

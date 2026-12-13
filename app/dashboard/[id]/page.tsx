@@ -1,3 +1,4 @@
+import ConfirmNumber from "./ConfirmNumber";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
@@ -46,7 +47,7 @@ async function resubmit(fd: FormData) {
   redirect(`/dashboard/${bid}?msg=${encodeURIComponent("Sent back to our team.")}`);
 }
 
-export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string; s?: string } & LeadFilter> }) {
+export default async function Dashboard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; p?: string; s?: string; af?: string; at?: string } & LeadFilter> }) {
   const id = Number((await params).id);
   const user = await requireUser(`/dashboard/${id}`);
   const b = await db.business.findFirst({ where: { id, ...ownBusinesses(user, "any") }, include: { destination: { select: { name: true, places: true, lat: true, lng: true } }, category: true, alsoIn: { select: { id: true } } } });
@@ -89,7 +90,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             <ul className="space-y-1 text-sm">{c.todo.slice(0, 3).map((t) => <li key={t.label}><a href={t.href} className="font-bold text-pine-800 hover:underline">{t.label} →</a></li>)}</ul>
           </section>);
       })()}
-      {at("home") && <Analytics b={b} period={period} advanced={b.plan === "premium" || user.isAdmin} />}
+      {at("home") && <Analytics b={b} period={period} from={sp.af} to={sp.at} advanced={b.plan === "premium" || user.isAdmin} />}
       {at("home") && can.has("staff") && <Campaigns b={b} period={period} isAdmin={user.isAdmin} />}
       {at("leads") && can.has("enquiries") && (
         <section id="leads" className="scroll-mt-24 space-y-4">
@@ -157,6 +158,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       {at("profile") && can.has("staff") && <Verification b={b} />}
       {at("profile") && can.has("staff") && <Social b={b} />}
       {at("profile") && can.has("staff") && <Basics b={b} />}
+      {(at("profile") || at("home")) && can.has("staff") && <ConfirmNumber b={b} />}
       {at("profile") && can.has("staff") && <Details b={b} dests={await db.destination.findMany({ where: { published: true, id: { not: b.destinationId } }, select: { id: true, name: true }, orderBy: { name: "asc" } })} />}
       {at("profile") && can.has("staff") && <Units b={b} />}
       {at("profile") && can.has("staff") && <Locality b={b} />}

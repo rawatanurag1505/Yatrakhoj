@@ -32,7 +32,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
       </form>
       {/* ANL-07 */}
       <form action={saveEmail} className="panel space-y-4 p-6">
-        <div className="field"><label htmlFor="email" className="label">Email for your weekly summary</label>
+        <div className="field"><label htmlFor="email" className="label">Email for alerts, invoices and your weekly summary</label>
           <input id="email" name="email" type="email" maxLength={120} defaultValue={u.email ?? ""} className="input" />
           <p className="hint">{u.email ? (u.emailVerifiedAt ? "Confirmed." : "Not confirmed yet: open the link we emailed you.") : "We email a confirmation link first."}</p></div>
         <label className="flex items-start gap-3"><input type="checkbox" name="summary" defaultChecked={on.has("email:summary")} className="mt-1 size-4" />

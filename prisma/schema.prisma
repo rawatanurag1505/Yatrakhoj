@@ -114,6 +114,8 @@ model Business {
   verifyDocs    VerificationDoc[]
   verifications Verification[]
   recommended   Boolean     @default(false) // FEAT-03: editorial pick, never sold; criteria at /recommended
+  featured      Boolean     @default(false) // FEAT-01: admin flag, set with a reason
+  verifiedMobile String? // VER-04: the number (digits with 91) the owner proved by OTP
   placements    Placement[]
   plan          String      @default("free") // free|starter|growth|business|premium; what features read
   planExpiresAt DateTime?   // PAY-04/06: features stay through a 7-day grace period, then the daily job sets plan = free
@@ -245,6 +247,15 @@ model Redirect {
   createdAt DateTime @default(now())
 }
 
+// Rolling-window rate limits (lib/limit.ts)
+model Hit {
+  id  Int      @id @default(autoincrement())
+  key String
+  at  DateTime @default(now())
+
+  @@index([key, at])
+}
+
 model Otp {
   mobile       String    @id
   codeHash     String
@@ -271,6 +282,7 @@ model Enquiry {
   followUpAt  DateTime?
   outcome     String?  // ENQ-13: the traveller's own answer, booked|not_booked (separate from the business's status)
   outcomeAt   DateTime?
+  device      String    @default("") // ENQ-04: mobile|tablet|desktop
   createdAt   DateTime @default(now())
 }
 
@@ -286,6 +298,8 @@ model Review {
   holdReason String?
   verified   Boolean  @default(false) // reviewer sent an enquiry to this business (REV-04)
   reports    Int      @default(0)
+  reportNote String   @default("") // REV-07: the reasons people gave
+  removeReason String? // REV-08: why a moderator rejected it
   aspects    String   @default("{}") // REV-01 optional sub-ratings, JSON {"Service": 4, ...}
   photos     String   @default("")   // REV-03 up to 5 photo ids, comma-separated
   reply      String?
@@ -354,6 +368,9 @@ model Plan {
   pricePaise Int
   months     Int    @default(12)
   sort       Int
+  photos     Int? // PAY-01: limits an admin can change; null = the built-in value (lib/limits.ts)
+  videos     Int?
+  faqs       Int?
 }
 
 model Payment {
@@ -623,6 +640,10 @@ model Post {
   body          String         // see lib/blog.ts for the format
   status        String         @default("draft") // draft|published; published with a future publishedAt = scheduled
   kind          String         @default("Travel guide") // CMS-02 content type, see lib/blog.ts KINDS
+  image         String? // CMS-01: uploads/<image>.webp
+  tags          String         @default("") // comma-separated
+  seoTitle      String?
+  related       String         @default("") // business slugs, comma-separated
   publishedAt   DateTime?
   destination   Destination?   @relation(fields: [destinationId], references: [id])
   destinationId Int?

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
-import { KINDS } from "@/lib/blog";
+import { KINDS, STATUSES } from "@/lib/blog";
+import { photoUrl } from "@/lib/photos";
 import { db } from "@/lib/db";
 import { istDay } from "@/lib/ist";
 import Act from "../../Act";
@@ -40,9 +41,15 @@ export default async function Editor({ params, searchParams }: { params: Promise
           <p className="hint">Leave a blank line between paragraphs. Start a line with ## for a heading.</p></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="field"><label className="label" htmlFor="st">Status</label>
-            <select id="st" name="status" defaultValue={p?.status ?? "draft"} className="input"><option value="draft">Draft (hidden)</option><option value="published">Published</option></select></div>
+            <select id="st" name="status" defaultValue={p?.status ?? "draft"} className="input">{Object.entries(STATUSES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
           <div className="field"><label className="label" htmlFor="pa">Publish date (IST; a future date schedules it)</label><input id="pa" type="date" name="publishedAt" defaultValue={ist(p?.publishedAt ?? null)} className="input" /></div>
         </div>
+        <div className="field"><label className="label" htmlFor="img">Featured picture (JPG, PNG or WebP, at least 800 px wide)</label>
+          {p?.image && <img src={photoUrl(p.image, true)} alt="Current featured picture" className="h-24 w-32 rounded object-cover" />}
+          <input id="img" type="file" name="image" accept="image/jpeg,image/png,image/webp" /></div>
+        <div className="field"><label className="label" htmlFor="tg">Tags, separated by commas</label><input id="tg" name="tags" maxLength={300} defaultValue={p?.tags} className="input" /></div>
+        <div className="field"><label className="label" htmlFor="rb">Related listings: page names, separated by commas</label><input id="rb" name="related" maxLength={600} defaultValue={p?.related} placeholder="himalayan-view-homestay-chopta" className="input" /></div>
+        <div className="field"><label className="label" htmlFor="sx">Search engine title (optional)</label><input id="sx" name="seoTitle" maxLength={70} defaultValue={p?.seoTitle ?? ""} className="input" /></div>
         <button className="btn-primary h-10 w-fit">Save</button>
       </form>
 

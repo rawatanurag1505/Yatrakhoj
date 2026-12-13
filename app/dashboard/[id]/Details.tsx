@@ -3,7 +3,8 @@ import { attrFields, parseAttrs, PRICE_UNIT } from "@/lib/attributes";
 import { choices } from "@/lib/choices";
 import { saveDetails } from "@/lib/details";
 import { MONTHS } from "@/lib/closure";
-import { FAQ_LIMIT, MAX_ALSO } from "@/lib/details";
+import { MAX_ALSO } from "@/lib/details";
+import { planLimits } from "@/lib/limits";
 import { rows } from "@/lib/destination";
 import { currentUser } from "@/lib/session";
 import { DAYS, DAY_NAME, parseHours } from "@/lib/hours";
@@ -20,7 +21,7 @@ async function save(fd: FormData) {
 }
 
 export default async function Details({ b, dests }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; hours: string; category: { groupName: string }; alsoIn: { id: number }[]; plan: string; closedMonths: string; tempClosed: boolean; faqs: string; hiddenPlaces: string; destination: { places: string; lat: number; lng: number } }; dests: { id: number; name: string }[] }) {
-  const custom = await choices();
+  const custom = await choices(), faqMax = (await planLimits(b.plan)).faqs;
   const group = b.category.groupName, a = parseAttrs(b.attrs), hrs = parseHours(b.hours) ?? {};
   const has = (k: string, v: string) => Array.isArray(a[k]) && (a[k] as string[]).includes(v);
   return (
@@ -44,7 +45,7 @@ export default async function Details({ b, dests }: { b: { id: number; nameHi: s
           <div className="flex flex-wrap gap-2">{MONTHS.map((m, i) => (
             <label key={m} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-gray-500 has-[:checked]:bg-gray-100"><input type="checkbox" name="closed_month" value={i + 1} defaultChecked={b.closedMonths.split(",").includes(String(i + 1))} />{m}</label>))}</div>
           <label className="flex items-center gap-2"><input type="checkbox" name="temp_closed" value="1" defaultChecked={b.tempClosed} className="size-4" />Temporarily closed (until I untick this)</label></fieldset>
-        <div className="field"><label htmlFor="faqs" className="label">Questions travellers ask (up to {FAQ_LIMIT[b.plan] ?? FAQ_LIMIT.free} on your plan)</label>
+        <div className="field"><label htmlFor="faqs" className="label">Questions travellers ask (up to {faqMax} on your plan)</label>
           <textarea id="faqs" name="faqs" rows={4} maxLength={4000} defaultValue={b.faqs} placeholder="Is parking free? | Yes, for guests." className="w-full px-3 py-2" /><p className="hint">One per line: question | answer</p></div>
         {!!b.destination.places && <fieldset className="space-y-2"><legend className="font-medium">Hide nearby attractions</legend>
           <div className="flex flex-wrap gap-2">{rows(b.destination.places).map(([p]) => p.split(":")[0].trim()).map((name) => (

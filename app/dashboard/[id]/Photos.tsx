@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { addPhotos, makeCover as cover, mediaOf, removePhoto } from "@/lib/media";
-import { PHOTO_LIMIT, photoUrl } from "@/lib/photos";
+import { addPhotos, makeCover as cover, mediaOf, movePhotoUp, removePhoto, setAlt } from "@/lib/media";
+import { planLimits } from "@/lib/limits";
+import { photoUrl } from "@/lib/photos";
 import { currentUser } from "@/lib/session";
 
 // The rules live in lib/media.ts; each action there re-loads the business through ownBusinesses() (RBAC-04)
@@ -24,13 +25,25 @@ async function makeCover(fd: FormData) {
 async function remove(fd: FormData) {
   "use server";
   const id = Number(fd.get("bid")), user = await currentUser();
-  if (user) done(id, await removePhoto(user, id, Number(fd.get("pid"))));
+  if (user) done(id, await removePhoto(user, id, Number(fd.get("pid")), String(fd.get("reason") ?? "")));
+}
+
+async function up(fd: FormData) {
+  "use server";
+  const id = Number(fd.get("bid")), user = await currentUser();
+  if (user) done(id, await movePhotoUp(user, id, Number(fd.get("pid"))));
+}
+
+async function describe(fd: FormData) {
+  "use server";
+  const id = Number(fd.get("bid")), user = await currentUser();
+  if (user) done(id, await setAlt(user, id, Number(fd.get("pid")), String(fd.get("alt") ?? "")));
 }
 
 export default async function Photos({ id }: { id: number }) {
   const b = await myBusiness(id);
   if (!b) return null;
-  const limit = PHOTO_LIMIT[b.plan] ?? 0;
+  const limit = (await planLimits(b.plan)).photos, me = await currentUser(), why = !!me?.isAdmin && b.ownerId !== me.id;
   return (
     <section id="photos" className="scroll-mt-24 space-y-4">
       <h2 className="text-xl font-semibold tracking-tight">Photos ({b.photos.length}/{limit})</h2>
@@ -38,11 +51,14 @@ export default async function Photos({ id }: { id: number }) {
         {b.photos.map((p, i) => (
           <div key={p.id} className="space-y-1">
             <img src={photoUrl(p.file, true)} alt={p.alt} className="aspect-[4/3] w-full rounded object-cover" />
-            <div className="flex gap-2 text-xs">
+            <form action={describe} className="flex gap-1 text-xs"><input type="hidden" name="bid" value={id} /><input type="hidden" name="pid" value={p.id} />
+              <input key={p.alt} name="alt" defaultValue={p.alt} required maxLength={150} aria-label="Photo description" className="h-7 min-w-0 flex-1 px-2" /><button className="underline">Save</button></form>
+            <div className="flex flex-wrap gap-2 text-xs">
               {i === 0 ? <span className="font-semibold">Cover</span> : (
                 <form action={makeCover}><input type="hidden" name="bid" value={id} /><input type="hidden" name="pid" value={p.id} /><button className="underline">Make cover</button></form>
               )}
-              <form action={remove}><input type="hidden" name="bid" value={id} /><input type="hidden" name="pid" value={p.id} /><button className="text-red-600 underline">Delete</button></form>
+              <form action={remove}><input type="hidden" name="bid" value={id} /><input type="hidden" name="pid" value={p.id} />{why && <input name="reason" required maxLength={300} placeholder="Why remove it?" aria-label="Reason" className="mr-1 h-7 w-32 px-2" />}<button className="text-red-600 underline">Delete</button></form>
+              {i > 0 && <form action={up}><input type="hidden" name="bid" value={id} /><input type="hidden" name="pid" value={p.id} /><button className="underline">Move earlier</button></form>}
             </div>
           </div>
         ))}

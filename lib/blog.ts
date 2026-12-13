@@ -6,6 +6,10 @@ import { db } from "./db";
 export const PAGE_KIND = "Static page";
 export const KINDS = ["Travel guide", "Destination guide", "Trek guide", "How to reach", "Best hotels", "Best homestays", "Taxi guide", "Seasonal guide", "Yatra update", "Local culture", "Food guide", "Safety information", PAGE_KIND];
 
+export const STATUSES = { draft: "Draft (hidden)", review: "In review (hidden)", published: "Published" } as const;
+export type PostStatus = keyof typeof STATUSES;
+const list = (s: string, max: number) => [...new Set(s.split(",").map((x) => x.trim().slice(0, 80)).filter(Boolean))].slice(0, max).join(",");
+
 export type Block = { h: boolean; text: string };
 export const blocks = (body: string): Block[] =>
   body.replace(/\r\n/g, "\n").split(/\n{2,}/).map((s) => s.trim()).filter(Boolean).map((s) => (s.startsWith("## ") ? { h: true, text: s.slice(3).trim() } : { h: false, text: s }));
@@ -16,7 +20,7 @@ export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-"
 export const visible = (now = new Date()) => ({ status: "published", publishedAt: { lte: now } });
 const live = (p: { status: string; publishedAt: Date | null } | null, now: Date) => !!p && p.status === "published" && !!p.publishedAt && p.publishedAt <= now;
 
-export type PostInput = { title: string; slug: string; excerpt: string; body: string; destinationId: number | null; status: "draft" | "published"; publishedAt: Date | null; kind?: string };
+export type PostInput = { title: string; slug: string; excerpt: string; body: string; destinationId: number | null; status: PostStatus; publishedAt: Date | null; kind?: string; tags?: string; seoTitle?: string | null; related?: string; image?: string };
 
 // Creates or edits. Every edit that changes the text first keeps the old text as a revision (CMS-06). Returns null if the slug is taken.
 export async function savePost(id: number | null, p: PostInput, editorId: number, extra?: { lang: "en" | "hi"; translationOfId: number | null }) {
@@ -24,7 +28,7 @@ export async function savePost(id: number | null, p: PostInput, editorId: number
   if (!slug || !p.title.trim() || !p.body.trim()) return null;
   const clash = await db.post.findUnique({ where: { slug } });
   if (clash && clash.id !== id) return null;
-  const data = { ...p, kind: p.kind && KINDS.includes(p.kind) ? p.kind : undefined, slug, title: p.title.trim().slice(0, 120), excerpt: p.excerpt.trim().slice(0, 300), publishedAt: p.status === "published" ? (p.publishedAt ?? new Date()) : p.publishedAt };
+  const data = { ...p, kind: p.kind && KINDS.includes(p.kind) ? p.kind : undefined, ...(p.tags !== undefined && { tags: list(p.tags, 10) }), ...(p.related !== undefined && { related: list(p.related, 6) }), slug, title: p.title.trim().slice(0, 120), excerpt: p.excerpt.trim().slice(0, 300), publishedAt: p.status === "published" ? (p.publishedAt ?? new Date()) : p.publishedAt };
   if (!id) return db.post.create({ data: { ...data, lang: extra?.lang ?? "en", translationOfId: extra?.translationOfId ?? null, authorId: editorId } });
   const old = await db.post.findUniqueOrThrow({ where: { id } });
   if (old.title !== data.title || old.excerpt !== data.excerpt || old.body !== data.body)
@@ -36,7 +40,7 @@ export async function savePost(id: number | null, p: PostInput, editorId: number
 export async function restoreRevision(revisionId: number, editorId: number) {
   const r = await db.postRevision.findUnique({ where: { id: revisionId }, include: { post: true } });
   if (!r) return null;
-  return savePost(r.postId, { title: r.title, slug: r.post.slug, excerpt: r.excerpt, body: r.body, destinationId: r.post.destinationId, status: r.post.status as "draft" | "published", kind: r.post.kind, publishedAt: r.post.publishedAt }, editorId);
+  return savePost(r.postId, { title: r.title, slug: r.post.slug, excerpt: r.excerpt, body: r.body, destinationId: r.post.destinationId, status: r.post.status as PostStatus, kind: r.post.kind, publishedAt: r.post.publishedAt }, editorId);
 }
 
 // CMS-07: a Hindi draft linked to an English post, starting from the English text for the translator to replace

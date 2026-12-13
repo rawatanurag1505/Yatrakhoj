@@ -73,13 +73,19 @@ export async function searchBusinesses<I extends Prisma.BusinessInclude>(f: Filt
     && (!f.bbox || (b.lat != null && b.lng != null && b.lat >= bs && b.lat <= bn && b.lng >= bw && b.lng <= be)));
   const price = (b: { priceFrom: number | null }, none: number) => b.priceFrom ?? none;
   const km = (b: Parameters<typeof kmFor>[0]) => kmFor(b, f) ?? Infinity;
+  // SRCH-13: rating and the capped plan boost, plus a name match, a filled-in profile and (when we know where they are) closeness
+  const lower = words.map((w) => w.toLowerCase());
+  const relevance = (b: (typeof list)[number]) => score(b)
+    + (lower.some((w) => b.name.toLowerCase().includes(w)) ? 1 : 0)
+    + [b.description.length >= 100, !!b.priceFrom, !!b.hours, b.lat != null].filter(Boolean).length * 0.1
+    - (f.near && f.sort === "relevance" ? Math.min(km(b), 100) / 100 : 0);
   return out.sort(
     f.sort === "rating" ? (a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount
     : f.sort === "price_asc" ? (a, b) => price(a, Infinity) - price(b, Infinity)
     : f.sort === "price_desc" ? (a, b) => price(b, -1) - price(a, -1)
     : f.sort === "newest" ? (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
     : f.sort === "distance" ? (a, b) => km(a) - km(b) || score(b) - score(a)
-    : (a, b) => score(b) - score(a));
+    : (a, b) => relevance(b) - relevance(a));
 }
 
 // SRCH-14: edit distance, for "did you mean"
