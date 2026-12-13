@@ -17,8 +17,8 @@ export default async function BusinessForm({ action, owner = "", whatsapp = "", 
       <F id="bf-cat" label="Category"><select id="bf-cat" name="category" className="input">{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></F>
       <F id="bf-dest" label="Destination"><select id="bf-dest" name="destination" className="input">{dests.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></F>
       <F id="bf-addr" label="Address" wide><input id="bf-addr" name="address" required className="input" /></F>
-      <F id="bf-desc" label="Description" hint="What you offer, what makes it worth the trip, anything a traveller should know." wide>
-        <textarea id="bf-desc" name="description" rows={4} className="w-full px-3.5 py-3 text-[15px]" /></F>
+      <F id="bf-desc" label="Description" hint="At least 50 characters: what you offer, what makes it worth the trip, anything a traveller should know." wide>
+        <textarea id="bf-desc" name="description" rows={4} required minLength={50} className="w-full px-3.5 py-3 text-[15px]" /></F>
       <fieldset className="space-y-2 sm:col-span-2"><legend className="label mb-2">Exact location (optional, you can add it later)</legend>
         <PinPicker centres={Object.fromEntries(dests.map((d) => [d.id, [d.lat, d.lng]]))} /></fieldset>
       <fieldset className="sm:col-span-2"><legend className="label mb-2">Other destinations you serve (up to {MAX_ALSO})</legend>

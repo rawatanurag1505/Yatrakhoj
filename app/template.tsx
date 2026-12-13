@@ -26,6 +26,7 @@ const NAV: [string, string][] = [["/#destinations", "Destinations"], ["/search?q
 
 async function Header({ lang }: { lang: Lang }) {
   const u = await currentUser(), T = (s: string) => tr(lang, s), unread = u ? await unreadCount(u.id) : 0;
+  const nav = (await hasGuides(lang)) ? NAV : NAV.filter(([h]) => h !== "/blog");
   const link = "rounded-lg px-3 py-2 font-semibold whitespace-nowrap text-gray-700 hover:text-orange-600";
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur-xl print:hidden">
@@ -35,7 +36,7 @@ async function Header({ lang }: { lang: Lang }) {
       <div className="shell flex h-[72px] items-center gap-4">
         <Logo />
         <nav className="ml-auto hidden items-center gap-3 text-sm lg:flex" aria-label="Main">
-          {NAV.map(([h, l]) => <Link key={h} href={h} className={link}>{T(l)}</Link>)}
+          {nav.map(([h, l]) => <Link key={h} href={h} className={link}>{T(l)}</Link>)}
         </nav>
         <div className="ml-auto flex items-center gap-1.5 text-sm lg:ml-0">
           <LangSwitch lang={lang} className={`${link} max-sm:px-2`} />
@@ -66,14 +67,15 @@ async function Header({ lang }: { lang: Lang }) {
               </div>
             </details>
           </> : <>
-            <Link href="/login" className="btn-ghost h-10 px-4 max-sm:hidden">{T("Sign in")}</Link>
+            <><Link href="/login" className="btn-ghost h-10 px-4 max-sm:hidden">{T("Log in")}</Link>
+            <Link href="/login?mode=signup" className="text-sm font-bold text-pine-800 max-lg:hidden">{T("Sign up")}</Link></>
             <Link href="/register" className="btn-primary h-10 px-4 max-sm:px-3 max-sm:text-xs">{T("List your business")}</Link>
           </>}
           <details className="lg:hidden">
             <summary className="grid size-10 cursor-pointer list-none place-items-center rounded-xl border border-gray-300 [&::-webkit-details-marker]:hidden" aria-label="Menu"><List size={20} /></summary>
             <nav className="absolute inset-x-0 top-full grid border-b border-gray-200 bg-white px-5 pb-3 shadow-lg" aria-label="Mobile">
-              {NAV.map(([h, l]) => <Link key={h} href={h} className="border-b border-gray-200 py-3 text-sm font-bold text-pine-800 last:border-0">{T(l)}</Link>)}
-              {!u && <Link href="/login" className="py-3 text-sm font-bold text-pine-800 sm:hidden">{T("Sign in")}</Link>}
+              {nav.map(([h, l]) => <Link key={h} href={h} className="border-b border-gray-200 py-3 text-sm font-bold text-pine-800 last:border-0">{T(l)}</Link>)}
+              {!u && <><Link href="/login" className="py-3 text-sm font-bold text-pine-800 sm:hidden">{T("Log in")}</Link><Link href="/login?mode=signup" className="py-3 text-sm font-bold text-pine-800 lg:hidden">{T("Sign up")}</Link></>}
             </nav>
           </details>
         </div>
@@ -82,9 +84,11 @@ async function Header({ lang }: { lang: Lang }) {
   );
 }
 
+const hasGuides = async (lang: Lang) => (await indexFor(lang)).length > 0;
+
 async function Footer({ lang }: { lang: Lang }) {
   const T = (s: string) => tr(lang, s);
-  const [dests, cats, pages] = await Promise.all([db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }), db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } }), indexFor(lang, new Date(), PAGE_KIND)]);
+  const [dests, cats, pages, guides] = await Promise.all([db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }), db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } }), indexFor(lang, new Date(), PAGE_KIND), hasGuides(lang)]);
   const h = "mb-4 text-sm font-bold text-white", a = "block py-1.5 text-sm text-pine-200 hover:text-orange-300";
   return (
     <footer className="mt-24 bg-navy text-pine-100 print:hidden">
@@ -104,7 +108,7 @@ async function Footer({ lang }: { lang: Lang }) {
         </div>
         <div>
           <p className={h}>{T("For businesses")}</p>
-          <Link href="/blog" className={a}>{T("Travel guides")}</Link>
+          {guides && <Link href="/blog" className={a}>{T("Travel guides")}</Link>}
           <Link href="/register" className={a}>{T("List your business")}</Link>
           <Link href="/for-business#pricing" className={a}>{T("Plans & pricing")}</Link>
           <Link href="/dashboard" className={a}>{T("Owner dashboard")}</Link>

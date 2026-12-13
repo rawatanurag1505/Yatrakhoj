@@ -146,6 +146,7 @@ export default async function Profile({ params, searchParams }: P) {
       <div className={`rise grid gap-3 ${many ? "md:h-[420px] md:grid-cols-4 md:grid-rows-2" : tiles.length ? "md:grid-cols-[2fr_1fr]" : ""}`} style={{ "--i": 3 } as React.CSSProperties}>
         <div className={`relative overflow-hidden rounded-[1.125rem] border border-gray-200 bg-gray-100 ${many ? "aspect-[16/10] md:col-span-2 md:row-span-2 md:aspect-auto" : cover ? "aspect-[16/10]" : "aspect-[3/1] md:aspect-[5/1]"}`}>
           {cover ? <img src={photoUrl(cover.file)} alt={cover.alt} className="size-full object-cover" /> : <Ridges seed={b.slug} animate className="size-full" />}
+          {!cover && <span className="absolute bottom-4 left-4 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-bold text-pine-800">{tr(lang, "No photos yet")}</span>}
           {b.photos.length > 0 && <span className="absolute bottom-4 left-4 flex items-center gap-1.5 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-bold text-pine-800 backdrop-blur"><Camera size={14} />{b.photos.length} photo{b.photos.length > 1 ? "s" : ""}</span>}
         </div>
         {!!tiles.length && <div className={many ? "hidden md:contents" : "hidden gap-3 md:grid md:grid-rows-2"}>
@@ -329,7 +330,8 @@ export default async function Profile({ params, searchParams }: P) {
             </div>
             {!b.reviews.length && <div className="rounded-[1.125rem] border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">No reviews yet. Stayed or travelled with {b.name}? Be the first to say how it went.</div>}
 
-            {!isTeam && (
+            {!isTeam && !user && <p><Link href={`/login?next=${encodeURIComponent(`/business/${b.slug}#reviews`)}`} className="btn-primary">Log in to write a review</Link></p>}
+            {!isTeam && user && (
               <form action={submitReview} className="space-y-6 rounded-[1.125rem] border border-gray-200 bg-white p-6 md:p-8">
                 <div className="space-y-1">
                   <h3 className="text-lg font-semibold tracking-tight">{mine ? "Edit your review" : "Write a review"}</h3>
@@ -364,7 +366,7 @@ export default async function Profile({ params, searchParams }: P) {
                   <p className="hint">{mine?.photos ? "New photos replace your current ones. " : ""}Reviews with photos are checked before they appear.</p>
                 </div>
                 <p className="text-xs text-gray-500">By posting you agree to our <Link href="/review-guidelines" className="underline">review guidelines</Link>.</p>
-                <button className="btn-primary">{user ? "Submit review" : "Sign in to review"}</button>
+                <button className="btn-primary">Submit review</button>
               </form>
             )}
           </section>

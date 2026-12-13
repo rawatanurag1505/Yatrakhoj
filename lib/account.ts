@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { checkPassword, hashPassword } from "./auth";
+import { saveEmailPref } from "./preferences";
 // TRV-01/02, AUTH-10: a traveller's own profile, mobile change, reviews and account deletion. Every function takes the signed-in user.
 import type { User } from "@prisma/client";
 import { checkOtp, requestOtp } from "./auth";
@@ -64,8 +67,35 @@ export async function deleteAccount(u: User) {
     db.pushSub.deleteMany({ where: { userId: u.id } }),
     db.session.deleteMany({ where: { userId: u.id } }),
     db.trip.deleteMany({ where: { userId: u.id } }),
-    db.user.update({ where: { id: u.id }, data: { mobile: `deleted-${u.id}`, name: null, photo: null, email: null, emailVerifiedAt: null, blocked: true, referralCode: null } }),
+    db.user.update({ where: { id: u.id }, data: { mobile: `deleted-${u.id}`, name: null, photo: null, email: null, emailVerifiedAt: null, passwordHash: null, blocked: true, referralCode: null } }),
   ]);
   if (u.photo) await deletePhotoFiles(u.photo);
   return null;
+}
+
+// AUTH-06: email and password, as a second way in. The mobile stays the account; an address only works once its owner
+// has confirmed it. Team accounts (ADM-12) still need the mobile code after the password.
+export const isAdminAccount = (u: User) => u.isAdmin || !!u.adminRoleId;
+export const isStaff = (u: User) => isAdminAccount(u) || u.isVerifier || u.isSales;
+const badEmail = (email: string) => (z.email().max(120).safeParse(email.trim().toLowerCase()).success ? null : "That email address doesn't look right.");
+export const loginProblem = (email: string, password: string) => badEmail(email) ?? (password.length < 8 || password.length > 200 ? "Use a password of at least 8 characters." : null);
+
+export async function setEmailLogin(u: User, email: string, password: string): Promise<{ ok: boolean; message: string }> {
+  // an admin adds only the address: their password is the admin one, and typing it proves it's them
+  const admin = isAdminAccount(u);
+  const problem = admin ? badEmail(email) ?? (checkPassword(password.slice(0, 200), u.passwordHash) ? null : "That isn't your admin password.") : loginProblem(email, password);
+  if (problem) return { ok: false, message: problem };
+  const summary = await db.optIn.findFirst({ where: { mobile: u.mobile, channel: "email", purpose: "summary" } });
+  const saved = await saveEmailPref(u, email, !!summary);
+  if (!saved.ok || admin) return saved;
+  await db.user.update({ where: { id: u.id }, data: { passwordHash: hashPassword(password) } });
+  return saved;
+}
+
+const NOBODY = hashPassword("nobody"); // checked when no account matches, so timing doesn't tell
+export async function emailLogin(email: string, password: string) {
+  if (badEmail(email) || !password || password.length > 200) return null;
+  const list = await db.user.findMany({ where: { email: email.trim().toLowerCase(), emailVerifiedAt: { not: null }, passwordHash: { not: null }, blocked: false }, take: 5 });
+  if (!list.length) checkPassword(password, NOBODY);
+  return list.find((u) => checkPassword(password, u.passwordHash)) ?? null;
 }

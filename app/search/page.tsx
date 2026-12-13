@@ -48,7 +48,10 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
           {q ? <><span className="font-mono text-ink">{list.length}</span> result{list.length === 1 ? "" : "s"} for “{q}”</> : <>All <span className="font-mono text-ink">{list.length}</span> listing{list.length === 1 ? "" : "s"}</>}
         </p>
       </div>
-      <form action="/search" className="panel space-y-4 p-4">
+      <div className="space-y-3">
+        <input id="show-filters" type="checkbox" className="peer sr-only md:hidden" />
+        <label htmlFor="show-filters" className="btn-ghost h-11 w-fit cursor-pointer px-5 peer-focus-visible:ring-2 peer-focus-visible:ring-pine-400 md:hidden">{T("Filters")}{chips.length ? ` (${chips.length})` : ""}</label>
+      <form action="/search" className="panel space-y-4 p-4 max-md:hidden max-md:peer-checked:block">
         <input type="hidden" name="q" value={q} /><input type="hidden" name="near" value={f.near} /><input type="hidden" name="bbox" value={f.bbox} />
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="space-y-1"><span className="label">{T("Sort by")}</span><select name="sort" defaultValue={f.sort} className={sel}>{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{T(v)}</option>)}</select></label>
@@ -65,6 +68,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
           <div className="mt-3 flex flex-wrap gap-2">{facilities.map((a) => <label key={a} className="chip h-9 cursor-pointer gap-1.5 has-[:checked]:border-pine-700 has-[:checked]:bg-pine-50"><input type="checkbox" name="am" value={a} defaultChecked={f.am.includes(a)} />{a}</label>)}</div></details>
         <button className="btn-primary h-10 px-5">{T("Apply")}</button>
       </form>
+      </div>
       {f.sort === "distance" && !f.near && !f.dest && <p className="text-sm text-gray-500">{T("Tap Near me, or pick a destination, to sort by distance.")}</p>}
       {!!chips.length && (
         <div className="flex flex-wrap items-center gap-2" aria-label={T("Applied filters")}>

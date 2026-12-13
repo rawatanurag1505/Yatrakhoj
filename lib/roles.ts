@@ -36,9 +36,9 @@ export const areasFromForm = (all: string[]) => [...new Set(roleAreas(all.join("
 export async function assignRole(userId: number, roleId: number | null, password: string): Promise<string | null> {
   const u = await db.user.findUnique({ where: { id: userId } });
   if (!u || u.isAdmin) return "That account can't be given a role.";
-  if (roleId === null) { await db.user.update({ where: { id: userId }, data: { adminRoleId: null } }); return null; }
+  if (roleId === null) { await db.user.update({ where: { id: userId }, data: { adminRoleId: null, passwordHash: null } }); return null; } // someone else chose that password
   if (!(await db.adminRole.findUnique({ where: { id: roleId } }))) return "Unknown role.";
-  if (!u.passwordHash && password.length < 10) return "Set a password of at least 10 characters for this person's admin sign-in.";
+  if (!(u.adminRoleId && u.passwordHash) && password.length < 10) return "Set a password of at least 10 characters for this person's admin sign-in.";
   await db.user.update({ where: { id: userId }, data: { adminRoleId: roleId, ...(password && { passwordHash: hashPassword(password) }) } });
   return null;
 }

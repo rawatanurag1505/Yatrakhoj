@@ -22,6 +22,7 @@ export default async function BusinessCard({ b, i = 0, slot }: { b: B; i?: numbe
         {cover
           ? <img src={photoUrl(cover.file, true)} alt={cover.alt} loading="lazy" className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]" />
           : <Ridges seed={b.slug} className="size-full transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]" />}
+        {!cover && <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-gray-700">{tr(lang, "No photos yet")}</span>}
         <span className="absolute top-3 left-3 rounded-full border border-white/50 bg-white/80 px-2.5 py-1 text-xs font-medium text-gray-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur">{nm(lang, b.category)}</span>
         <span className="absolute top-3 right-3 flex gap-1.5"><Badges b={b} sponsored={!!slot} lang={lang} /></span>
       </div>

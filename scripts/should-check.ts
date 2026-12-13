@@ -60,7 +60,7 @@ import { savedIds, toggleSaved } from "../lib/trips";
   } finally {
     await db.setting.deleteMany({ where: { key: { startsWith: "company." } } });
     for (const s of before) await db.setting.create({ data: { key: s.key, value: s.value } });
-    await db.business.deleteMany({ where: { name: { startsWith: "Zz " } } });
+    await db.business.deleteMany({ where: { name: { in: ["Zz Import One", "Zz Two", "Zz Bad"] } } });
     await db.user.delete({ where: { id: user.id } });
   }
   console.log("should-check ok");

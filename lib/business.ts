@@ -15,6 +15,7 @@ export async function businessFromForm(fd: FormData): Promise<Prisma.BusinessUnc
   const phone = g("phone") || wa;
   if (!name || !dest || !cat || !g("address")) return "Fill in the name, category, destination and address.";
   if (!/^\d{10}$/.test(wa) || !/^\d{10}$/.test(phone)) return "Phone and WhatsApp numbers are 10 digits.";
+  if (g("description").length < 50) return "Describe your business in at least 50 characters.";
   // MAP-02: optional at sign-up, but if given it has to be near the destination
   const pin = pinFromForm(g("pin"), dest);
   if (!pin) return `The map pin has to be within 60 km of ${dest.name}.`;

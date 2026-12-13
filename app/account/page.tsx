@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { myReviews } from "@/lib/account";
+import { isAdminAccount, isStaff, myReviews } from "@/lib/account";
 import { photoUrl } from "@/lib/photos";
 import { requireUser } from "@/lib/session";
 import ChangeMobile from "./ChangeMobile";
-import { profile, removeAccount, removeReview } from "./actions";
+import { emailAndPassword, profile, removeAccount, removeReview } from "./actions";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My account", robots: { index: false } };
 
@@ -24,6 +24,14 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             <button className="btn-primary h-10 px-5">Save profile</button>
           </div>
         </form>
+      </section>
+
+      <section className="panel space-y-3 p-5"><h2 className="text-lg font-semibold">Email and password</h2>
+        <p className="text-sm text-gray-600">{u.emailVerifiedAt && u.passwordHash ? "You can log in with this email." : u.email && u.passwordHash ? "Open the link we emailed you, then you can log in with this email." : "Set these to log in with email."}{isAdminAccount(u) ? " Enter your current admin password; it doesn't change. A code to your mobile is still needed." : isStaff(u) ? " A code to your mobile is still needed." : ""}</p>
+        <form action={emailAndPassword} className="flex flex-wrap items-end gap-3">
+          <div className="field"><label htmlFor="email" className="label">Email</label><input id="email" name="email" type="email" required maxLength={120} autoComplete="username" defaultValue={u.email ?? ""} className="input h-10" /></div>
+          <div className="field"><label htmlFor="password" className="label">{isAdminAccount(u) ? "Admin password" : "New password (8 or more characters)"}</label><input id="password" name="password" type="password" required minLength={isAdminAccount(u) ? undefined : 8} maxLength={200} autoComplete={isAdminAccount(u) ? "current-password" : "new-password"} className="input h-10" /></div>
+          <button className="btn-primary h-10 px-5">Save</button></form>
       </section>
 
       <section className="panel space-y-3 p-5"><h2 className="text-lg font-semibold">Change mobile number</h2>

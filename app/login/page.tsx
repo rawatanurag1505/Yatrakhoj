@@ -1,12 +1,16 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import Ridges from "@/components/Ridges";
 import { currentUser, safeNext } from "@/lib/session";
-import LoginForm from "./LoginForm";
+import LoginForm, { EmailForm } from "./LoginForm";
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; admin?: string }> }) {
+export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; admin?: string; mode?: string; by?: string }> }) {
   const sp = await searchParams;
   const next = safeNext(sp.next);
   if (await currentUser()) redirect(next);
+  const signup = !sp.admin && sp.mode === "signup", byEmail = !signup && sp.by === "email";
+  const to = (q: Record<string, string>) => `/login?${new URLSearchParams({ ...q, ...(sp.admin && { admin: "1" }), ...(next !== "/" && { next }) })}`;
+  const tab = (on: boolean) => `flex-1 rounded-full px-3 py-2 text-center text-sm font-bold ${on ? "bg-pine-800 text-white" : "text-gray-600 hover:text-ink"}`;
   return (
     <main className="shell grid items-stretch gap-6 py-8 md:py-12 lg:grid-cols-[1.1fr_1fr]">
       {/* The ridges are the design's sunrise photo: a navy panel with the pitch and three reasons to sign in */}
@@ -24,13 +28,21 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       </section>
       <section className="grid place-items-center" aria-label="Account">
         <div className="panel w-full max-w-md space-y-8 p-7 md:p-10">
+          {!sp.admin && <nav aria-label="Log in or sign up" className="flex gap-1 rounded-full border border-gray-200 bg-white p-1">
+            <Link href={to({})} aria-current={!signup ? "page" : undefined} className={tab(!signup)}>Log in</Link>
+            <Link href={to({ mode: "signup" })} aria-current={signup ? "page" : undefined} className={tab(signup)}>Sign up</Link>
+          </nav>}
           <div className="space-y-2">
             <p className="eyebrow">{sp.admin ? "Admin" : "Welcome to YatraKhoj"}</p>
-            <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{sp.admin ? "Admin sign in" : "Sign in with your mobile"}</h1>
-            <p className="text-gray-600">{sp.admin ? "Staff access only." : "New here? Signing in creates your free traveller account."}</p>
+            <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{sp.admin ? "Admin sign in" : signup ? "Create your account" : "Log in"}</h1>
+            <p className="text-gray-600">{sp.admin ? "Staff access only." : next === "/register" ? (signup ? "You need an account to list your business. Already have one? Choose Log in." : "Log in to list your business.") : signup ? "Free for travellers. We check your mobile with a code." : "Welcome back."}</p>
           </div>
-          <LoginForm next={next} admin={!!sp.admin} />
-          <p className="border-t border-gray-200 pt-5 text-center text-xs text-gray-500">🔒 One number, no password. We text you a code each time. <b className="text-gray-700">Travel with peace of mind.</b></p>
+          {!signup && <nav aria-label="Log in with" className="flex gap-4 text-sm font-semibold">
+            <Link href={to({})} aria-current={!byEmail ? "true" : undefined} className={!byEmail ? "text-pine-800 underline underline-offset-8" : "text-gray-500"}>Mobile code</Link>
+            <Link href={to({ by: "email" })} aria-current={byEmail ? "true" : undefined} className={byEmail ? "text-pine-800 underline underline-offset-8" : "text-gray-500"}>Email and password</Link>
+          </nav>}
+          {byEmail ? <EmailForm next={next} /> : <LoginForm key={signup ? "up" : "in"} next={next} admin={!!sp.admin} signup={signup} />}
+          <p className="border-t border-gray-200 pt-5 text-center text-xs text-gray-500">🔒 Your mobile number is your account. <b className="text-gray-700">Travel with peace of mind.</b></p>
         </div>
       </section>
     </main>

@@ -41,8 +41,8 @@ export async function saveEmailPref(u: User, raw: string, summary: boolean): Pro
   else await db.optIn.deleteMany({ where: { mobile: u.mobile, channel: "email", purpose: "summary" } });
   if (email && !(same && u.emailVerifiedAt)) {
     try {
-      await sendEmail(email, "Confirm your email for YatraKhoj", `Open this link to confirm ${email} for your weekly YatraKhoj summary:\n\n${confirmLink(u.id, email)}\n\nIf this wasn't you, ignore this email.`);
-      return { ok: true, message: `Saved. We sent a confirmation link to ${email}; the summary starts once you open it.` };
+      await sendEmail(email, "Confirm your email for YatraKhoj", `Open this link to confirm ${email} on YatraKhoj:\n\n${confirmLink(u.id, email)}\n\nIf this wasn't you, ignore this email.`);
+      return { ok: true, message: `Saved. We sent a confirmation link to ${email}; open it to confirm the address.` };
     } catch { return { ok: true, message: "Saved, but we couldn't send the confirmation email. Try again in a moment." }; }
   }
   return { ok: true, message: "Saved." };

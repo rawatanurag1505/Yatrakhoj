@@ -33,7 +33,7 @@ import { businessFromForm } from "../lib/business";
   const cat = await db.category.findFirstOrThrow({ where: { id: b.categoryId } });
   await db.category.update({ where: { id: cat.id }, data: { active: false } });
   const fd = new FormData();
-  for (const [k, v] of Object.entries({ name: "X", whatsapp: "9876543210", address: "y", destination: b.destinationId, category: cat.id })) fd.set(k, String(v));
+  for (const [k, v] of Object.entries({ name: "X", whatsapp: "9876543210", description: "A test description long enough to pass the fifty character rule.", address: "y", destination: b.destinationId, category: cat.id })) fd.set(k, String(v));
   assert.equal(typeof (await businessFromForm(fd)), "string", "off category refused");
   await db.category.update({ where: { id: cat.id }, data: { active: true } });
   assert.equal(typeof (await businessFromForm(fd)), "object", "same form passes once it is on again");

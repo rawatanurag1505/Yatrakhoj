@@ -56,11 +56,11 @@ export default async function Home() {
               {cats.filter((c) => c._count.businesses).map((c) => <Link key={c.id} href={`/search?q=${encodeURIComponent(c.name)}`} className="rounded-full border border-white/30 bg-white/10 px-3 py-1.5 text-sm hover:bg-white hover:text-pine-800">{nm(lang, c)}</Link>)}
             </div>
           </div>
-          <dl className="rise mx-auto mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-white/20 pt-6" style={{ "--i": 4 } as React.CSSProperties}>
+          {listed.length >= 50 && <dl className="rise mx-auto mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-white/20 pt-6" style={{ "--i": 4 } as React.CSSProperties}>
             {[[listed.length, "listings"], [dests.length, "destinations"], [cats.length, "categories"]].map(([n, l]) => (
               <div key={l}><dt className="sr-only">{T(l as string)}</dt><dd className="font-mono text-2xl font-semibold tracking-tight">{n}</dd><p className="text-xs text-pine-200">{T(l as string)}</p></div>
             ))}
-          </dl>
+          </dl>}
         </div></div>
       </section>
 

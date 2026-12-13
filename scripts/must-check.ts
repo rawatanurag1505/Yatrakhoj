@@ -20,7 +20,7 @@ import { deletePhotoFiles, ORIGINAL_DIR, processPhoto, UPLOAD_DIR } from "../lib
   assert.equal((w.createdAt as { gte: Date }).gte.toISOString(), "2026-01-01T18:30:00.000Z"); // midnight in India
 
   const [d, other] = await db.destination.findMany({ where: { published: true }, take: 2 }), cat = await db.category.findFirstOrThrow({ where: { active: true } });
-  const form = (extra: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries({ name: "Zz Must", whatsapp: "9300000021", address: "Road", category: String(cat.id), destination: String(d.id), ...extra })) f.set(k, v); return f; };
+  const form = (extra: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries({ name: "Zz Must", whatsapp: "9300000021", description: "A test description long enough to pass the fifty character rule.", address: "Road", category: String(cat.id), destination: String(d.id), ...extra })) f.set(k, v); return f; };
   const plain = await businessFromForm(form({}));
   assert.ok(typeof plain === "object" && plain.phone === "+919300000021" && plain.lat === null, "phone defaults to WhatsApp, no invented pin");
   const full = await businessFromForm(form({ phone: "9300000022", pin: `${d.lat}, ${d.lng}`, also: String(other.id) }));

@@ -4,19 +4,20 @@ import { ChatCircleText, CheckCircle, Storefront } from "@phosphor-icons/react/d
 import BusinessForm from "@/components/BusinessForm";
 import { businessFromForm } from "@/lib/business";
 import { db } from "@/lib/db";
-import { currentUser, requireUser } from "@/lib/session";
+import { currentUser } from "@/lib/session";
 export const dynamic = "force-dynamic";
 async function create(fd: FormData) {
   "use server";
   const user = await currentUser();
-  if (!user) redirect("/login?next=/register");
+  if (!user) redirect("/login?mode=signup&next=/register");
   const data = await businessFromForm(fd);
   if (typeof data === "string") redirect(`/register?msg=${encodeURIComponent(data)}`);
   await db.business.create({ data: { ...data, ownerId: user.id } });
   redirect("/dashboard?submitted=1");
 }
 export default async function Register({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  const user = await requireUser("/register"), { msg } = await searchParams;
+  const user = await currentUser(), { msg } = await searchParams;
+  if (!user) redirect("/login?mode=signup&next=/register");
   const steps = [[Storefront, "Fill in the basics", "Takes about two minutes. You can add photos after."], [CheckCircle, "We check it", "Usually within a day, so travellers can trust every listing."], [ChatCircleText, "Enquiries arrive on WhatsApp", "Straight to your number, with no commission."]] as const;
   return (
     <main className="shell grid gap-12 py-10 md:py-14 lg:grid-cols-[1fr_1.4fr]">

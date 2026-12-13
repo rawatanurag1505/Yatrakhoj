@@ -174,7 +174,7 @@ model User {
   email        String?    // ANL-07: for the weekly summary; only used once emailVerifiedAt is set (the owner clicked the link we mailed)
   emailVerifiedAt DateTime?
   isAdmin      Boolean    @default(false)
-  passwordHash String?    // admins only: second factor on top of OTP
+  passwordHash String?    // admins: second factor on top of OTP. Others: optional email log in
   blocked      Boolean    @default(false) // ADM-05: can't sign in, existing sessions stop working
   isVerifier   Boolean    @default(false) // VER-10: may view and accept/reject verification documents (granting the badge stays admin-only)
   adminRole    AdminRole? @relation(fields: [adminRoleId], references: [id], onDelete: SetNull) // RBAC-02: limited admin access; a super admin (isAdmin) needs none

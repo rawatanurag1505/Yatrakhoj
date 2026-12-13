@@ -1,9 +1,9 @@
 "use server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { confirmChangeMobile, deleteAccount, deleteReview, saveProfile, startChangeMobile } from "@/lib/account";
+import { confirmChangeMobile, deleteAccount, deleteReview, saveProfile, setEmailLogin, startChangeMobile } from "@/lib/account";
 import { limit } from "@/lib/limit";
-import { endSession, requireUser } from "@/lib/session";
+import { createSession, endSession, requireUser } from "@/lib/session";
 
 const to = (msg: string): never => redirect(`/account?msg=${encodeURIComponent(msg)}`);
 
@@ -20,6 +20,13 @@ export async function confirmMobile(mobile: string, code: string) {
   const r = await confirmChangeMobile(await requireUser("/account"), mobile, code);
   if (!r.error) revalidatePath("/", "layout");
   return r;
+}
+export async function emailAndPassword(fd: FormData) {
+  const u = await requireUser("/account");
+  if (!(await limit(`set-pw:${u.id}`, 10, 3600_000))) return to("Too many changes. Try again later.");
+  const r = await setEmailLogin(u, String(fd.get("email") ?? ""), String(fd.get("password") ?? ""));
+  if (r.ok) { await endSession(true); await createSession(u.id); } // a new password signs other devices out
+  to(r.message);
 }
 export async function removeReview(fd: FormData) {
   await deleteReview(await requireUser("/account"), Number(fd.get("id")));
