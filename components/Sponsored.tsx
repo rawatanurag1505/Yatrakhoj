@@ -13,7 +13,7 @@ export default function Sponsored({ list, slot, className = "", view }: { list: 
       <p className="eyebrow">Sponsored</p>
       {view === "rows"
         ? <div className="divide-y divide-gray-200">{list.map((b, i) => <BusinessRow key={b.id} b={b} i={i} slot={slot} />)}</div>
-        : <div className={view ? "grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(17rem,100%),1fr))]" : `grid gap-5 sm:grid-cols-2 ${list.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>{list.map((b, i) => <div key={b.id} className={view ? "@container" : undefined}><BusinessCard b={b} i={i} slot={slot} /></div>)}</div>}
+        : <div className={view ? "grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))]" : `grid gap-5 sm:grid-cols-2 ${list.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>{list.map((b, i) => <BusinessCard key={b.id} b={b} i={i} slot={slot} />)}</div>}
     </section>
   );
 }

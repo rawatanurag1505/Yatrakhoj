@@ -54,11 +54,11 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
   const pill = "flex h-9 cursor-pointer items-center justify-center rounded-lg text-sm text-gray-600 has-[:checked]:bg-white has-[:checked]:font-semibold has-[:checked]:text-pine-900 has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-pine-400";
   const tab = (on: boolean) => `flex h-8 items-center gap-1.5 rounded-lg px-3 transition active:scale-[0.98] ${on ? "bg-white font-semibold text-pine-900 shadow-sm" : "text-gray-600 hover:text-pine-900"}`;
   return (
-    <main className="shell space-y-6 pt-8 md:pt-10">
+    <main data-workspace className="shell -mb-16 space-y-6 pt-8 md:pt-10">
       <Track events={[{ type: "search_performed", props: { q: q.slice(0, 100), results: list.length, filters: chips.map(([label]) => label).join(", ").slice(0, 120), filterCount: chips.length } }, { type: "search_impression", businessIds: organic.map((b) => b.id), props: { page: "search" } }]} />
       <SearchBar q={q} lang={lang} />
       <div className="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
-        <aside className="min-w-0 space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:pr-2 lg:[scrollbar-width:thin]">
+        <aside className="min-w-0 space-y-3">
           <input id="show-filters" type="checkbox" className="peer sr-only lg:hidden" />
           <label htmlFor="show-filters" className="btn-ghost h-11 w-fit cursor-pointer px-5 peer-focus-visible:ring-2 peer-focus-visible:ring-pine-400 lg:hidden">{T("Filters")}{chips.length ? ` (${chips.length})` : ""}</label>
           <form id="filters" action={localize(lang, "/search")} className="space-y-4 border-t-2 border-pine-900 pt-3 max-lg:hidden max-lg:peer-checked:block">
@@ -108,7 +108,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
             {centre && <ResultsMap pins={pins} bbox={f.bbox} centre={centre} labels={{ show: T("Show map"), hide: T("Hide map"), area: T("Search this area"), shown: `${pins.length} of ${organic.length} ${T("listings have a map pin.")}` }} />}
             {view === "list"
               ? <div className="divide-y divide-gray-200 border-y border-gray-200">{organic.map((b, i) => <BusinessRow key={b.id} b={b} i={i} note={away(b)} />)}</div>
-              : <div className="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(17rem,100%),1fr))]">{organic.map((b, i) => <div key={b.id} className="@container"><BusinessCard b={b} i={i} />{away(b) && <p className="px-1 pt-1.5 text-xs text-gray-500">{away(b)}</p>}</div>)}</div>}
+              : <div className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))]">{organic.map((b, i) => <div key={b.id}><BusinessCard b={b} i={i} />{away(b) && <p className="px-1 pt-1.5 text-xs text-gray-500">{away(b)}</p>}</div>)}</div>}
           </div>
         : <NoListings title={q ? `Nothing matches “${q}”` : "Nothing matches these filters"}>
             {maybe && <p className="mb-2">{T("Did you mean")} <Link href={searchHref({ ...f, q: maybe })} className="font-bold text-pine-800 underline">{maybe}</Link>?</p>}
@@ -119,7 +119,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
           </NoListings>}
       {/* SRCH-14: something to look at when nothing matches */}
       {!list.length && popularListings.length > 0 && <section className="mt-10 space-y-4"><h2 className="text-xl font-semibold tracking-tight">{T("Popular listings")}</h2>
-        <div className="grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(17rem,100%),1fr))]">{popularListings.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div></section>}
+        <div className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))]">{popularListings.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div></section>}
         </div>
       </div>
     </main>
