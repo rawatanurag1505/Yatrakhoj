@@ -70,6 +70,7 @@ export default async function Destination({ params, searchParams }: { params: Pr
         {/* MAP-09: the real boundary when an admin has added one (also on phones, since it's information); else the illustration */}
         <div className={`rise relative mb-10 aspect-[16/10] overflow-hidden rounded-[1.75rem] border border-gray-200/80 ${d.boundary || d.hero ? "bg-white" : "hidden lg:block"}`} style={{ "--i": 2 } as React.CSSProperties}>
           {d.boundary ? <BoundaryMap name={dn} lat={d.lat} lng={d.lng} boundary={d.boundary} source={d.boundarySource} /> : d.hero ? <img src={photoUrl(d.hero)} alt={dn} className="size-full object-cover" /> : <Ridges seed={d.slug} animate className="size-full" />}
+          {!d.boundary && d.hero && d.heroCredit && <a href={d.heroSource ?? undefined} target="_blank" rel="noreferrer" className="absolute top-3 right-3 max-w-[80%] truncate rounded-full bg-pine-950/60 px-2.5 py-1 text-[11px] text-white">{d.heroCredit}</a>}
           <span className="absolute bottom-4 left-5 rounded-full bg-white/80 px-3 py-1 font-mono text-[11px] text-gray-700 backdrop-blur">{all.length} {lang === "hi" ? "यहाँ सूचीबद्ध" : "listed here"}</span>
         </div>
       </div>

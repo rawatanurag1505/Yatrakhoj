@@ -30,7 +30,11 @@ async function save(fd: FormData) {
   if (hero instanceof File && hero.size) {
     try { file = await processPhoto(Buffer.from(await hero.arrayBuffer()), 1200); } catch (e) { redirect(`/admin/destinations/${id}?msg=${encodeURIComponent((e as Error).message)}`); }
   }
+  // a new picture does not inherit the old one's credit
+  const own = (v: string | null, was: string | null | undefined) => (file && v === was ? null : v);
+  const source = t("heroSource", 500);
   const data = {
+    heroCredit: own(t("heroCredit", 200) || null, d.heroCredit), heroSource: own(source.startsWith("https://") ? source : null, d.heroSource),
     published: !!fd.get("published"), metaTitle: t("metaTitle", 70) || null, metaDescription: t("metaDescription", 170) || null, ...(file && { hero: file }),
     overview, overviewHi: t("overviewHi", 1500) || null, nameHi: t("nameHi", 80) || null,
     ...Object.fromEntries(AREAS.map(([k]) => [k, t(k, 4000)])),
@@ -59,6 +63,10 @@ export default async function EditDestination({ params, searchParams }: { params
         <label className="flex items-center gap-2 font-medium"><input type="checkbox" name="published" value="1" defaultChecked={d.published} className="size-4" />Published <span className="font-normal text-gray-500">(untick to keep it as a draft that only admins can see)</span></label>
         <div className="field"><label htmlFor="hero" className="label">Hero image (JPG, PNG or WebP, at least 1200 px)</label>
           {d.hero && <img src={photoUrl(d.hero, true)} alt="" className="mb-2 h-24 rounded-lg object-cover" />}<input id="hero" name="hero" type="file" accept="image/jpeg,image/png,image/webp" className="text-sm" /></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="field"><label htmlFor="heroCredit" className="label">Photo credit</label><input id="heroCredit" name="heroCredit" maxLength={200} defaultValue={d.heroCredit ?? ""} placeholder="Name, CC BY-SA 4.0" className="input h-10" /></div>
+          <div className="field"><label htmlFor="heroSource" className="label">Photo source link (https)</label><input id="heroSource" name="heroSource" type="url" maxLength={500} defaultValue={d.heroSource ?? ""} className="input h-10" /></div>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="field"><label htmlFor="metaTitle" className="label">SEO title (optional)</label><input id="metaTitle" name="metaTitle" maxLength={70} defaultValue={d.metaTitle ?? ""} className="input h-10" /></div>
           <div className="field"><label htmlFor="metaDescription" className="label">SEO description (optional)</label><input id="metaDescription" name="metaDescription" maxLength={170} defaultValue={d.metaDescription ?? ""} className="input h-10" /></div>

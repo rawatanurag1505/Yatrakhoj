@@ -5,6 +5,7 @@ import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard
 import { coords } from "@/lib/places";
 import { iconFor } from "@/components/categoryIcon";
 import Ridges from "@/components/Ridges";
+import { photoUrl } from "@/lib/photos";
 import SearchBar from "@/components/SearchBar";
 import Track from "@/components/Track";
 import { db } from "@/lib/db";
@@ -91,8 +92,11 @@ export default async function Home() {
           {ranked.map((d, i) => (
             <Link key={d.id} href={`/${d.slug}`} style={{ "--i": i } as React.CSSProperties}
               className={`group rise lift relative overflow-hidden rounded-[1.25rem] border border-gray-200 ${i === 0 ? "md:col-span-2 md:row-span-2" : ""} ${i === ranked.length - 1 && ranked.length % 4 === 2 ? "md:col-span-2" : ""}`}>
-              <Ridges seed={d.slug} className="absolute inset-0 size-full transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.05]" />
-              <div className="absolute inset-0 bg-gradient-to-t from-pine-950/70 via-pine-950/10 to-transparent" />
+              {d.hero
+                ? <img src={photoUrl(d.hero)} alt="" loading="lazy" className="absolute inset-0 size-full transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.05] object-cover" />
+                : <Ridges seed={d.slug} className="absolute inset-0 size-full transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.05]" />}
+              <div className="absolute inset-0 bg-gradient-to-t from-pine-950/80 via-pine-950/20 to-transparent" />
+              {d.hero && d.heroCredit && <p className="absolute top-3 right-3 max-w-[85%] truncate rounded-full bg-pine-950/60 px-2 py-0.5 text-[10px] text-white">{d.heroCredit}</p>}
               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-6 text-white">
                 <div>
                   <p className="font-mono text-[10px] tracking-widest text-white/70 uppercase">{coords(d.lat, d.lng)}</p>

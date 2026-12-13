@@ -39,6 +39,8 @@ model Destination {
   hidden     String     @default("") // section keys an admin has switched off, comma-separated
   published  Boolean    @default(true) // DEST-08: false = draft, visible to admins only
   hero       String?    // uploads/<id>.webp
+  heroCredit     String? // "Name, licence, via ..." shown on the picture; free licences require it
+  heroSource     String? // page the picture came from
   metaTitle       String? // SEO override for the page title
   metaDescription String?
   alsoBusinesses Business[] @relation("AlsoIn") // BIZ-05: listings based elsewhere that also serve this destination
