@@ -26,7 +26,7 @@ export default function AdminNav({ areas, waiting }: { areas: string[] | "all"; 
             return <Link key={href} href={href} aria-current={on ? "page" : undefined}
               className={`flex items-center gap-2.5 rounded-lg px-3 py-2 whitespace-nowrap ${on ? "bg-pine-800 font-semibold text-white" : "text-gray-700 hover:bg-gray-100 hover:text-pine-900"}`}>
               <I size={17} weight={on ? "fill" : "regular"} />{label}
-              {label === "Approvals" && waiting > 0 && <span className="ml-auto rounded-full bg-orange-500 px-1.5 font-mono text-[11px] font-semibold text-pine-900">{waiting}<span className="sr-only"> waiting</span></span>}
+              {label === "Approvals" && waiting > 0 && <span className="ml-auto rounded-full bg-orange-500 px-1.5 font-mono text-[11px] font-semibold text-white">{waiting}<span className="sr-only"> waiting</span></span>}
             </Link>;
           })}
         </div>

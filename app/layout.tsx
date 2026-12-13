@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Inter } from "next/font/google";
+import { Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
 import { ConsentBanner } from "@/components/Consent";
 import Track from "@/components/Track";
@@ -12,8 +12,8 @@ import "./globals.css";
 const GA_ID = /^G-[A-Z0-9]+$/.test(process.env.NEXT_PUBLIC_GA_ID ?? "") ? process.env.NEXT_PUBLIC_GA_ID : undefined;
 
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const latin = Plus_Jakarta_Sans({ variable: "--font-latin", subsets: ["latin"] });
+const deva = Noto_Sans_Devanagari({ variable: "--font-deva", subsets: ["devanagari"], preload: false }); // Hindi pages only
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? "http://localhost:3000"),
@@ -27,8 +27,8 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const lang = await getLang(), on = await analyticsOn(), asked = await consentAsked();
   return (
-    <html lang={lang}>
-      <body className={`${inter.variable} ${geistMono.variable} flex min-h-[100dvh] flex-col antialiased`}>
+    <html lang={lang} className={`${latin.variable} ${deva.variable}`}>
+      <body className="flex min-h-[100dvh] flex-col antialiased">
         {GA_ID && on && <>
           <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
           <Script id="ga4" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${GA_ID}');`}</Script>

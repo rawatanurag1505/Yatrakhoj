@@ -20,7 +20,7 @@ export default function ResultsMap({ pins: all, bbox, centre, labels }: { pins: 
       const pts = pins.map((p) => {
         const a = document.createElement("a"); a.href = `/business/${p.slug}`; a.textContent = p.name; a.style.fontWeight = "700";
         const box = document.createElement("div"); box.append(a, document.createElement("br"), p.note);
-        return L.circleMarker([p.lat, p.lng], { radius: 8, color: "#123b5d", weight: 2, fillColor: "#f28c28", fillOpacity: 0.9 }).bindPopup(box).addTo(m);
+        return L.circleMarker([p.lat, p.lng], { radius: 8, color: "#123b5d", weight: 2, fillColor: "#f26100", fillOpacity: 0.9 }).bindPopup(box).addTo(m);
       });
       if (bbox) { const [s, w, n, e] = bbox.split(",").map(Number); m.fitBounds([[s, w], [n, e]]); }
       else if (pts.length) m.fitBounds(L.featureGroup(pts).getBounds().pad(0.2), { maxZoom: 13 });

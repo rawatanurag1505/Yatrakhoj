@@ -51,7 +51,7 @@ async function Header({ lang }: { lang: Lang }) {
               {work.map(([h, l]) => <NavLink key={h} href={h} also={h === "/admin" ? "/verify" : undefined} className={tab}>{T(l)}</NavLink>)}
             </nav>
             <Link href="/notifications" aria-label={`${T("Notifications")}: ${unread} unread`} className="relative grid size-10 place-items-center rounded-xl text-pine-800 hover:bg-gray-100">
-              <Bell size={20} />{unread > 0 && <span className="absolute top-0.5 right-0.5 rounded-full bg-orange-500 px-1.5 text-[10px] font-extrabold text-pine-900">{unread > 9 ? "9+" : unread}</span>}
+              <Bell size={20} />{unread > 0 && <span className="absolute top-0.5 right-0.5 rounded-full bg-orange-500 px-1.5 text-[10px] font-extrabold text-white">{unread > 9 ? "9+" : unread}</span>}
             </Link>
             <details className="relative [&[open]>summary_svg]:rotate-180">
               <summary aria-label={T("My account")} className="flex cursor-pointer list-none items-center gap-2 rounded-xl py-1 pr-2 pl-1 hover:bg-gray-100 [&::-webkit-details-marker]:hidden">

@@ -33,7 +33,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
           <p className="max-w-[52ch] text-gray-600">Have a question about YatraKhoj, need help with a listing, or want to bring your business on board? Send us a message and tell us how we can help.</p>
           <div className="flex flex-wrap gap-3"><a href="#contact" className="btn-primary">Contact our team <ArrowUpRight size={16} /></a><Link href="/register" className="btn-ghost">List your business</Link></div>
         </div>
-        <div className="relative aspect-[4/3] overflow-hidden rounded-3xl"><Ridges seed="contact" className="size-full" /><span className="absolute top-[18%] left-[16%] grid size-14 place-items-center rounded-full bg-orange-500 text-pine-900 shadow-lg"><MapPin size={28} weight="fill" /></span></div>
+        <div className="relative aspect-[4/3] overflow-hidden rounded-3xl"><Ridges seed="contact" className="size-full" /><span className="absolute top-[18%] left-[16%] grid size-14 place-items-center rounded-full bg-orange-500 text-white shadow-lg"><MapPin size={28} weight="fill" /></span></div>
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
