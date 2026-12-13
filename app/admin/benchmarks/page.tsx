@@ -1,3 +1,7 @@
+import { SlidersHorizontal } from "@phosphor-icons/react/dist/ssr";
+import Section from "@/components/Section";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { benchmarkConfig, DEFAULTS, FLOOR_PEERS } from "@/lib/benchmarks";
@@ -27,20 +31,31 @@ async function save(f: FormData) {
 export default async function Benchmarks({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   await requireAdmin("benchmarks");
   const [{ msg }, cfg] = await Promise.all([searchParams, benchmarkConfig()]);
+  const rows = [
+    { id: "minPeers", label: "Similar listings needed", hint: "Fewer than this and no comparison is shown.", value: cfg.minPeers, def: DEFAULTS.minPeers, unit: "", input: { min: FLOOR_PEERS, max: 100 } },
+    { id: "minBase", label: "Traffic each needs", hint: "Views or impressions behind a rate.", value: cfg.minBase, def: DEFAULTS.minBase, unit: "", input: { min: 1, max: 10000 } },
+    { id: "bandPct", label: "“In line” band (%)", hint: "Within this of the median counts as in line.", value: cfg.band * 100, def: DEFAULTS.band * 100, unit: "%", input: { min: 0, max: 50, step: "any" } },
+  ];
   return (
     <div className="space-y-6">
-      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Benchmark thresholds</h1>
-        <p className="max-w-[65ch] text-sm text-gray-600">Control when an owner sees how they compare with similar listings. Higher numbers mean fewer comparisons but harder to trace to any one business; peers can never go below {FLOOR_PEERS}.</p></div>
+      <PageHeader title="Benchmark thresholds" sub={<>Control when an owner sees how they compare with similar listings. Higher numbers mean fewer comparisons but harder to trace to any one business; peers can never go below {FLOOR_PEERS}.</>}>
+        <Drawer label="Change thresholds" primary icon={<SlidersHorizontal size={16} />}>
+          <form action={save} className="space-y-4">
+            {rows.map((r) => <label key={r.id} className="label">{r.label}<input name={r.id} type="number" {...r.input} defaultValue={r.value} required className="input" /></label>)}
+            <label className="label">Reason for the change<input name="reason" required maxLength={300} className="input" /></label>
+            <button className="btn-primary h-11 w-full">Save thresholds</button>
+          </form>
+        </Drawer>
+      </PageHeader>
       {msg && <p role="status" className="notice">{msg}</p>}
-      <form action={save} className="panel grid max-w-2xl gap-4 p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="field"><label className="label" htmlFor="minPeers">Similar listings needed</label><input id="minPeers" name="minPeers" type="number" min={FLOOR_PEERS} max={100} defaultValue={cfg.minPeers} required className="input" /><p className="hint">Default {DEFAULTS.minPeers}</p></div>
-          <div className="field"><label className="label" htmlFor="minBase">Traffic each needs</label><input id="minBase" name="minBase" type="number" min={1} max={10000} defaultValue={cfg.minBase} required className="input" /><p className="hint">Views or impressions behind a rate. Default {DEFAULTS.minBase}</p></div>
-          <div className="field"><label className="label" htmlFor="bandPct">&ldquo;In line&rdquo; band (%)</label><input id="bandPct" name="bandPct" type="number" min={0} max={50} step="any" defaultValue={cfg.band * 100} required className="input" /><p className="hint">Within this of the median. Default {DEFAULTS.band * 100}</p></div>
-        </div>
-        <div className="field"><label className="label" htmlFor="reason">Reason for the change</label><input id="reason" name="reason" required maxLength={300} className="input" /></div>
-        <button className="btn-primary h-10 w-fit">Save thresholds</button>
-      </form>
+      <Section title="In use now">
+        {rows.map((r) => (
+          <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-4">
+            <div><p className="font-semibold text-gray-900">{r.label}</p><p className="text-gray-600">{r.hint}</p></div>
+            <p className="text-right"><span className="font-mono text-2xl font-semibold text-pine-900">{r.value}{r.unit}</span><span className="block text-xs text-gray-500">Default {r.def}{r.unit}</span></p>
+          </div>
+        ))}
+      </Section>
     </div>
   );
 }

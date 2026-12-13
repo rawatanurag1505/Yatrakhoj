@@ -95,7 +95,11 @@
 @utility btn-blue { @apply btn bg-pine-800 text-white hover:bg-pine-700; }
 @utility btn-ghost { @apply btn border border-gray-300 bg-white text-pine-800 hover:border-pine-800; }
 @utility field { @apply grid content-start gap-2; }
-@utility label { @apply text-sm font-medium text-gray-800; }
+@utility label {
+  @apply text-sm font-medium text-gray-800;
+  /* a label wrapped round its own control stacks them; left inline, a form's vertical spacing is ignored */
+  &:has(> :where(select, textarea, input:not([type="checkbox"], [type="radio"]))) { @apply grid gap-1.5; }
+}
 @utility hint { @apply text-xs text-gray-500; }
 @utility input { @apply h-11 w-full px-3.5 text-[15px]; }
 @utility eyebrow { @apply text-xs font-extrabold tracking-[0.13em] text-green-600 uppercase; }

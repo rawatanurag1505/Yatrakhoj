@@ -1,3 +1,4 @@
+import Section from "@/components/Section";
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 import Drawer from "@/components/Drawer";
 import PageHeader from "@/components/PageHeader";
@@ -31,19 +32,25 @@ export default async function Redirects({ searchParams }: { searchParams: Promis
   await requireAdmin("seo");
   const { msg } = await searchParams, list = await db.redirect.findMany({ orderBy: { createdAt: "desc" } });
   return (
-    <main className="space-y-5">
+    <main className="space-y-6">
       <PageHeader title="Redirects" sub={<>When a destination, category or listing address no longer exists, visitors are sent on. An address that still works is never redirected. <a href="/sitemap.xml" className="underline">View the sitemap</a>.</>}>
         <Drawer label="Add redirect" primary icon={<Plus size={16} />}>
           <form action={add} className="space-y-4">
-        <label className="label">Old address<input name="from" required maxLength={200} placeholder="/old-name" className="input h-9" /></label>
-        <label className="label">Send to<input name="to" required maxLength={200} placeholder="/chopta" className="input h-9" /></label>
-        <button className="btn-primary h-9 px-4">Save</button>
-      </form>
+            <label className="label">Old address<input name="from" required maxLength={200} placeholder="/old-name" className="input font-mono" /></label>
+            <label className="label">Send to<input name="to" required maxLength={200} placeholder="/chopta" className="input font-mono" /></label>
+            <button className="btn-primary h-11 w-full">Save redirect</button>
+          </form>
         </Drawer>
       </PageHeader>
       {msg && <p role="status" className="notice">{msg}</p>}
-      <ul className="divide-y divide-gray-200 rounded-[1.25rem] border border-gray-200/80 bg-white text-sm">{list.map((r) => (
-        <li key={r.from} className="flex flex-wrap items-center justify-between gap-3 p-3"><span className="font-mono">{r.from} → {r.to}</span><Act action={remove} fields={{ from: r.from }} tone="danger">Remove</Act></li>))}</ul>
+      <Section title="Redirects" count={list.length} empty="No redirects yet. Add one after renaming a page, so old links still arrive.">
+        {list.map((r) => (
+          <div key={r.from} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3">
+            <p className="font-mono break-all"><span className="text-gray-500">{r.from}</span> → <span className="text-pine-900">{r.to}</span></p>
+            <Act action={remove} fields={{ from: r.from }} tone="danger">Remove</Act>
+          </div>
+        ))}
+      </Section>
     </main>
   );
 }

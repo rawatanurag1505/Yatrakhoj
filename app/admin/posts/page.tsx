@@ -1,3 +1,5 @@
+import StatusPill from "@/components/StatusPill";
+import Section from "@/components/Section";
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
@@ -9,22 +11,23 @@ export const metadata = { title: "Posts" };
 export default async function Posts({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   await requireAdmin("posts");
   const [sp, posts] = await Promise.all([searchParams, db.post.findMany({ orderBy: { id: "desc" }, include: { translation: true, translationOf: true } })]);
-  const now = new Date(), state = (p: { status: string; publishedAt: Date | null }) => (p.status === "review" ? "In review" : p.status !== "published" ? "Draft" : p.publishedAt! > now ? "Scheduled" : "Published");
+  const now = new Date(), state = (p: { status: string; publishedAt: Date | null }) => (p.status === "review" ? "under_review" : p.status !== "published" ? "draft" : p.publishedAt! > now ? "scheduled" : "published");
   return (
     <div className="space-y-6">
-      <PageHeader title="Posts"><Link href="/admin/posts/new" className="btn-primary h-10"><Plus size={16} />New post</Link></PageHeader>
+      <PageHeader title="Posts" sub="Guides and news for travellers, in English with an optional Hindi version.">
+        <Link href="/admin/posts/new" className="btn-primary h-10 px-4"><Plus size={16} />New post</Link>
+      </PageHeader>
       {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs text-gray-500 uppercase"><tr><th className="py-2">Title</th><th>Language</th><th>Status</th><th>Hindi version</th></tr></thead>
-        <tbody>{posts.map((p) => (
-          <tr key={p.id} className="border-t border-gray-200">
-            <td className="py-2"><Link href={`/admin/posts/${p.id}`} className="font-medium underline">{p.title}</Link></td>
-            <td>{p.lang === "hi" ? "Hindi" : "English"}{p.translationOf ? ` (of #${p.translationOf.id})` : ""}</td>
-            <td>{state(p)}</td>
-            <td>{p.lang === "en" ? (p.translation ? `#${p.translation.id} ${state(p.translation)}` : "none") : ""}</td>
-          </tr>))}</tbody>
-      </table>
-      {!posts.length && <p className="text-gray-500">No posts yet.</p>}
+      <Section title="Posts" count={posts.length} empty="No posts yet. Write the first one with New post.">
+        {posts.map((p) => (
+          <div key={p.id} className="grid items-center gap-x-4 gap-y-1 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="min-w-0"><Link href={`/admin/posts/${p.id}`} className="font-semibold break-words text-pine-900 underline-offset-2 hover:underline">{p.title}</Link>
+              <p className="text-xs text-gray-500">{p.lang === "hi" ? "Hindi" : "English"}{p.translationOf ? ` version of #${p.translationOf.id}` : ""}</p></div>
+            <div><StatusPill status={state(p)} /></div>
+            <p className="text-xs text-gray-500">{p.lang !== "en" ? "" : p.translation ? <>Hindi <Link href={`/admin/posts/${p.translation.id}`} className="underline">#{p.translation.id}</Link>, {state(p.translation).replace("_", " ")}</> : "No Hindi version"}</p>
+          </div>
+        ))}
+      </Section>
     </div>
   );
 }

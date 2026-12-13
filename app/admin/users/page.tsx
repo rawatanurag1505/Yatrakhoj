@@ -1,3 +1,6 @@
+import Section from "@/components/Section";
+import Drawer from "@/components/Drawer";
+import PageHeader from "@/components/PageHeader";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
@@ -49,7 +52,7 @@ async function setRole(fd: FormData) {
   const err = await assignRole(id, roleId, String(fd.get("password") ?? ""));
   if (err) redirect(`/admin/users?msg=${encodeURIComponent(err)}`);
   await audit(admin.id, roleId ? "user.role.grant" : "user.role.revoke", `user:${id}`, `${roleId ? `role:${roleId} · ` : ""}${why}`);
-  revalidatePath("/admin/users");
+  redirect(`/admin/users?msg=${encodeURIComponent("Admin role saved.")}`);
 }
 
 // ENQ-08: numbers that may not send enquiries, one per line
@@ -66,52 +69,72 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   await requireAdmin("super");
   const sp = await searchParams, q = (sp.q ?? "").trim();
   const role = { owners: { businesses: { some: {} } }, sales: { isSales: true }, admins: { isAdmin: true }, blocked: { blocked: true } }[sp.role ?? ""];
-  const users = await db.user.findMany({
-    where: { ...role, ...(q && { OR: [{ mobile: { contains: q } }, { name: { contains: q } }] }) },
-    include: { adminRole: true, _count: { select: { businesses: true, reviews: true, sessions: true } } },
-    orderBy: { createdAt: "desc" }, take: 100, // ponytail: first 100 only; add paging when needed
-  });
-  const roles = await db.adminRole.findMany({ orderBy: { name: "asc" } }), i = "h-9 px-3 text-sm";
+  const [users, roles, blocklist] = await Promise.all([
+    db.user.findMany({
+      where: { ...role, ...(q && { OR: [{ mobile: { contains: q } }, { name: { contains: q } }] }) },
+      include: { adminRole: true, _count: { select: { businesses: true, reviews: true, sessions: true } } },
+      orderBy: { createdAt: "desc" }, take: 100, // ponytail: first 100 only; add paging when needed
+    }),
+    db.adminRole.findMany({ orderBy: { name: "asc" } }),
+    db.setting.findUnique({ where: { key: "enquiry_blocklist" } }),
+  ]);
+  const chip = (text: string, tone: string) => <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${tone}`}>{text}</span>;
   return (
-    <main className="space-y-3">
-      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Users</h1>
-      <form className="flex flex-wrap gap-2">
-        <input name="q" defaultValue={q} aria-label="Mobile or name" placeholder="Mobile or name" className={`${i} flex-1`} />
-        <select name="role" defaultValue={sp.role ?? ""} aria-label="Show" className={i}>
+    <main className="space-y-6">
+      <PageHeader title="Users" sub="Find someone by mobile or name, then open Manage to change what they can do.">
+        <Drawer label="Enquiry blocklist">
+          <form action={saveBlocklist} className="space-y-4">
+            <label className="label">Numbers that may not send enquiries<textarea name="mobiles" rows={8} defaultValue={blocklist?.value} placeholder="10-digit numbers, one per line" className="input h-auto py-2 font-mono" /></label>
+            <button className="btn-primary h-11 w-full">Save blocklist</button>
+          </form>
+        </Drawer>
+      </PageHeader>
+      {sp.msg && <p role="status" className="notice">{sp.msg}</p>}
+      <form className="grid gap-2 sm:grid-cols-[1fr_14rem_auto]">
+        <input name="q" defaultValue={q} aria-label="Mobile or name" placeholder="Mobile or name" className="input h-10" />
+        <select name="role" defaultValue={sp.role ?? ""} aria-label="Show" className="input h-10">
           <option value="">Everyone</option><option value="owners">Business owners</option><option value="sales">Sales</option><option value="admins">Admins</option><option value="blocked">Blocked</option></select>
-        <button className="btn h-9 bg-gray-900 px-4 text-white">Filter</button>
+        <button className="btn-ghost h-10 px-5">Filter</button>
       </form>
-      <div className="relative overflow-x-auto"><table className="w-full text-sm [&_td]:pr-3 [&_th]:pr-3">
-        <thead><tr className="border-b text-left text-gray-600"><th className="py-2">Mobile</th><th>Name</th><th>Role</th><th>Businesses</th><th>Reviews</th><th>Joined</th><th /></tr></thead>
-        <tbody>
-          {users.map((u) => (
-            <tr key={u.id} className="border-b align-middle">
-              <td className="py-2 tabular-nums">{u.mobile}</td><td>{u.name ?? "—"}</td>
-              <td>{u.isAdmin ? "Admin" : u.adminRole ? u.adminRole.name : u._count.businesses ? "Owner" : "Traveller"}{u.isSales && <span className="ml-1 rounded bg-blue-100 px-1 text-blue-700">sales</span>}{u.isVerifier && <span className="ml-1 rounded bg-pine-50 px-1 text-pine-700">verifier</span>}{u.blocked && <span className="ml-1 rounded bg-red-100 px-1 text-red-700">blocked</span>}</td>
-              <td className="tabular-nums">{u._count.businesses}</td><td className="tabular-nums">{u._count.reviews}</td>
-              <td>{u.createdAt.toLocaleDateString("en-IN")}</td>
-              <td className="py-1">{!u.isAdmin && (<details><summary className="w-fit cursor-pointer py-1 font-semibold text-pine-800">Manage<span className="sr-only"> {u.name ?? u.mobile}</span></summary><div className="mt-1 space-y-1">
-                <form action={setRole} className="flex flex-wrap gap-1"><input type="hidden" name="id" value={u.id} />
-                  <select name="role" defaultValue={u.adminRoleId ?? ""} aria-label="Admin role" className="h-9 px-2 text-sm"><option value="">No admin role</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-                  <input name="password" type="password" aria-label="Admin password, if new" autoComplete="new-password" minLength={10} placeholder="Admin password (if new)" className="h-9 w-44 px-3 text-sm" />
-                  <input name="reason" required maxLength={300} aria-label="Reason for role change" placeholder="Reason" className="h-9 w-32 px-3 text-sm" /><button className="btn h-9 bg-pine-800 px-3 text-white">Set role</button></form>
-                {(u.isSales
-                ? <Act action={setSales} fields={{ id: u.id, sales: 0 }} ask="Reason to remove sales">Remove sales</Act>
-                : <Act action={setSales} fields={{ id: u.id, sales: 1 }} ask="Reason to make sales" tone="go">Make sales</Act>)}
-                {(u.isVerifier
-                ? <Act action={setVerifier} fields={{ id: u.id, on: 0 }} ask="Reason to remove verifier">Remove verifier</Act>
-                : <Act action={setVerifier} fields={{ id: u.id, on: 1 }} ask="Reason to make verifier" tone="go">Make verifier</Act>)}
-                {(u.blocked
-                ? <Act action={setBlocked} fields={{ id: u.id, blocked: 0 }} ask="Reason to unblock" tone="go">Unblock</Act>
-                : <Act action={setBlocked} fields={{ id: u.id, blocked: 1 }} ask="Reason to block" tone="danger">Block</Act>)}</div></details>)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table></div>
-      <details className="rounded-2xl border border-gray-200/80 bg-white p-4 text-sm"><summary className="cursor-pointer font-bold">Enquiry blocklist</summary>
-        <form action={saveBlocklist} className="mt-2 space-y-2">
-          <textarea name="mobiles" rows={4} defaultValue={(await db.setting.findUnique({ where: { key: "enquiry_blocklist" } }))?.value} aria-label="Blocked mobile numbers" placeholder="10-digit numbers, one per line" className="input h-auto w-full py-2 font-mono" />
-          <button className="btn h-9 bg-gray-800 px-4 text-white">Save</button></form></details>
+      <Section title="People" count={users.length} empty="Nobody matches that. Try part of a mobile number or name, or show everyone.">
+        {users.map((u) => {
+          const who = u.name ?? u.mobile, type = u.isAdmin ? "Admin" : u.adminRole ? u.adminRole.name : u._count.businesses ? "Owner" : "Traveller";
+          return (
+            <div key={u.id} className="grid items-center gap-x-4 gap-y-2 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.3fr)_7rem]">
+              <div className="min-w-0"><p className="truncate font-semibold text-gray-900">{u.name ?? "No name yet"}</p><p className="font-mono text-gray-600">{u.mobile}</p></div>
+              <div className="flex flex-wrap items-center gap-1.5">{type}
+                {u.isSales && chip("sales", "bg-blue-50 text-blue-800")}{u.isVerifier && chip("verifier", "bg-pine-50 text-pine-800")}{u.blocked && chip("blocked", "bg-red-50 text-red-700")}</div>
+              <p className="text-xs text-gray-500"><span className="font-mono">{u._count.businesses}</span> businesses · <span className="font-mono">{u._count.reviews}</span> reviews<span className="block">Joined {u.createdAt.toLocaleDateString("en-IN")}</span></p>
+              <div className="md:justify-self-end">{u.isAdmin ? <span className="text-xs text-gray-500">Super admin</span> : (
+                <Drawer label="Manage" title={who} ariaLabel={`Manage ${who}`}>
+                  <div className="space-y-6">
+                    <p className="font-mono text-gray-600">{u.mobile}</p>
+                    <form action={setRole} className="space-y-3 border-t-2 border-pine-900 pt-3"><input type="hidden" name="id" value={u.id} />
+                      <h3 className="font-bold text-pine-900">Admin role</h3>
+                      <label className="label">Role<select name="role" defaultValue={u.adminRoleId ?? ""} className="input"><option value="">No admin role</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+                      <label className="label">Admin password (only if they have none)<input name="password" type="password" autoComplete="new-password" minLength={10} className="input" /></label>
+                      <label className="label">Reason for the change<input name="reason" required maxLength={300} className="input" /></label>
+                      <button className="btn-primary h-11 w-full">Set role</button></form>
+                    <div className="space-y-3 border-t-2 border-pine-900 pt-3">
+                      <h3 className="font-bold text-pine-900">Access</h3>
+                      <div className="flex flex-col items-start gap-2">
+                        {u.isSales
+                          ? <Act action={setSales} fields={{ id: u.id, sales: 0 }} ask="Reason to remove sales">Remove sales</Act>
+                          : <Act action={setSales} fields={{ id: u.id, sales: 1 }} ask="Reason to make sales" tone="go">Make sales</Act>}
+                        {u.isVerifier
+                          ? <Act action={setVerifier} fields={{ id: u.id, on: 0 }} ask="Reason to remove verifier">Remove verifier</Act>
+                          : <Act action={setVerifier} fields={{ id: u.id, on: 1 }} ask="Reason to make verifier" tone="go">Make verifier</Act>}
+                        {u.blocked
+                          ? <Act action={setBlocked} fields={{ id: u.id, blocked: 0 }} ask="Reason to unblock" tone="go">Unblock</Act>
+                          : <Act action={setBlocked} fields={{ id: u.id, blocked: 1 }} ask="Reason to block" tone="danger">Block</Act>}
+                      </div>
+                    </div>
+                  </div>
+                </Drawer>)}</div>
+            </div>
+          );
+        })}
+      </Section>
     </main>
   );
 }

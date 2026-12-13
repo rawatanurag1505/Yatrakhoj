@@ -1,3 +1,6 @@
+import Section from "@/components/Section";
+import PageHeader from "@/components/PageHeader";
+import Link from "next/link";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
@@ -12,28 +15,28 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
     orderBy: { createdAt: "desc" }, take: 200, // ponytail: latest 200; add paging/CSV export (ADM-10) when needed
   });
   const who = new Map((await db.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.actorId))] } }, select: { id: true, mobile: true } })).map((u) => [u.id, u.mobile]));
-  const i = "h-9 px-3 text-sm";
+  const filtered = !!(actor || action || target);
   return (
-    <main className="space-y-3">
-      <h1 className="text-pine-800 text-3xl font-extrabold tracking-[-0.03em]">Audit log</h1>
-      <form className="flex flex-wrap gap-2">
-        <input name="actor" defaultValue={actor} aria-label="Admin mobile" placeholder="Admin mobile" className={i} />
-        <input name="action" defaultValue={action} aria-label="Action" placeholder="Action, e.g. business. or user.block" className={i} />
-        <input name="target" defaultValue={target} aria-label="Record" placeholder="Record, e.g. business:5" className={i} />
-        <button className="btn h-9 bg-gray-900 px-4 text-white">Filter</button>
+    <main className="space-y-6">
+      <PageHeader title="Audit log" sub="Every admin change, with who made it and why. The latest 200 are shown.">
+        {filtered && <Link href="/admin/audit" className="btn-ghost h-10 px-4">Clear filters</Link>}
+      </PageHeader>
+      <form className="grid gap-2 sm:grid-cols-[1fr_1.3fr_1fr_auto]">
+        <input name="actor" defaultValue={actor} aria-label="Admin mobile" placeholder="Admin mobile" className="input h-10" />
+        <input name="action" defaultValue={action} aria-label="Action" placeholder="Action, e.g. user.block" className="input h-10" />
+        <input name="target" defaultValue={target} aria-label="Record" placeholder="Record, e.g. business:5" className="input h-10" />
+        <button className="btn-ghost h-10 px-5">Filter</button>
       </form>
-      <div className="overflow-x-auto"><table className="w-full text-sm">
-        <thead><tr className="border-b text-left text-gray-600"><th className="py-2">When</th><th>Who</th><th>Action</th><th>Record</th><th>Detail</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id} className="border-b">
-              <td className="py-2 whitespace-nowrap">{r.createdAt.toLocaleString("en-IN")}</td><td className="tabular-nums">{who.get(r.actorId) ?? r.actorId}</td>
-              <td className="font-mono text-xs">{r.action}</td><td className="font-mono text-xs">{r.target}</td><td>{r.detail ?? ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table></div>
-      {!rows.length && <p className="text-sm text-gray-500">Nothing logged{actor || action || target ? " for these filters" : " yet"}.</p>}
+      <Section title="Entries" count={rows.length} empty={filtered ? "Nothing logged for these filters." : "Nothing logged yet."}>
+        {rows.map((r) => (
+          <div key={r.id} className="grid gap-x-4 gap-y-1 py-2.5 md:grid-cols-[13rem_7rem_minmax(0,1fr)_minmax(0,1.2fr)]">
+            <time className="font-mono text-xs text-gray-500">{r.createdAt.toLocaleString("en-IN")}</time>
+            <span className="font-mono text-xs text-gray-700">{who.get(r.actorId) ?? r.actorId}</span>
+            <p className="min-w-0 font-mono text-xs break-all"><span className="font-semibold text-pine-900">{r.action}</span> <span className="text-gray-500">{r.target}</span></p>
+            <p className="min-w-0 break-words text-gray-700">{r.detail}</p>
+          </div>
+        ))}
+      </Section>
     </main>
   );
 }

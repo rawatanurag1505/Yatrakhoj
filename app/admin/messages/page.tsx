@@ -1,3 +1,5 @@
+import Section from "@/components/Section";
+import PageHeader from "@/components/PageHeader";
 import { revalidatePath } from "next/cache";
 import { audit, requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
@@ -17,24 +19,27 @@ async function toggle(fd: FormData) {
 export default async function Messages() {
   await requireAdmin("messages");
   const list = await db.contactMessage.findMany({ orderBy: [{ handled: "asc" }, { id: "desc" }], take: 200 });
+  const waiting = list.filter((m) => !m.handled), done = list.filter((m) => m.handled);
+  const row = (m: (typeof list)[number]) => (
+    <article key={m.id} className="grid gap-x-6 gap-y-2 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)_auto]">
+      <div className="min-w-0 break-words">
+        <p className="font-semibold text-gray-900">{m.name}</p>
+        <a href={`mailto:${m.email}`} className="block text-xs text-gray-600 underline">{m.email}</a>
+        {m.phone && <p className="font-mono text-xs text-gray-600">{m.phone}</p>}
+        <time className="text-xs text-gray-500">{m.createdAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}</time>
+      </div>
+      <div className="min-w-0 break-words">
+        <p><b>{m.subject}</b> <span className="text-gray-500">· {m.reason}</span></p>
+        <p className="mt-1 whitespace-pre-wrap text-gray-700">{m.message}</p>
+      </div>
+      <form action={toggle} className="md:justify-self-end"><input type="hidden" name="id" value={m.id} /><button className="btn-ghost h-9 px-3.5 text-sm">{m.handled ? "Reopen" : "Mark handled"}</button></form>
+    </article>
+  );
   return (
     <div className="space-y-6">
-      <div><h1 className="text-pine-800 text-2xl font-extrabold tracking-[-0.03em]">Messages</h1>
-        <p className="text-sm text-gray-600">{list.filter((m) => !m.handled).length} waiting for a reply. Latest 200 shown.</p></div>
-      {list.length === 0 && <p className="text-sm text-gray-500">Nothing yet. Messages sent from the contact page show up here.</p>}
-      <ul className="space-y-3">{list.map((m) => (
-        <li key={m.id} className={`panel space-y-2 p-4 text-sm ${m.handled ? "opacity-60" : ""}`}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p><b>{m.subject}</b> <span className="text-gray-500">· {m.reason}</span></p>
-            <span className="text-xs text-gray-500">{m.createdAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}</span>
-          </div>
-          <p className="whitespace-pre-wrap text-gray-700">{m.message}</p>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
-            <span>{m.name} · <a href={`mailto:${m.email}`} className="underline">{m.email}</a>{m.phone && ` · ${m.phone}`}</span>
-            <form action={toggle}><input type="hidden" name="id" value={m.id} /><button className="btn-ghost h-8 px-3 text-xs">{m.handled ? "Reopen" : "Mark handled"}</button></form>
-          </div>
-        </li>))}
-      </ul>
+      <PageHeader title="Messages" sub="Sent from the contact page. Mark one handled once someone has replied. The latest 200 are shown." />
+      <Section title="Waiting for a reply" count={waiting.length} empty={done.length ? "All caught up." : "Nothing yet. Messages sent from the contact page show up here."}>{waiting.map(row)}</Section>
+      {!!done.length && <Section title="Handled" count={done.length}>{done.map(row)}</Section>}
     </div>
   );
 }

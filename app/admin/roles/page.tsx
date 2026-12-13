@@ -1,3 +1,4 @@
+import Section from "@/components/Section";
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 import Drawer from "@/components/Drawer";
 import PageHeader from "@/components/PageHeader";
@@ -65,22 +66,36 @@ export default async function Roles({ searchParams }: { searchParams: Promise<{ 
   const places = await db.destination.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
   return (
     <main className="space-y-6">
-      <PageHeader title="Admin roles" sub={<>A role opens only the admin areas you tick. Users, roles, the audit log and verification stay with super admins. Give someone a role from the Users page.</>}>
+      <PageHeader title="Admin roles" sub="A role opens only the admin areas you tick. Users, roles, the audit log and verification stay with super admins. Give someone a role from the Users page.">
         <Drawer label="Create role" title="New role" primary icon={<Plus size={16} />}>
           <form action={create} className="space-y-4">
-        <label className="label">New role<input name="name" required maxLength={40} placeholder="Content editor" className="input h-9 w-64" /></label>
-        <Boxes on={[]} /><Places list={places} on={[]} /><button className="btn-primary h-9 px-4">Create role</button>
-      </form>
+            <label className="label">Role name<input name="name" required maxLength={40} placeholder="Content editor" className="input" /></label>
+            <Boxes on={[]} /><Places list={places} on={[]} /><button className="btn-primary h-11 w-full">Create role</button>
+          </form>
         </Drawer>
       </PageHeader>
       {msg && <p role="status" className="notice">{msg}</p>}
-      <ul className="space-y-3">{roles.map((r) => (
-        <li key={r.id} className="space-y-3 rounded-[1.25rem] border border-gray-200/80 bg-white p-4 text-sm">
-          <form action={update} className="space-y-3"><input type="hidden" name="id" value={r.id} />
-            <div className="flex flex-wrap items-center gap-2"><input name="name" required maxLength={40} defaultValue={r.name} aria-label="Role name" className="input h-9 w-64" /><span className="text-xs text-gray-500">{r._count.users} person(s)</span></div>
-            <Boxes on={roleAreas(r.areas)} /><Places list={places} on={r.destinations.split(",")} /><button className="btn h-9 bg-gray-700 px-4 text-white">Save</button></form>
-          <Act action={remove} fields={{ id: r.id }} ask="Reason to delete" tone="danger">Delete role</Act>
-        </li>))}</ul>
+      <Section title="Roles" count={roles.length} empty="No roles yet. Create one to give a team member part of the admin, not all of it.">
+        {roles.map((r) => {
+          const areas = roleAreas(r.areas) as string[], dests = r.destinations.split(",");
+          const limited = places.filter((d) => dests.includes(String(d.id))).map((d) => d.name);
+          return (
+            <div key={r.id} className="grid items-start gap-3 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
+              <div><p className="font-semibold text-gray-900">{r.name}</p><p className="text-xs text-gray-500"><span className="font-mono">{r._count.users}</span> {r._count.users === 1 ? "person" : "people"}</p></div>
+              <p className="text-gray-700">{AREAS.filter(([k]) => areas.includes(k)).map(([, label]) => label).join(", ")}
+                {!!limited.length && <span className="block text-xs text-gray-500">Only {limited.join(", ")}</span>}</p>
+              <div className="flex flex-wrap items-start gap-2 md:justify-end">
+                <Drawer label="Edit" title={r.name} ariaLabel={`Edit the ${r.name} role`}>
+                  <form action={update} className="space-y-4"><input type="hidden" name="id" value={r.id} />
+                    <label className="label">Role name<input name="name" required maxLength={40} defaultValue={r.name} className="input" /></label>
+                    <Boxes on={areas} /><Places list={places} on={dests} /><button className="btn-primary h-11 w-full">Save changes</button></form>
+                </Drawer>
+                <Act action={remove} fields={{ id: r.id }} ask="Reason to delete" tone="danger">Delete</Act>
+              </div>
+            </div>
+          );
+        })}
+      </Section>
     </main>
   );
 }
