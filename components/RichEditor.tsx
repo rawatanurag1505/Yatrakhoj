@@ -1,9 +1,11 @@
 "use client";
+import Image from "@tiptap/extension-image";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { safeHref } from "@/lib/blog";
+import { bodyImage } from "@/app/admin/posts/actions";
 import { docToText, textToDoc } from "@/lib/richtext";
 
 // Visual editor for article text. The form still receives the plain text format of lib/blog.ts (see lib/richtext.ts),
@@ -35,6 +37,7 @@ export default function RichEditor({ initial, lang, name = "body" }: { initial: 
     extensions: [
       // only what the text format can store
       StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false }, italic: false, strike: false, underline: false, code: false, codeBlock: false, horizontalRule: false }),
+      Image,
       Table, TableRow, TableHeader, TableCell,
     ],
     content: textToDoc(initial),
@@ -52,6 +55,22 @@ export default function RichEditor({ initial, lang, name = "body" }: { initial: 
     if (!url.trim()) { chain.unsetLink().run(); return; }
     const href = safeHref(url.trim());
     if (href) chain.setLink({ href }).run(); else window.alert("Start the address with / or https://");
+  };
+  const [busy, setBusy] = useState(""), fileRef = useRef<HTMLInputElement>(null);
+  const pick = async (file?: File) => {
+    if (!file || !editor) return;
+    const alt = window.prompt("Describe the picture in a few words (shown under it, and read by search engines and screen readers):", "");
+    if (alt === null) return;
+    setBusy("Uploading…");
+    const f = new FormData(); f.set("image", file);
+    const r = await bodyImage(f).catch(() => ({ error: "Upload failed. Try again." }));
+    setBusy("error" in r ? r.error : "");
+    if ("src" in r) editor.chain().focus().setImage({ src: r.src, alt: alt.trim() }).run();
+    if (fileRef.current) fileRef.current.value = "";
+  };
+  const describe = () => {
+    const alt = window.prompt("Picture description:", editor?.getAttributes("image").alt ?? "");
+    if (alt !== null) editor?.chain().focus().updateAttributes("image", { alt: alt.trim() }).run();
   };
   const to = (visual: boolean) => { if (visual && editor) editor.commands.setContent(textToDoc(text)); setSource(!visual); };
   const B = ({ on, active, children, off }: { on: () => void; active?: boolean; children: React.ReactNode; off?: boolean }) => (
@@ -71,6 +90,8 @@ export default function RichEditor({ initial, lang, name = "body" }: { initial: 
           <B on={() => c().toggleBulletList().run()} active={editor.isActive("bulletList")}>• Bullets</B>
           <B on={() => c().toggleOrderedList().run()} active={editor.isActive("orderedList")}>1. Numbers</B>
           <B on={() => c().toggleBlockquote().run()} active={editor.isActive("blockquote")}>Note</B>
+          <B on={() => fileRef.current?.click()} off={!!busy && busy === "Uploading…"}>Picture</B>
+          {editor.isActive("image") && <B on={describe}>Describe picture</B>}
           <B on={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} off={editor.isActive("table")}>Table</B>
           {editor.isActive("table") && (<>
             <span className="mx-1 h-5 w-px bg-gray-300" />
@@ -81,6 +102,8 @@ export default function RichEditor({ initial, lang, name = "body" }: { initial: 
           <span className="mx-1 h-5 w-px bg-gray-300" />
           <B on={() => c().undo().run()} off={!editor.can().undo()}>Undo</B><B on={() => c().redo().run()} off={!editor.can().redo()}>Redo</B>
         </>) : !source && <span className="px-1 text-sm text-gray-500">Loading the editor…</span>}
+        {busy && <span role="status" className="text-sm text-gray-600">{busy}</span>}
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" aria-label="Choose a picture" onChange={(e) => pick(e.target.files?.[0])} />
         <button type="button" onClick={() => to(source)} className="ml-auto text-sm font-semibold text-pine-700 underline">{source ? "Back to the visual editor" : "Edit as text"}</button>
       </div>
       {source ? (

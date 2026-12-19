@@ -21,6 +21,12 @@ async function main() {
     assert.equal(schemaExtraBlocks('[{"@type":"A"},{"@type":"B"}]').length, 2); assert.deepEqual(schemaExtraBlocks("{oops"), []);
     assert.deepEqual(inline("x **b** [l](/p) y"), [{ text: "x " }, { text: "b", bold: true }, { text: " " }, { text: "l", href: "/p" }, { text: " y" }]);
     assert.equal(safeHref("javascript:alert(1)"), null); assert.equal(safeHref("//evil.com"), null); assert.equal(safeHref("https://a.b/c"), "https://a.b/c");
+    // pictures: only our own /media files; the editor round-trips them, another site's picture is dropped
+    const im = "Intro\n\n![Temple at dawn](/media/ab12-cd.webp)\n\nEnd";
+    assert.deepEqual(parseBody(im)[1], { t: "img", alt: "Temple at dawn", src: "/media/ab12-cd.webp" });
+    assert.equal(docToText(textToDoc(im)), im);
+    assert.equal(parseBody("![x](https://evil.com/a.webp)")[0].t, "p");
+    assert.equal(docToText({ type: "doc", content: [{ type: "image", attrs: { src: "https://evil.com/a.png", alt: "x" } }, { type: "paragraph", content: [{ type: "text", text: "ok" }] }] }), "ok");
     assert.equal(plain("[click](javascript:alert) **me**"), "click me");
     assert.equal(readMinutes("word ".repeat(450)), 2); assert.equal(readMinutes("short"), 1);
     // visual editor <-> text format

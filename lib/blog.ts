@@ -83,13 +83,19 @@ export async function counterpart(post: { id: number; lang: string; translationO
 export type Node =
   | { t: "h2" | "h3" | "p" | "quote"; text: string }
   | { t: "ul" | "ol"; items: string[] }
-  | { t: "table"; head: string[]; rows: string[][] };
+  | { t: "table"; head: string[]; rows: string[][] }
+  | { t: "img"; src: string; alt: string };
 
 const cells = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+
+// a picture on its own line: ![what it shows](/media/<id>.webp). Only files uploaded here are accepted, never another site's picture.
+export const IMG = /^!\[([^\]]*)\]\((\/media\/[\w-]+\.webp)\)$/;
 
 export function parseBody(body: string): Node[] {
   return body.replace(/\r\n/g, "\n").split(/\n{2,}/).map((s) => s.trim()).filter(Boolean).map((b): Node => {
     const lines = b.split("\n").map((l) => l.trim()).filter(Boolean);
+    const im = b.match(IMG);
+    if (im) return { t: "img", alt: im[1].trim(), src: im[2] };
     if (b.startsWith("### ")) return { t: "h3", text: b.slice(4).trim() };
     if (b.startsWith("## ")) return { t: "h2", text: b.slice(3).trim() };
     if (lines.every((l) => /^[-*] /.test(l))) return { t: "ul", items: lines.map((l) => l.slice(2).trim()) };

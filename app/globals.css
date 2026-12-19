@@ -157,3 +157,5 @@ body:has([data-workspace]) .shell { max-width: none; }
 .editor-surface th { background: var(--color-pine-50); font-weight: 700; color: var(--color-pine-800); }
 .editor-surface td > p, .editor-surface th > p { margin: 0; }
 .editor-surface .selectedCell { background: var(--color-pine-100); }
+.editor-surface img { max-width: 100%; height: auto; border-radius: 1rem; margin: .5rem 0; }
+.editor-surface img.ProseMirror-selectednode { outline: 3px solid var(--color-orange-500, #f97316); }

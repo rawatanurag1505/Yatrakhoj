@@ -20,6 +20,11 @@ function Block({ n }: { n: Node }) {
     case "ul": return <ul className="list-disc space-y-2 pl-6 marker:text-orange-500">{n.items.map((x, i) => <li key={i}><Inline text={x} /></li>)}</ul>;
     case "ol": return <ol className="list-decimal space-y-2 pl-6 marker:font-bold marker:text-orange-500">{n.items.map((x, i) => <li key={i}><Inline text={x} /></li>)}</ol>;
     case "quote": return <p className="whitespace-pre-line rounded-2xl border-l-4 border-orange-400 bg-orange-50 px-5 py-4 text-base text-gray-800"><Inline text={n.text} /></p>;
+    case "img": return (
+      <figure className="space-y-2">
+        <img src={n.src} alt={n.alt} loading="lazy" className="w-full rounded-2xl object-cover" />
+        {n.alt && <figcaption className="text-center text-sm text-gray-500">{n.alt}</figcaption>}
+      </figure>);
     case "table": return (
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
         <table className="w-full min-w-[32rem] text-left text-sm">

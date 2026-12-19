@@ -2,10 +2,20 @@
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { restoreRevision, savePost, schemaExtraProblem, startHindi, STATUSES, type PostStatus } from "@/lib/blog";
-import { deletePhotoFiles, processPhoto } from "@/lib/photos";
+import { deletePhotoFiles, photoUrl, processPhoto } from "@/lib/photos";
 import { db } from "@/lib/db";
 
 const day = (v: FormDataEntryValue | null) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? new Date(`${v}T00:00:00+05:30`) : null);
+
+// a picture inside the article text: returns its address, or the reason it was refused
+// ponytail: a picture removed from the text (or from a deleted post) stays on disk; sweep unused /media files if it ever matters
+export async function bodyImage(f: FormData): Promise<{ src: string } | { error: string }> {
+  await requireAdmin("posts");
+  const file = f.get("image");
+  if (!(file instanceof File) || !file.size) return { error: "Choose a picture." };
+  try { return { src: photoUrl(await processPhoto(Buffer.from(await file.arrayBuffer()), 400)) }; }
+  catch (e) { return { error: (e as Error).message }; }
+}
 
 // create (no id) or edit; returns to the editor so the admin sees what was saved
 export async function save(f: FormData) {
