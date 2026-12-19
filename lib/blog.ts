@@ -81,23 +81,28 @@ export async function counterpart(post: { id: number; lang: string; translationO
 }
 
 export type Node =
-  | { t: "h2" | "h3" | "p" | "quote"; text: string }
+  | { t: "h2" | "h3" | "p" | "quote"; text: string; align?: Align }
   | { t: "ul" | "ol"; items: string[] }
   | { t: "table"; head: string[]; rows: string[][] }
-  | { t: "img"; src: string; alt: string };
+  | { t: "img"; src: string; alt: string; caption: string }
+  | { t: "hr" };
+export type Align = "center" | "right" | "justify";
 
 const cells = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
 
-// a picture on its own line: ![what it shows](/media/<id>.webp). Only files uploaded here are accepted, never another site's picture.
-export const IMG = /^!\[([^\]]*)\]\((\/media\/[\w-]+\.webp)\)$/;
+// a picture on its own line: ![what it shows](/media/<id>.webp "optional caption"): the description is the alt text, the caption is shown under it. Only files uploaded here are accepted, never another site's picture.
+export const IMG = /^!\[([^\]]*)\]\((\/media\/[\w-]+\.webp)(?: "([^"]*)")?\)$/;
 
 export function parseBody(body: string): Node[] {
-  return body.replace(/\r\n/g, "\n").split(/\n{2,}/).map((s) => s.trim()).filter(Boolean).map((b): Node => {
+  return body.replace(/\r\n/g, "\n").split(/\n{2,}/).map((s) => s.trim()).filter(Boolean).map((raw): Node => {
+    // "{center}" / "{right}" / "{justify}" in front of a paragraph or heading aligns it
+    const al = raw.match(/^\{(center|right|justify)\}\s*/), b = al ? raw.slice(al[0].length) : raw, align = al ? (al[1] as Align) : undefined;
+    if (/^-{3,}$/.test(b)) return { t: "hr" };
     const lines = b.split("\n").map((l) => l.trim()).filter(Boolean);
     const im = b.match(IMG);
-    if (im) return { t: "img", alt: im[1].trim(), src: im[2] };
-    if (b.startsWith("### ")) return { t: "h3", text: b.slice(4).trim() };
-    if (b.startsWith("## ")) return { t: "h2", text: b.slice(3).trim() };
+    if (im) return { t: "img", alt: im[1].trim(), src: im[2], caption: im[3] ?? "" };
+    if (b.startsWith("### ")) return { t: "h3", text: b.slice(4).trim(), align };
+    if (b.startsWith("## ")) return { t: "h2", text: b.slice(3).trim(), align };
     if (lines.every((l) => /^[-*] /.test(l))) return { t: "ul", items: lines.map((l) => l.slice(2).trim()) };
     if (lines.every((l) => /^\d+[.)] /.test(l))) return { t: "ol", items: lines.map((l) => l.replace(/^\d+[.)] /, "").trim()) };
     if (lines.length > 1 && lines.every((l) => l.startsWith("|"))) {
@@ -105,20 +110,51 @@ export function parseBody(body: string): Node[] {
       return { t: "table", head: rows[0], rows: rows.slice(1) };
     }
     if (lines.every((l) => l.startsWith(">"))) return { t: "quote", text: lines.map((l) => l.replace(/^>\s?/, "")).join("\n") };
-    return { t: "p", text: b };
+    return { t: "p", text: b, align };
   });
 }
 
 // links: our own pages, or http(s)/mailto/tel; anything else (javascript: and so on) is shown as plain text
 export const safeHref = (u: string) => (/^(\/(?!\/)|https?:\/\/|mailto:|tel:)/i.test(u) ? u : null);
-export type Piece = { text: string; bold?: boolean; href?: string };
+// Text styles. Only these named sizes/fonts and 6-digit colours are accepted, so a pasted style can never reach the page as anything else.
+export const SIZES: Record<string, string> = { sm: "0.875em", lg: "1.25em", xl: "1.5em", xxl: "2em" };
+export const FONTS: Record<string, string> = { serif: 'Georgia, "Times New Roman", serif', mono: 'ui-monospace, Menlo, Consolas, "Courier New", monospace' };
+const FONT_OF: Record<string, string> = { georgia: "serif", "times new roman": "serif", times: "serif", cambria: "serif", garamond: "serif", serif: "serif", "courier new": "mono", courier: "mono", consolas: "mono", menlo: "mono", "ui-monospace": "mono", monospace: "mono" };
+export const fontKey = (css: string) => FONT_OF[css.split(",")[0].replace(/["']/g, "").trim().toLowerCase()];
+export const sizeKey = (css: string) => Object.keys(SIZES).find((k) => SIZES[k] === css.trim());
+// a colour from a paste ("rgb(1, 2, 3)" or "#abc") as #rrggbb; plain black and white are the page's own colours, so they are not kept
+export function hexColor(c: string): string | undefined {
+  const t = c.trim().toLowerCase(), rgb = t.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  const h = rgb ? "#" + [1, 2, 3].map((i) => Math.min(255, +rgb[i]).toString(16).padStart(2, "0")).join("") : /^#[0-9a-f]{3}$/.test(t) ? "#" + [...t.slice(1)].map((x) => x + x).join("") : /^#[0-9a-f]{6}$/.test(t) ? t : undefined;
+  return h === "#000000" || h === "#ffffff" ? undefined : h;
+}
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+export type Piece = { text: string; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; href?: string; size?: string; font?: string; color?: string; bg?: string };
+
+// Inline text: **bold**, _italic_, ++underline++, ~~strike~~, [link](url), {size=lg|font=serif|color=#b45309|bg=#fef08a}styled{/}. Each may wrap the others.
 export function inline(text: string): Piece[] {
   const out: Piece[] = [];
-  let last = 0;
-  for (const m of text.matchAll(/\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g)) {
+  const re = /\{((?:[a-z]+=[^{}|]+)(?:\|[a-z]+=[^{}|]+)*)\}([\s\S]+?)\{\/\}|\*\*(.+?)\*\*|\+\+(?=\S)(.+?)\+\+|_(?=\S)(.+?)_(?!\w)|~~(.+?)~~|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let last = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    // a "_" in the middle of a word (snake_case, a pasted web address) is not italic
+    if (m[5] !== undefined && m.index > 0 && /\w/.test(text[m.index - 1])) { re.lastIndex = m.index + 1; continue; }
     if (m.index > last) out.push({ text: text.slice(last, m.index) });
-    if (m[1] !== undefined) out.push(...inline(m[1]).map((x) => ({ ...x, bold: true }))); // bold may wrap a link
-    else { const href = safeHref(m[3]); out.push(href ? { text: m[2], href } : { text: m[2] }); }
+    const wrap = (inner: string, add: Partial<Piece>) => out.push(...inline(inner).map((x) => ({ ...add, ...x })));
+    if (m[2] !== undefined) {
+      const add: Partial<Piece> = {};
+      for (const kv of m[1].split("|")) {
+        const [k, v] = kv.split("=");
+        if (k === "size" && SIZES[v]) add.size = v; else if (k === "font" && FONTS[v]) add.font = v;
+        else if (k === "color" && COLOR.test(v)) add.color = v.toLowerCase(); else if (k === "bg" && COLOR.test(v)) add.bg = v.toLowerCase();
+      }
+      wrap(m[2], add);
+    } else if (m[3] !== undefined) wrap(m[3], { bold: true });
+    else if (m[4] !== undefined) wrap(m[4], { underline: true });
+    else if (m[5] !== undefined) wrap(m[5], { italic: true });
+    else if (m[6] !== undefined) wrap(m[6], { strike: true });
+    else { const href = safeHref(m[8]); out.push(href ? { text: m[7], href } : { text: m[7] }); }
     last = m.index + m[0].length;
   }
   if (last < text.length) out.push({ text: text.slice(last) });

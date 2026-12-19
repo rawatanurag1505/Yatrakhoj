@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 // the article text and FAQ count arrive through the "yk-body" / "yk-faq" events the editors send.
 type V = { title: string; seoTitle: string; h1: string; metaDescription: string; excerpt: string; keywords: string; imageAlt: string; slug: string; body: string; faqs: number; newImage: boolean };
 type Row = [ok: boolean, label: string, detail: string];
-const words = (s: string) => s.replace(/[#>*|\[\]()`-]/g, " ").split(/\s+/).filter(Boolean).length;
+const words = (s: string) => s.replace(/\{[^{}]*\}|\{\/\}/g, " ").replace(/[#>*_~|\[\]()`-]/g, " ").split(/\s+/).filter(Boolean).length;
 
 export default function SeoPanel({ host, initialBody, initialFaqs, hasImage }: { host: string; initialBody: string; initialFaqs: number; hasImage: boolean }) {
   const ref = useRef<HTMLDivElement>(null);

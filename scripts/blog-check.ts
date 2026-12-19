@@ -23,10 +23,27 @@ async function main() {
     assert.equal(safeHref("javascript:alert(1)"), null); assert.equal(safeHref("//evil.com"), null); assert.equal(safeHref("https://a.b/c"), "https://a.b/c");
     // pictures: only our own /media files; the editor round-trips them, another site's picture is dropped
     const im = "Intro\n\n![Temple at dawn](/media/ab12-cd.webp)\n\nEnd";
-    assert.deepEqual(parseBody(im)[1], { t: "img", alt: "Temple at dawn", src: "/media/ab12-cd.webp" });
+    assert.deepEqual(parseBody(im)[1], { t: "img", alt: "Temple at dawn", src: "/media/ab12-cd.webp", caption: "" });
     assert.equal(docToText(textToDoc(im)), im);
+    const cap = "![Temple](/media/ab12-cd.webp \"Dawn at Kedarnath, May 2026\")";
+    assert.deepEqual(parseBody(cap)[0], { t: "img", alt: "Temple", src: "/media/ab12-cd.webp", caption: "Dawn at Kedarnath, May 2026" });
+    assert.equal(docToText(textToDoc(cap)), cap);
     assert.equal(parseBody("![x](https://evil.com/a.webp)")[0].t, "p");
     assert.equal(docToText({ type: "doc", content: [{ type: "image", attrs: { src: "https://evil.com/a.png", alt: "x" } }, { type: "paragraph", content: [{ type: "text", text: "ok" }] }] }), "ok");
+    // styles: italic, underline, strike, size/font/colour spans, alignment, divider; invalid style values are dropped
+    assert.deepEqual(inline("a _b_ ++c++ ~~d~~"), [{ text: "a " }, { text: "b", italic: true }, { text: " " }, { text: "c", underline: true }, { text: " " }, { text: "d", strike: true }]);
+    assert.deepEqual(inline("snake_case_word and 2 _ 3 _ 4").map((x) => x.italic), [undefined]);
+    assert.deepEqual(inline("{size=lg|color=#B45309|bg=red|font=comic}x{/}"), [{ text: "x", size: "lg", color: "#b45309" }]);
+    assert.deepEqual(inline("**_[go](/x)_**"), [{ text: "go", href: "/x", bold: true, italic: true }]);
+    const st = "{center}## Title\n\n{right}Para with **_both_** and {size=xl|font=serif|color=#b45309|bg=#fef08a}big{/} and ++u++ ~~s~~\n\n---\n\nPlain";
+    const sn = parseBody(st);
+    assert.deepEqual(sn.map((x) => x.t), ["h2", "p", "hr", "p"]); assert.equal((sn[0] as { align?: string }).align, "center"); assert.equal((sn[1] as { align?: string }).align, "right");
+    assert.equal(docToText(textToDoc(st)), st);
+    assert.equal(docToText({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "textStyle", attrs: { color: "rgb(0, 0, 0)", fontFamily: "Arial", fontSize: "14pt", backgroundColor: "rgb(255, 0, 0)" } }] }] }] }), "{bg=#ff0000}x{/}");
+    assert.equal(docToText({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "beta", marks: [{ type: "italic" }, { type: "underline" }] }] }] }), "_++beta++_");
+    assert.deepEqual(inline("_++beta++_"), [{ text: "beta", italic: true, underline: true }]);
+    assert.deepEqual(inline("C++ and C++ rock"), [{ text: "C++ and C++ rock" }]);
+    assert.equal(plain("**_x_** {size=lg}y{/}"), "x y");
     assert.equal(plain("[click](javascript:alert) **me**"), "click me");
     assert.equal(readMinutes("word ".repeat(450)), 2); assert.equal(readMinutes("short"), 1);
     // visual editor <-> text format
