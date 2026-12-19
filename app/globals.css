@@ -102,6 +102,8 @@
 }
 @utility hint { @apply text-xs text-gray-500; }
 @utility input { @apply h-11 w-full px-3.5 text-[15px]; }
+/* a textarea takes its height from rows, not the one-line height above */
+textarea.input { height: auto; padding-block: 0.625rem; }
 @utility eyebrow { @apply text-xs font-extrabold tracking-[0.13em] text-green-600 uppercase; }
 @utility panel { @apply rounded-[1.125rem] border border-gray-200 bg-white shadow-[0_14px_40px_rgba(18,59,93,0.10)]; }
 @utility chip { @apply inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3.5 py-1.5 text-sm text-gray-700 hover:border-pine-600 hover:text-pine-800; }

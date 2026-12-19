@@ -1,5 +1,8 @@
-// 6.15 Travel content. Body is plain text: blank line = new paragraph, a line starting "## " = heading (rendered as React, never as HTML).
-// ponytail: no rich-text editor, featured image or in-review state yet; a future publishedAt is the schedule (CMS-05).
+// 6.15 Travel content. Body is plain text, rendered as React and never as HTML. Blank line = new block:
+//   "## Heading"; "### Question" (the paragraphs under it are the answer: a collapsible FAQ item)
+//   lines starting "- " = bullet list; lines starting "1. " = numbered list; lines starting "|" = table (first row is the header)
+//   "> note" = highlighted note; **bold**; [link text](/page or https://...)
+// ponytail: no rich-text editor; the text format below covers what an article needs. A future publishedAt is the schedule (CMS-05).
 import { db } from "./db";
 
 // CMS-02 content types. "Static page" (ADM-07) stays out of the article list and is linked from the footer.
@@ -28,7 +31,7 @@ export async function savePost(id: number | null, p: PostInput, editorId: number
   if (!slug || !p.title.trim() || !p.body.trim()) return null;
   const clash = await db.post.findUnique({ where: { slug } });
   if (clash && clash.id !== id) return null;
-  const data = { ...p, kind: p.kind && KINDS.includes(p.kind) ? p.kind : undefined, ...(p.tags !== undefined && { tags: list(p.tags, 10) }), ...(p.related !== undefined && { related: list(p.related, 6) }), slug, title: p.title.trim().slice(0, 120), excerpt: p.excerpt.trim().slice(0, 300), publishedAt: p.status === "published" ? (p.publishedAt ?? new Date()) : p.publishedAt };
+  const data = { ...p, kind: p.kind && KINDS.includes(p.kind) ? p.kind : undefined, ...(p.tags !== undefined && { tags: list(p.tags, 10) }), ...(p.related !== undefined && { related: list(p.related, 6) }), slug, title: p.title.trim().slice(0, 120), excerpt: p.excerpt.trim().slice(0, 500), publishedAt: p.status === "published" ? (p.publishedAt ?? new Date()) : p.publishedAt };
   if (!id) return db.post.create({ data: { ...data, lang: extra?.lang ?? "en", translationOfId: extra?.translationOfId ?? null, authorId: editorId } });
   const old = await db.post.findUniqueOrThrow({ where: { id } });
   if (old.title !== data.title || old.excerpt !== data.excerpt || old.body !== data.body)
@@ -66,4 +69,60 @@ export async function indexFor(lang: "en" | "hi", now = new Date(), kind?: strin
 export async function counterpart(post: { id: number; lang: string; translationOfId: number | null }, now = new Date()) {
   const where = post.lang === "en" ? { translationOfId: post.id } : post.translationOfId ? { id: post.translationOfId } : null;
   return where ? db.post.findFirst({ where: { ...where, ...visible(now) } }) : null;
+}
+
+export type Node =
+  | { t: "h2" | "h3" | "p" | "quote"; text: string }
+  | { t: "ul" | "ol"; items: string[] }
+  | { t: "table"; head: string[]; rows: string[][] };
+
+const cells = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+
+export function parseBody(body: string): Node[] {
+  return body.replace(/\r\n/g, "\n").split(/\n{2,}/).map((s) => s.trim()).filter(Boolean).map((b): Node => {
+    const lines = b.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (b.startsWith("### ")) return { t: "h3", text: b.slice(4).trim() };
+    if (b.startsWith("## ")) return { t: "h2", text: b.slice(3).trim() };
+    if (lines.every((l) => /^[-*] /.test(l))) return { t: "ul", items: lines.map((l) => l.slice(2).trim()) };
+    if (lines.every((l) => /^\d+[.)] /.test(l))) return { t: "ol", items: lines.map((l) => l.replace(/^\d+[.)] /, "").trim()) };
+    if (lines.length > 1 && lines.every((l) => l.startsWith("|"))) {
+      const rows = lines.filter((l) => !/^\|[\s:|-]+\|?$/.test(l)).map(cells);
+      return { t: "table", head: rows[0], rows: rows.slice(1) };
+    }
+    if (lines.every((l) => l.startsWith(">"))) return { t: "quote", text: lines.map((l) => l.replace(/^>\s?/, "")).join("\n") };
+    return { t: "p", text: b };
+  });
+}
+
+// links: our own pages, or http(s)/mailto/tel; anything else (javascript: and so on) is shown as plain text
+export const safeHref = (u: string) => (/^(\/(?!\/)|https?:\/\/|mailto:|tel:)/i.test(u) ? u : null);
+export type Piece = { text: string; bold?: boolean; href?: string };
+export function inline(text: string): Piece[] {
+  const out: Piece[] = [];
+  let last = 0;
+  for (const m of text.matchAll(/\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g)) {
+    if (m.index > last) out.push({ text: text.slice(last, m.index) });
+    if (m[1] !== undefined) out.push({ text: m[1], bold: true });
+    else { const href = safeHref(m[3]); out.push(href ? { text: m[2], href } : { text: m[2] }); }
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out;
+}
+export const plain = (text: string) => inline(text).map((x) => x.text).join("");
+
+export const readMinutes = (body: string) => Math.max(1, Math.round(plain(body).split(/\s+/).filter(Boolean).length / 200));
+
+// FAQ items for the page markup: each "###" question with the text until the next heading
+export function faqs(nodes: Node[]) {
+  const out: { q: string; a: string }[] = [];
+  let cur: { q: string; a: string[] } | null = null;
+  const flush = () => { if (cur && cur.a.length) out.push({ q: cur.q, a: cur.a.join(" ") }); cur = null; };
+  for (const n of nodes) {
+    if (n.t === "h3") { flush(); cur = { q: plain(n.text), a: [] }; }
+    else if (n.t === "h2") flush();
+    else if (cur) cur.a.push("items" in n ? n.items.map(plain).join("; ") : "text" in n ? plain(n.text) : "");
+  }
+  flush();
+  return out;
 }

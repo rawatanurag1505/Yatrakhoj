@@ -17,7 +17,7 @@ export default async function Blog({ searchParams }: { searchParams: Promise<{ t
   const kinds = [...new Set(all.map((p) => p.kind))], posts = type && kinds.includes(type) ? all.filter((p) => p.kind === type) : all;
   return (
     <main className="shell">
-      <PageHead crumbs={[[hi ? "होम" : "Home", "/"], [hi ? "यात्रा गाइड" : "Travel guides", "/blog"]]} title={hi ? "यात्रा गाइड और लेख" : "Travel guides and articles"}>
+      <PageHead crumbs={[[hi ? "होम" : "Home", "/"], [hi ? "ब्लॉग" : "Blog", "/blog"]]} title={hi ? "यात्रा गाइड और लेख" : "Travel guides and articles"}>
         <p className="max-w-[60ch] text-gray-600">{hi ? "गढ़वाल यात्रा के लिए स्थानीय जानकारी।" : "Local knowledge for the Garhwal yatra circuit."}</p>
       </PageHead>
       {kinds.length > 1 && <nav aria-label={hi ? "लेख के प्रकार" : "Article types"} className="mb-6 flex flex-wrap gap-2">

@@ -144,17 +144,18 @@ export default async function Home() {
         <section className="mt-24 bg-snow py-16">
           <div className="shell space-y-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="space-y-2"><p className="eyebrow">{T("Ideas for your next journey")}</p><h2 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{T("Himalayan travel guides")}</h2></div>
-              <Link href="/blog" className="flex items-center gap-1.5 text-sm font-bold text-green-600 hover:gap-2.5">{T("View all guides")} <ArrowRight size={16} /></Link>
+              <div className="space-y-2"><p className="eyebrow">{T("From the blog")}</p><h2 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{T("Himalayan travel guides")}</h2></div>
+              <Link href="/blog" className="flex items-center gap-1.5 text-sm font-bold text-green-600 hover:gap-2.5">{T("View all articles")} <ArrowRight size={16} /></Link>
             </div>
             <div className="grid gap-5 md:grid-cols-3">
               {guides.map((g) => (
                 <Link key={g.id} href={`/blog/${g.slug}`} className="lift group overflow-hidden rounded-[1.125rem] border border-gray-200 bg-white">
-                  <Ridges seed={g.slug} className="aspect-[16/9] w-full" />
+                  {g.image ? <img src={photoUrl(g.image, true)} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" /> : <Ridges seed={g.slug} className="aspect-[16/9] w-full" />}
                   <div className="space-y-2 p-5">
                     {g.destination && <p className="eyebrow">{nm(lang, g.destination)}</p>}
                     <h3 lang={g.lang} className="leading-snug font-bold text-pine-800">{g.title}</h3>
                     <p lang={g.lang} className="line-clamp-2 text-sm text-gray-600">{g.excerpt}</p>
+                    <p className="pt-1 text-sm font-bold text-green-600 group-hover:underline">{T("Read more")} →</p>
                   </div>
                 </Link>
               ))}

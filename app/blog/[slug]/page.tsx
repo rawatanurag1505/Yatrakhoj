@@ -1,11 +1,12 @@
-import Link from "next/link";
+import { ArrowsClockwise, BookmarkSimple, CalendarBlank, CaretRight, Clock, User } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import BusinessCard, { cardInclude } from "@/components/BusinessCard";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
-import PageHead from "@/components/PageHead";
+import Link from "@/components/L";
+import Prose from "@/components/Prose";
 import Ridges from "@/components/Ridges";
-import { blocks, counterpart, PAGE_KIND, visible } from "@/lib/blog";
+import { counterpart, faqs, indexFor, PAGE_KIND, parseBody, readMinutes, visible } from "@/lib/blog";
 import { db } from "@/lib/db";
 import { photoUrl } from "@/lib/photos";
 import { score } from "@/lib/enquiry";
@@ -22,33 +23,105 @@ export async function generateMetadata({ params }: P) {
   const other = await counterpart(p);
   // SEO-13: each language is its own URL, so the pair can point at each other
   const languages = other ? { [p.lang]: `/blog/${p.slug}`, [other.lang]: `/blog/${other.slug}` } : undefined;
-  return { title: p.seoTitle || p.title, description: p.excerpt || undefined, alternates: { canonical: `/blog/${p.slug}`, ...(languages && { languages }) }, openGraph: { locale: p.lang === "hi" ? "hi_IN" : "en_IN", type: "article" } };
+  return {
+    title: p.seoTitle || p.title, description: p.excerpt || undefined,
+    alternates: { canonical: `/blog/${p.slug}`, ...(languages && { languages }) },
+    openGraph: { locale: p.lang === "hi" ? "hi_IN" : "en_IN", type: "article", ...(p.image && { images: [photoUrl(p.image)] }) },
+  };
 }
+
+const day = (d: Date, hi: boolean) => d.toLocaleDateString(hi ? "hi-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 
 export default async function Post({ params }: P) {
   const p = await load((await params).slug);
   if (!p) notFound();
-  const [other, lang] = [await counterpart(p), await getLang()], hi = p.lang === "hi";
+  const [other, lang] = [await counterpart(p), await getLang()], hi = p.lang === "hi", page = p.kind === PAGE_KIND;
+  const nodes = parseBody(p.body), faq = faqs(nodes);
   // CMS-04 (simple form): the best listings at the related destination, refreshed on every view
   const picked = p.related ? await db.business.findMany({ where: { status: "approved", slug: { in: p.related.split(",") } }, include: cardInclude }) : [];
   const related = picked.length ? picked : p.destinationId ? (await db.business.findMany({ where: { status: "approved", destinationId: p.destinationId }, include: cardInclude })).sort((a, b) => score(b) - score(a)).slice(0, 3) : [];
-  const crumbs: [string, string][] = [[hi ? "होम" : "Home", "/"], ...(p.kind === PAGE_KIND ? [] : [[hi ? "यात्रा गाइड" : "Travel guides", "/blog"] as [string, string]]), [p.title, `/blog/${p.slug}`]];
+  // more reading: same destination first, then same type
+  const more = page ? [] : (await indexFor(p.lang as "en" | "hi")).filter((x) => x.id !== p.id).sort((x, y) => Number(y.destinationId === p.destinationId && !!p.destinationId) - Number(x.destinationId === p.destinationId && !!p.destinationId) || Number(y.kind === p.kind) - Number(x.kind === p.kind)).slice(0, 3);
+  const crumbs: [string, string][] = [[hi ? "होम" : "Home", "/"], ...(page ? [] : [[hi ? "ब्लॉग" : "Blog", "/blog"] as [string, string]]), [p.title, `/blog/${p.slug}`]];
+  const minutes = readMinutes(p.body), updated = p.publishedAt && p.updatedAt.getTime() - p.publishedAt.getTime() > 864e5 ? p.updatedAt : null;
+  const chip = "inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/90";
   return (
-    <main className="shell max-w-3xl" lang={p.lang}>
-      <JsonLd data={{ "@type": "Article", headline: p.title, description: p.excerpt, inLanguage: p.lang, datePublished: p.publishedAt, dateModified: p.updatedAt }} />
+    <main className="shell max-w-5xl pt-6 pb-4 md:pt-10" lang={p.lang}>
+      <JsonLd data={{ "@type": "Article", headline: p.title, description: p.excerpt, inLanguage: p.lang, datePublished: p.publishedAt, dateModified: p.updatedAt, ...(p.image && { image: photoUrl(p.image) }), author: { "@type": "Organization", name: "YatraKhoj" } }} />
       <JsonLd data={breadcrumbs(crumbs)} />
-      <PageHead crumbs={crumbs} eyebrow={p.destination ? nm(p.lang as "en" | "hi", p.destination) : undefined} title={p.title}>
-        {other && <Link href={`/blog/${other.slug}`} lang={other.lang} className="chip">{other.lang === "hi" ? "हिन्दी में पढ़ें" : "Read in English"}</Link>}
-      </PageHead>
-      {p.image ? <img src={photoUrl(p.image)} alt="" className="mb-8 aspect-[21/9] w-full rounded-3xl object-cover" /> : p.kind !== PAGE_KIND && <Ridges seed={p.slug} className="mb-8 aspect-[21/9] w-full rounded-3xl" />}
-      <article className="space-y-5 pb-10 text-base leading-relaxed text-gray-700 md:text-lg">
-        {blocks(p.body).map((b, i) => b.h ? <h2 key={i} className="pt-4 text-2xl font-extrabold tracking-[-0.03em] text-pine-800">{b.text}</h2> : <p key={i} className="whitespace-pre-line">{b.text}</p>)}
-      </article>
-      {p.tags && <ul aria-label={hi ? "टैग" : "Tags"} className="flex flex-wrap gap-2 pb-8">{p.tags.split(",").map((t) => <li key={t} className="chip">{t}</li>)}</ul>}
+      {!!faq.length && <JsonLd data={{ "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }} />}
+      <header className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-pine-800 via-pine-900 to-pine-950 px-6 py-10 text-white md:px-12 md:py-14">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-white/70">
+          {crumbs.map(([label, href], i) => (
+            <span key={href} className="flex items-center gap-1.5">
+              {i > 0 && <CaretRight size={12} />}
+              {i < crumbs.length - 1 ? <Link href={href} className="hover:text-white">{label}</Link> : <span className="line-clamp-1 max-w-[28ch] text-white/90">{label}</span>}
+            </span>
+          ))}
+        </nav>
+        {p.destination && <p className="mt-6 text-xs font-extrabold tracking-[0.13em] text-orange-300 uppercase">{nm(p.lang as "en" | "hi", p.destination)}</p>}
+        <h1 className={`${p.destination ? "mt-2" : "mt-6"} max-w-[22ch] text-4xl leading-[1.08] font-extrabold tracking-[-0.04em] md:text-5xl`}>{p.title}</h1>
+        {p.excerpt && <p className="mt-5 max-w-[64ch] text-lg leading-relaxed text-white/80">{p.excerpt}</p>}
+        {!page && (
+          <ul className="mt-7 flex flex-wrap gap-3">
+            <li className={chip}><User size={16} className="text-orange-300" />{hi ? "यात्राखोज टीम" : "YatraKhoj team"}</li>
+            {p.publishedAt && <li className={chip}><CalendarBlank size={16} className="text-orange-300" />{day(p.publishedAt, hi)}</li>}
+            {updated && <li className={chip}><ArrowsClockwise size={16} className="text-orange-300" />{hi ? "अपडेट" : "Updated"} {day(updated, hi)}</li>}
+            <li className={chip}><BookmarkSimple size={16} className="text-orange-300" />{p.kind}</li>
+            <li className={chip}><Clock size={16} className="text-orange-300" />{hi ? `${minutes} मिनट में पढ़ें` : `${minutes} min read`}</li>
+          </ul>
+        )}
+        {other && <Link href={`/blog/${other.slug}`} lang={other.lang} className="mt-6 inline-flex rounded-full bg-white px-4 py-2 text-sm font-bold text-pine-800 hover:bg-orange-50">{other.lang === "hi" ? "हिन्दी में पढ़ें" : "Read in English"}</Link>}
+      </header>
+      {p.image && <img src={photoUrl(p.image)} alt="" className="mt-6 aspect-[2/1] w-full rounded-[2rem] object-cover" />}
+      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <article className="min-w-0 space-y-5 pb-6 text-base leading-relaxed text-gray-700 md:text-lg">
+          <Prose nodes={nodes} faqTitle={hi ? "आम सवाल" : "Common questions"} />
+          {p.tags && <ul aria-label={hi ? "टैग" : "Tags"} className="flex flex-wrap gap-2 pt-4">{p.tags.split(",").map((t) => <li key={t} className="chip">{t}</li>)}</ul>}
+        </article>
+        {!page && (
+          <aside className="space-y-4 self-start lg:sticky lg:top-24">
+            <div className="panel space-y-4 p-5 text-sm">
+              <p className="eyebrow">{hi ? "लेख एक नज़र में" : "Article quick facts"}</p>
+              <dl className="space-y-3">
+                <div><dt className="text-gray-500">{hi ? "श्रेणी" : "Category"}</dt><dd className="font-bold text-pine-800">{p.kind}</dd></div>
+                {p.publishedAt && <div><dt className="text-gray-500">{hi ? "प्रकाशित" : "Published"}</dt><dd className="font-bold text-pine-800">{day(p.publishedAt, hi)}</dd></div>}
+                <div><dt className="text-gray-500">{hi ? "पढ़ने का समय" : "Read time"}</dt><dd className="font-bold text-pine-800">{hi ? `${minutes} मिनट` : `${minutes} min`}</dd></div>
+              </dl>
+            </div>
+            {p.destination && (
+              <div className="rounded-[1.125rem] bg-pine-900 p-5 text-white">
+                <p className="text-xs font-extrabold tracking-[0.13em] text-orange-300 uppercase">{hi ? "यात्रा की योजना?" : "Planning this trip?"}</p>
+                <p className="mt-2 text-sm text-white/80">{hi ? `${nm("hi", p.destination)} के स्थानीय होमस्टे, टैक्सी और गाइड देखें।` : `Find local homestays, taxis and guides in ${p.destination.name}.`}</p>
+                <Link href={`/${p.destination.slug}`} className="mt-4 inline-flex rounded-full bg-orange-500 px-4 py-2 text-sm font-bold text-white hover:bg-orange-600">{hi ? `${nm("hi", p.destination)} देखें` : `Explore ${p.destination.name}`}</Link>
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
       {!!related.length && (picked.length > 0 || p.destination) && (
-        <section lang={lang} className="space-y-4 pb-16">
-          <h2 className="text-2xl font-extrabold tracking-[-0.03em] text-pine-800">{picked.length || !p.destination ? (hi ? "इस लेख से जुड़े व्यवसाय" : "Businesses in this guide") : hi ? `${nm("hi", p.destination)} के स्थानीय व्यवसाय` : `Local businesses in ${p.destination.name}`}</h2>
+        <section lang={lang} className="space-y-4 py-10">
+          <h2 className="text-2xl font-extrabold tracking-[-0.03em] text-pine-800">{picked.length || !p.destination ? (hi ? "इस लेख से जुड़े व्यवसाय" : "Businesses in this guide") : hi ? `${nm("hi", p.destination)} के बेहतरीन स्थानीय व्यवसाय` : `Top local businesses in ${p.destination.name}`}</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{related.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div>
+        </section>
+      )}
+      {!!more.length && (
+        <section className="space-y-4 pt-6 pb-16">
+          <div className="space-y-1"><p className="eyebrow">{hi ? "और पढ़ें" : "Keep reading"}</p><h2 className="text-2xl font-extrabold tracking-[-0.03em] text-pine-800">{hi ? "संबंधित लेख" : "Related articles"}</h2></div>
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {more.map((m) => (
+              <li key={m.id}>
+                <Link href={`/blog/${m.slug}`} className="lift group block h-full overflow-hidden rounded-[1.125rem] border border-gray-200 bg-white">
+                  {m.image ? <img src={photoUrl(m.image, true)} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" /> : <Ridges seed={m.slug} className="aspect-[16/9] w-full" />}
+                  <div className="space-y-2 p-5">
+                    <p className="eyebrow">{m.kind}</p>
+                    <h3 lang={m.lang} className="leading-snug font-bold text-pine-800">{m.title}</h3>
+                    <p lang={m.lang} className="line-clamp-2 text-sm text-gray-600">{m.excerpt}</p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </main>

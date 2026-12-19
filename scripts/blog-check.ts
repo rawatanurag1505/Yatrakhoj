@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { blocks, counterpart, indexFor, restoreRevision, savePost, slugify, startHindi } from "../lib/blog";
+import { blocks, counterpart, faqs, indexFor, inline, parseBody, plain, readMinutes, restoreRevision, safeHref, savePost, slugify, startHindi } from "../lib/blog";
 import { db } from "../lib/db";
 
 const T = "blogcheck-"; // slug prefix for everything this check creates
@@ -9,6 +9,15 @@ async function main() {
   try {
     // body format: paragraphs, ## headings, nothing else is interpreted
     assert.deepEqual(blocks("A\r\n\r\n\r\n## H\n\nB <b>x</b>"), [{ h: false, text: "A" }, { h: true, text: "H" }, { h: false, text: "B <b>x</b>" }]);
+    // rich text: lists, table, note, FAQ, bold and links
+    const n = parseBody("Intro **bold** [a](/chopta)\n\n## H\n\n- one\n- two\n\n1. first\n2) second\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n> careful\n\n### Why?\n\nBecause.\n\n### Is it?\n\nYes.");
+    assert.deepEqual(n.map((x) => x.t), ["p", "h2", "ul", "ol", "table", "quote", "h3", "p", "h3", "p"]);
+    assert.deepEqual(n[4], { t: "table", head: ["A", "B"], rows: [["1", "2"]] });
+    assert.deepEqual(faqs(n), [{ q: "Why?", a: "Because." }, { q: "Is it?", a: "Yes." }]);
+    assert.deepEqual(inline("x **b** [l](/p) y"), [{ text: "x " }, { text: "b", bold: true }, { text: " " }, { text: "l", href: "/p" }, { text: " y" }]);
+    assert.equal(safeHref("javascript:alert(1)"), null); assert.equal(safeHref("//evil.com"), null); assert.equal(safeHref("https://a.b/c"), "https://a.b/c");
+    assert.equal(plain("[click](javascript:alert) **me**"), "click me");
+    assert.equal(readMinutes("word ".repeat(450)), 2); assert.equal(readMinutes("short"), 1);
     assert.equal(slugify("How to reach Tungnath!"), "how-to-reach-tungnath");
     assert.equal(slugify("तुंगनाथ"), ""); // Devanagari alone gives no slug, so savePost refuses it
 

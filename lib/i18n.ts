@@ -2,6 +2,7 @@ export type Lang = "en" | "hi";
 
 // Hindi text, keyed by the English text. A missing key shows English, so nothing breaks while translations catch up.
 const hi: Record<string, string> = {
+  "Blog": "ब्लॉग", "From the blog": "ब्लॉग से", "Read more": "और पढ़ें", "View all articles": "सभी लेख देखें",
   "Plans & pricing": "प्लान और कीमत",
   "My account": "मेरा खाता", "Featured": "विशेष", "No photos yet": "अभी कोई फ़ोटो नहीं", "Representative photo": "प्रतीकात्मक फ़ोटो", "Filters": "फ़िल्टर", "View": "दृश्य", "Cards": "कार्ड", "List": "सूची", "Popular listings": "लोकप्रिय लिस्टिंग", "Nearby": "आस-पास", "Also serves": "इनकी भी सेवा",
   "How to reach": "कैसे पहुँचें", "Best time to visit": "घूमने का सबसे अच्छा समय", "Places to visit": "घूमने की जगहें", "Travel tips": "यात्रा सुझाव", "FAQs": "अक्सर पूछे जाने वाले प्रश्न", "Emergency information": "आपातकालीन जानकारी", "Weather": "मौसम", "Nearby destinations": "पास के गंतव्य", "Last updated": "अंतिम अपडेट", "On this page": "इस पेज पर", "Checked": "जाँचा गया", "Updated": "अपडेट", "Weather is unavailable right now. Check a local forecast before you travel.": "मौसम की जानकारी अभी उपलब्ध नहीं है। यात्रा से पहले स्थानीय पूर्वानुमान देखें।",

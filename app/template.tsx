@@ -25,11 +25,11 @@ export default async function Template({ children }: { children: React.ReactNode
   return <LangProvider lang={lang}><Header lang={lang} /><HeaderSearch><div className="shell pt-3 print:hidden"><div className="mx-auto max-w-2xl"><SearchBar id="q-head" lang={lang} /></div></div></HeaderSearch><div className="flex-1">{children}</div><Footer lang={lang} /></LangProvider>;
 }
 
-const NAV: [string, string, Icon][] = [["/#destinations", "Destinations", MapPin], ["/search?q=Homestays", "Stay", Bed], ["/search?q=Taxi", "Taxi & Travel", Taxi], ["/search?q=Trek%20Operators", "Treks & tours", Mountains], ["/blog", "Travel guides", BookOpen]];
+const NAV: [string, string, Icon][] = [["/#destinations", "Destinations", MapPin], ["/search?q=Homestays", "Stay", Bed], ["/search?q=Taxi", "Taxi & Travel", Taxi], ["/search?q=Trek%20Operators", "Treks & tours", Mountains], ["/blog", "Blog", BookOpen]];
 
 async function Header({ lang }: { lang: Lang }) {
   const u = await currentUser(), T = (s: string) => tr(lang, s), unread = u ? await unreadCount(u.id) : 0;
-  const nav = (await hasGuides(lang)) ? NAV : NAV.filter(([h]) => h !== "/blog");
+  const nav = NAV;
   const link = "group flex items-center gap-1.5 rounded-full px-3 py-2 font-medium whitespace-nowrap text-gray-700 hover:bg-orange-50 hover:text-pine-900 active:scale-[0.98] aria-[current=page]:bg-pine-50 aria-[current=page]:font-semibold aria-[current=page]:text-pine-900";
   const tab = "rounded-lg px-3 py-1.5 font-medium whitespace-nowrap text-gray-600 hover:text-pine-900 aria-[current=page]:bg-white aria-[current=page]:font-semibold aria-[current=page]:text-pine-900 aria-[current=page]:shadow-[0_1px_3px_rgba(18,59,93,0.14)]";
   const work: [string, string][] = u ? [["/dashboard", "My businesses"], ...(u.isSales || u.isAdmin ? [["/sales", "Sales"] as [string, string]] : []), ...(u.isAdmin || u.adminRole ? [["/admin", "Admin"] as [string, string]] : [])] : [];
@@ -94,11 +94,9 @@ async function Header({ lang }: { lang: Lang }) {
   );
 }
 
-const hasGuides = async (lang: Lang) => (await indexFor(lang)).length > 0;
-
 async function Footer({ lang }: { lang: Lang }) {
   const T = (s: string) => tr(lang, s);
-  const [dests, cats, pages, guides] = await Promise.all([db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }), db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } }), indexFor(lang, new Date(), PAGE_KIND), hasGuides(lang)]);
+  const [dests, cats, pages] = await Promise.all([db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }), db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } }), indexFor(lang, new Date(), PAGE_KIND)]);
   const h = "mb-4 text-sm font-bold text-white", a = "block py-1.5 text-sm text-pine-200 hover:text-orange-300";
   return (
     <footer className="mt-24 bg-navy text-pine-100 print:hidden">
@@ -118,7 +116,7 @@ async function Footer({ lang }: { lang: Lang }) {
         </div>
         <div>
           <p className={h}>{T("For businesses")}</p>
-          {guides && <Link href="/blog" className={a}>{T("Travel guides")}</Link>}
+          <Link href="/blog" className={a}>{T("Blog")}</Link>
           <Link href="/register" className={a}>{T("List your business")}</Link>
           <Link href="/for-business#pricing" className={a}>{T("Plans & pricing")}</Link>
           <Link href="/dashboard" className={a}>{T("Owner dashboard")}</Link>

@@ -36,9 +36,28 @@ export default async function Editor({ params, searchParams }: { params: Promise
         <div className="field"><label className="label" htmlFor="k">Content type</label>
           <select id="k" name="kind" defaultValue={p?.kind ?? "Travel guide"} className="input">{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
           <p className="hint">A static page stays out of the article list and gets a footer link. FAQs can be a static page with each question as a ## heading.</p></div>
-        <div className="field"><label className="label" htmlFor="e">Summary (search result text, 300 characters)</label><textarea id="e" name="excerpt" rows={2} maxLength={300} defaultValue={p?.excerpt} lang={hi ? "hi" : "en"} className="input" /></div>
-        <div className="field"><label className="label" htmlFor="b">Text</label><textarea id="b" name="body" required rows={16} defaultValue={p?.body} lang={hi ? "hi" : "en"} className="input" />
-          <p className="hint">Leave a blank line between paragraphs. Start a line with ## for a heading.</p></div>
+        <div className="field"><label className="label" htmlFor="e">Summary: shown under the title, and as the search result text (up to 500 characters)</label><textarea id="e" name="excerpt" rows={4} maxLength={500} defaultValue={p?.excerpt} lang={hi ? "hi" : "en"} className="input resize-y" /></div>
+        <div className="field"><label className="label" htmlFor="b">Article text</label><textarea id="b" name="body" required rows={30} defaultValue={p?.body} lang={hi ? "hi" : "en"} className="input min-h-[28rem] resize-y font-mono text-sm leading-relaxed" placeholder="Paste or type the whole article here." />
+          <details className="hint"><summary className="cursor-pointer font-semibold">Formatting guide</summary>
+            <pre className="mt-2 overflow-x-auto rounded-lg bg-gray-50 p-3 text-xs leading-relaxed whitespace-pre-wrap">{`Leave a blank line between paragraphs and blocks.
+
+## A section heading
+**bold text** and [a link](/chopta) or [outside](https://example.com)
+
+- a bullet
+- another bullet
+
+1. a numbered step
+2. the next step
+
+| Route | Days | From |
+| Road from Haridwar | 10 | Rs 22,000 |
+| Helicopter | 6 | On request |
+
+> A highlighted note
+
+### A question for the FAQ?
+The answer goes in the paragraph(s) below it.`}</pre></details></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="field"><label className="label" htmlFor="st">Status</label>
             <select id="st" name="status" defaultValue={p?.status ?? "draft"} className="input">{Object.entries(STATUSES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
