@@ -3,11 +3,11 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = "file:./dev.db"
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
-// ponytail: strings instead of enums (SQLite); lat/lng floats instead of PostGIS
+// ponytail: strings instead of enums; lat/lng floats instead of PostGIS
 // DASH-05: edits to name, category, phone, WhatsApp, address or the map pin wait here for an admin; the live listing keeps its old values meanwhile
 model BusinessChange {
   id         Int      @id @default(autoincrement())

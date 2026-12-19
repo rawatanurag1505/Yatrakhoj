@@ -58,7 +58,7 @@ export async function searchBusinesses<I extends Prisma.BusinessInclude>(f: Filt
     include: inc,
   })) as unknown as (Prisma.BusinessGetPayload<{ include: I }> & { destination: Pt })[]; // destination is always included, for distances
   // every word must match name, category, destination or locality (SQLite LIKE is case-insensitive for ASCII)
-  let list = await run({ AND: words.map((w) => ({ OR: [{ name: { contains: w } }, { nameHi: { contains: w } }, { category: { name: { contains: w } } }, { category: { nameHi: { contains: w } } }, { destination: { name: { contains: w } } }, { destination: { nameHi: { contains: w } } }, { locality: { name: { contains: w } } }, { locality: { nameHi: { contains: w } } }] })) });
+  let list = await run({ AND: words.map((w) => ({ OR: [{ name: { contains: w, mode: "insensitive" } }, { nameHi: { contains: w, mode: "insensitive" } }, { category: { name: { contains: w, mode: "insensitive" } } }, { category: { nameHi: { contains: w, mode: "insensitive" } } }, { destination: { name: { contains: w, mode: "insensitive" } } }, { destination: { nameHi: { contains: w, mode: "insensitive" } } }, { locality: { name: { contains: w, mode: "insensitive" } } }, { locality: { nameHi: { contains: w, mode: "insensitive" } } }] })) });
   // SRCH-03: nothing matched as typed, so try words that sound alike (Devanagari, Hinglish, spelling variants)
   if (!list.length && words.length) {
     const all = await db.business.findMany({ where: { status: "approved" }, select: { id: true, ...NAME_TEXT, category: { select: NAME_TEXT }, destination: { select: NAME_TEXT }, locality: { select: NAME_TEXT } } });

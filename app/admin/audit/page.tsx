@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Audit({ searchParams }: { searchParams: Promise<{ actor?: string; action?: string; target?: string }> }) {
   await requireAdmin("super");
   const sp = await searchParams, actor = (sp.actor ?? "").trim(), action = (sp.action ?? "").trim(), target = (sp.target ?? "").trim();
-  const actorIds = actor ? (await db.user.findMany({ where: { mobile: { contains: actor } }, select: { id: true } })).map((u) => u.id) : undefined;
+  const actorIds = actor ? (await db.user.findMany({ where: { mobile: { contains: actor, mode: "insensitive" } }, select: { id: true } })).map((u) => u.id) : undefined;
   const rows = await db.auditLog.findMany({
     where: { ...(actorIds && { actorId: { in: actorIds } }), ...(action && { action: { startsWith: action } }), ...(target && { target }) },
     orderBy: { createdAt: "desc" }, take: 200, // ponytail: latest 200; add paging/CSV export (ADM-10) when needed

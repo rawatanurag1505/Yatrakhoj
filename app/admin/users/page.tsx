@@ -91,7 +91,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   const role = { owners: { businesses: { some: {} } }, sales: { isSales: true }, admins: { isAdmin: true }, blocked: { blocked: true } }[sp.role ?? ""];
   const [users, roles, blocklist] = await Promise.all([
     db.user.findMany({
-      where: { ...role, ...(q && { OR: [{ mobile: { contains: q } }, { name: { contains: q } }] }) },
+      where: { ...role, ...(q && { OR: [{ mobile: { contains: q, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }] }) },
       include: { adminRole: true, _count: { select: { businesses: true, reviews: true, sessions: true } } },
       orderBy: { createdAt: "desc" }, take: 100, // ponytail: first 100 only; add paging when needed
     }),

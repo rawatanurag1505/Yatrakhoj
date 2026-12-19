@@ -5,7 +5,7 @@ import { popularSearches } from "@/lib/search";
 export async function GET(req: Request) {
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 60);
   if (q.length < 2) return Response.json({ popular: await popularSearches() });
-  const has = { OR: [{ name: { contains: q } }, { nameHi: { contains: q } }] };
+  const has = { OR: [{ name: { contains: q, mode: "insensitive" as const } }, { nameHi: { contains: q, mode: "insensitive" as const } }] };
   const [destinations, businesses, categories] = await Promise.all([
     db.destination.findMany({ where: { ...has, published: true }, select: { name: true, slug: true }, take: 4 }),
     db.business.findMany({ where: { status: "approved", ...has }, select: { name: true, slug: true, destination: { select: { name: true } } }, orderBy: { rating: "desc" }, take: 5 }),

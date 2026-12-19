@@ -69,7 +69,7 @@ const day = (d: string | undefined, time: string) => (d && /^\d{4}-\d{2}-\d{2}$/
 export function leadWhere(businessId: number, f: LeadFilter): Prisma.EnquiryWhereInput {
   const gte = day(f.from, "00:00:00.000"), lte = day(f.to, "23:59:59.999"), q = (f.q ?? "").trim().slice(0, 60);
   return { businessId, ...(LEAD_STATUSES.includes(f.status ?? "") && { status: f.status }), ...(f.source && { source: f.source }),
-    ...((gte || lte) && { createdAt: { gte, lte } }), ...(q && { OR: [{ name: { contains: q } }, { mobile: { contains: q } }] }) };
+    ...((gte || lte) && { createdAt: { gte, lte } }), ...(q && { OR: [{ name: { contains: q, mode: "insensitive" } }, { mobile: { contains: q, mode: "insensitive" } }] }) };
 }
 
 // Names and trip details are typed by strangers: a leading = + - @ would run as a formula when the file is opened in a spreadsheet

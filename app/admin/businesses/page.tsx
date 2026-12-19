@@ -100,7 +100,7 @@ export default async function Businesses({ searchParams }: { searchParams: Promi
   const scope = scopeOf(await requireAdmin("businesses"));
   const sp = await searchParams, q = (sp.q ?? "").trim(), status = STATUSES.includes(sp.status ?? "") ? sp.status : undefined;
   const list = await db.business.findMany({
-    where: { status, ...(scope && { destinationId: { in: scope } }), ...(q && { OR: [{ name: { contains: q } }, { whatsapp: { contains: q } }, { owner: { mobile: { contains: q } } }] }) },
+    where: { status, ...(scope && { destinationId: { in: scope } }), ...(q && { OR: [{ name: { contains: q, mode: "insensitive" } }, { whatsapp: { contains: q, mode: "insensitive" } }, { owner: { mobile: { contains: q, mode: "insensitive" } } }] }) },
     include: { owner: { select: { mobile: true } }, category: true, destination: true, _count: { select: { enquiries: true } } },
     orderBy: { createdAt: "desc" }, take: 100, // ponytail: first 100 only; add paging when the list outgrows it
   });

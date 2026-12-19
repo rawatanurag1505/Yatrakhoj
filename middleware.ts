@@ -12,11 +12,11 @@ export function middleware(req: NextRequest) {
   headers.delete("x-lang"); // only we set it
   if (isHiPath(pathname)) {
     const inner = stripHi(pathname);
-    if (!isLocalized(inner)) return NextResponse.redirect(new URL(inner + search, req.url), 308); // /hi/dashboard -> /dashboard
+    // Next wants an absolute URL here, and behind a TLS proxy req.url is https://localhost:3300, so use the public address
+    if (!isLocalized(inner)) return NextResponse.redirect(new URL(inner + search, process.env.SITE_URL ?? req.url), 308); // /hi/dashboard -> /dashboard
     headers.set("x-lang", "hi");
-    const url = req.nextUrl.clone();
-    url.pathname = inner;
-    return remember(NextResponse.rewrite(url, { request: { headers } }), "hi");
+    // the /hi/x -> /x rewrite itself is in next.config.ts: a rewrite built here breaks behind a TLS proxy (Next tries to proxy it over https to our http port)
+    return remember(NextResponse.next({ request: { headers } }), "hi");
   }
   if (!isLocalized(pathname)) return NextResponse.next();
   headers.set("x-lang", "en");
