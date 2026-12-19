@@ -1,5 +1,5 @@
 // 6.15 Travel content. Body is plain text, rendered as React and never as HTML. Blank line = new block:
-//   "## Heading"; "### Question" (the paragraphs under it are the answer: a collapsible FAQ item)
+//   "## Heading"; "### Subheading"
 //   lines starting "- " = bullet list; lines starting "1. " = numbered list; lines starting "|" = table (first row is the header)
 //   "> note" = highlighted note; **bold**; [link text](/page or https://...)
 // ponytail: no rich-text editor; the text format below covers what an article needs. A future publishedAt is the schedule (CMS-05).
@@ -23,7 +23,7 @@ export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-"
 export const visible = (now = new Date()) => ({ status: "published", publishedAt: { lte: now } });
 const live = (p: { status: string; publishedAt: Date | null } | null, now: Date) => !!p && p.status === "published" && !!p.publishedAt && p.publishedAt <= now;
 
-export type PostInput = { title: string; slug: string; excerpt: string; body: string; destinationId: number | null; status: PostStatus; publishedAt: Date | null; kind?: string; tags?: string; seoTitle?: string | null; related?: string; image?: string };
+export type PostInput = { title: string; slug: string; excerpt: string; body: string; destinationId: number | null; status: PostStatus; publishedAt: Date | null; kind?: string; tags?: string; seoTitle?: string | null; related?: string; image?: string; metaDescription?: string | null; keywords?: string; h1?: string | null; imageAlt?: string; schemaType?: string; schemaExtra?: string; faqs?: string };
 
 // Creates or edits. Every edit that changes the text first keeps the old text as a revision (CMS-06). Returns null if the slug is taken.
 export async function savePost(id: number | null, p: PostInput, editorId: number, extra?: { lang: "en" | "hi"; translationOfId: number | null }) {
@@ -31,7 +31,16 @@ export async function savePost(id: number | null, p: PostInput, editorId: number
   if (!slug || !p.title.trim() || !p.body.trim()) return null;
   const clash = await db.post.findUnique({ where: { slug } });
   if (clash && clash.id !== id) return null;
-  const data = { ...p, kind: p.kind && KINDS.includes(p.kind) ? p.kind : undefined, ...(p.tags !== undefined && { tags: list(p.tags, 10) }), ...(p.related !== undefined && { related: list(p.related, 6) }), slug, title: p.title.trim().slice(0, 120), excerpt: p.excerpt.trim().slice(0, 500), publishedAt: p.status === "published" ? (p.publishedAt ?? new Date()) : p.publishedAt };
+  const seo = {
+    ...(p.metaDescription !== undefined && { metaDescription: p.metaDescription?.trim().slice(0, 300) || null }),
+    ...(p.keywords !== undefined && { keywords: list(p.keywords, 15) }),
+    ...(p.h1 !== undefined && { h1: p.h1?.trim().slice(0, 120) || null }),
+    ...(p.imageAlt !== undefined && { imageAlt: p.imageAlt.trim().slice(0, 125) }),
+    ...(p.schemaType !== undefined && { schemaType: SCHEMA_TYPES.includes(p.schemaType) ? p.schemaType : "Article" }),
+    ...(p.schemaExtra !== undefined && { schemaExtra: schemaExtraProblem(p.schemaExtra) ? "" : p.schemaExtra.trim().slice(0, 20000) }),
+    ...(p.faqs !== undefined && { faqs: cleanFaqs(p.faqs) }),
+  };
+  const data = { ...p, ...seo, kind: p.kind && KINDS.includes(p.kind) ? p.kind : undefined, ...(p.tags !== undefined && { tags: list(p.tags, 10) }), ...(p.related !== undefined && { related: list(p.related, 6) }), slug, title: p.title.trim().slice(0, 120), excerpt: p.excerpt.trim().slice(0, 500), publishedAt: p.status === "published" ? (p.publishedAt ?? new Date()) : p.publishedAt };
   if (!id) return db.post.create({ data: { ...data, lang: extra?.lang ?? "en", translationOfId: extra?.translationOfId ?? null, authorId: editorId } });
   const old = await db.post.findUniqueOrThrow({ where: { id } });
   if (old.title !== data.title || old.excerpt !== data.excerpt || old.body !== data.body)
@@ -52,7 +61,7 @@ export async function startHindi(englishId: number, editorId: number) {
   if (!en || en.lang !== "en" || en.translation) return null;
   let slug = `${en.slug}-hi`.slice(0, 80);
   if (await db.post.findUnique({ where: { slug } })) slug += "-" + Date.now().toString(36);
-  return savePost(null, { title: en.title, slug, excerpt: en.excerpt, body: en.body, destinationId: en.destinationId, kind: en.kind, status: "draft", publishedAt: null }, editorId, { lang: "hi", translationOfId: en.id });
+  return savePost(null, { title: en.title, slug, excerpt: en.excerpt, body: en.body, faqs: en.faqs, schemaType: en.schemaType, destinationId: en.destinationId, kind: en.kind, status: "draft", publishedAt: null }, editorId, { lang: "hi", translationOfId: en.id });
 }
 
 // What the blog index shows: one entry per article, in the reader's language when a published version exists (CMS-07)
@@ -102,7 +111,7 @@ export function inline(text: string): Piece[] {
   let last = 0;
   for (const m of text.matchAll(/\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g)) {
     if (m.index > last) out.push({ text: text.slice(last, m.index) });
-    if (m[1] !== undefined) out.push({ text: m[1], bold: true });
+    if (m[1] !== undefined) out.push(...inline(m[1]).map((x) => ({ ...x, bold: true }))); // bold may wrap a link
     else { const href = safeHref(m[3]); out.push(href ? { text: m[2], href } : { text: m[2] }); }
     last = m.index + m[0].length;
   }
@@ -113,16 +122,24 @@ export const plain = (text: string) => inline(text).map((x) => x.text).join("");
 
 export const readMinutes = (body: string) => Math.max(1, Math.round(plain(body).split(/\s+/).filter(Boolean).length / 200));
 
-// FAQ items for the page markup: each "###" question with the text until the next heading
-export function faqs(nodes: Node[]) {
-  const out: { q: string; a: string }[] = [];
-  let cur: { q: string; a: string[] } | null = null;
-  const flush = () => { if (cur && cur.a.length) out.push({ q: cur.q, a: cur.a.join(" ") }); cur = null; };
-  for (const n of nodes) {
-    if (n.t === "h3") { flush(); cur = { q: plain(n.text), a: [] }; }
-    else if (n.t === "h2") flush();
-    else if (cur) cur.a.push("items" in n ? n.items.map(plain).join("; ") : "text" in n ? plain(n.text) : "");
-  }
-  flush();
-  return out;
+// The FAQ list is its own field: JSON [{q, a}], answers may use **bold** and [links](/page). Anything malformed is dropped, never thrown.
+export type Faq = { q: string; a: string };
+export function parseFaqs(json: string): Faq[] {
+  try {
+    const v: unknown = JSON.parse(json || "[]");
+    return Array.isArray(v) ? v.flatMap((x) => (x && typeof x.q === "string" && typeof x.a === "string" && x.q.trim() && x.a.trim() ? [{ q: x.q.trim().slice(0, 200), a: x.a.trim().slice(0, 1500) }] : [])).slice(0, 20) : [];
+  } catch { return []; }
 }
+export const cleanFaqs = (json: string) => { const f = parseFaqs(json); return f.length ? JSON.stringify(f) : ""; };
+
+export const SCHEMA_TYPES = ["Article", "BlogPosting", "NewsArticle"];
+// extra JSON-LD pasted by an admin: must be one JSON object (or a list of them) with an @type, and not huge
+export function schemaExtraProblem(s: string) {
+  if (!s.trim()) return null;
+  if (s.length > 20000) return "The extra schema is too long (20,000 characters at most).";
+  try {
+    const v: unknown = JSON.parse(s), all = Array.isArray(v) ? v : [v];
+    return all.length && all.length <= 10 && all.every((x) => x && typeof x === "object" && !Array.isArray(x) && "@type" in x) ? null : "Each extra schema block must be a JSON object with an @type.";
+  } catch { return "The extra schema is not valid JSON."; }
+}
+export const schemaExtraBlocks = (s: string): object[] => { if (schemaExtraProblem(s) || !s.trim()) return []; const v = JSON.parse(s); return Array.isArray(v) ? v : [v]; };

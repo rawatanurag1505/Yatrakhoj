@@ -645,6 +645,13 @@ model Post {
   image         String? // CMS-01: uploads/<image>.webp
   tags          String         @default("") // comma-separated
   seoTitle      String?
+  metaDescription String?      // search result text; the summary is used when empty
+  keywords      String         @default("") // comma-separated, the meta keywords tag
+  h1            String?        // page heading when it should differ from the title
+  imageAlt      String         @default("") // alt text of the featured picture
+  schemaType    String         @default("Article") // Article|BlogPosting|NewsArticle, see lib/blog.ts
+  schemaExtra   String         @default("") // extra JSON-LD an admin pasted
+  faqs          String         @default("") // JSON [{q, a}], shown as the FAQ section and as FAQPage markup
   related       String         @default("") // business slugs, comma-separated
   publishedAt   DateTime?
   destination   Destination?   @relation(fields: [destinationId], references: [id])

@@ -5,9 +5,12 @@ import { inline, type Node } from "@/lib/blog";
 const a = "font-semibold text-pine-700 underline decoration-orange-400 decoration-2 underline-offset-2 hover:text-orange-600";
 
 export function Inline({ text }: { text: string }) {
-  return <>{inline(text).map((x, i) => x.href
-    ? x.href.startsWith("/") ? <Link key={i} href={x.href} className={a}>{x.text}</Link> : <a key={i} href={x.href} rel="noopener noreferrer" target={/^https?:/i.test(x.href) ? "_blank" : undefined} className={a}>{x.text}</a>
-    : x.bold ? <strong key={i} className="font-bold text-ink">{x.text}</strong> : x.text)}</>;
+  return <>{inline(text).map((x, i) => {
+    const el = x.href
+      ? x.href.startsWith("/") ? <Link key={i} href={x.href} className={a}>{x.text}</Link> : <a key={i} href={x.href} rel="noopener noreferrer" target={/^https?:/i.test(x.href) ? "_blank" : undefined} className={a}>{x.text}</a>
+      : x.bold ? <strong key={i} className="font-bold text-ink">{x.text}</strong> : x.text;
+    return x.href && x.bold ? <strong key={i}>{el}</strong> : el;
+  })}</>;
 }
 
 function Block({ n }: { n: Node }) {
@@ -28,31 +31,6 @@ function Block({ n }: { n: Node }) {
   }
 }
 
-// a "###" question and everything under it until the next heading is one collapsible FAQ item; consecutive ones form one group
-export default function Prose({ nodes, faqTitle = "Common questions" }: { nodes: Node[]; faqTitle?: string }) {
-  const out: React.ReactNode[] = [];
-  for (let i = 0; i < nodes.length; i++) {
-    if (nodes[i].t !== "h3") { out.push(<Block key={i} n={nodes[i]} />); continue; }
-    const items: { q: Node; body: Node[] }[] = [];
-    while (i < nodes.length && nodes[i].t === "h3") {
-      const q = nodes[i++], body: Node[] = [];
-      while (i < nodes.length && nodes[i].t !== "h3" && nodes[i].t !== "h2") body.push(nodes[i++]);
-      items.push({ q, body });
-    }
-    i--;
-    out.push(
-      <section key={i} className="space-y-3 pt-4">
-        <p className="eyebrow">{faqTitle}</p>
-        <div className="divide-y divide-gray-200 rounded-2xl border border-gray-200 bg-white">
-          {items.map((it, k) => (
-            <details key={k} className="group px-5 py-4" open={k === 0}>
-              <summary className="flex cursor-pointer list-none items-start justify-between gap-4 font-bold text-pine-800 [&::-webkit-details-marker]:hidden"><span><Inline text={(it.q as { text: string }).text} /></span><span aria-hidden className="text-xl leading-none text-orange-500 transition group-open:rotate-45">+</span></summary>
-              <div className="space-y-3 pt-3 text-base">{it.body.map((b, j) => <Block key={j} n={b} />)}</div>
-            </details>
-          ))}
-        </div>
-      </section>,
-    );
-  }
-  return <>{out}</>;
+export default function Prose({ nodes }: { nodes: Node[] }) {
+  return <>{nodes.map((n, i) => <Block key={i} n={n} />)}</>;
 }

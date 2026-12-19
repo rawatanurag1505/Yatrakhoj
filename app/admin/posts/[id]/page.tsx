@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
-import { KINDS, STATUSES } from "@/lib/blog";
+import { KINDS, parseFaqs, SCHEMA_TYPES, STATUSES } from "@/lib/blog";
 import { photoUrl } from "@/lib/photos";
 import { db } from "@/lib/db";
 import { istDay } from "@/lib/ist";
+import FaqEditor from "@/components/FaqEditor";
+import RichEditor from "@/components/RichEditor";
+import SeoPanel from "@/components/SeoPanel";
 import Act from "../../Act";
 import { hindi, remove, restore, save } from "../actions";
 export const dynamic = "force-dynamic";
@@ -35,29 +38,13 @@ export default async function Editor({ params, searchParams }: { params: Promise
         </div>
         <div className="field"><label className="label" htmlFor="k">Content type</label>
           <select id="k" name="kind" defaultValue={p?.kind ?? "Travel guide"} className="input">{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
-          <p className="hint">A static page stays out of the article list and gets a footer link. FAQs can be a static page with each question as a ## heading.</p></div>
+          <p className="hint">A static page stays out of the article list and gets a footer link.</p></div>
         <div className="field"><label className="label" htmlFor="e">Summary: shown under the title, and as the search result text (up to 500 characters)</label><textarea id="e" name="excerpt" rows={4} maxLength={500} defaultValue={p?.excerpt} lang={hi ? "hi" : "en"} className="input resize-y" /></div>
-        <div className="field"><label className="label" htmlFor="b">Article text</label><textarea id="b" name="body" required rows={30} defaultValue={p?.body} lang={hi ? "hi" : "en"} className="input min-h-[28rem] resize-y font-mono text-sm leading-relaxed" placeholder="Paste or type the whole article here." />
-          <details className="hint"><summary className="cursor-pointer font-semibold">Formatting guide</summary>
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-gray-50 p-3 text-xs leading-relaxed whitespace-pre-wrap">{`Leave a blank line between paragraphs and blocks.
-
-## A section heading
-**bold text** and [a link](/chopta) or [outside](https://example.com)
-
-- a bullet
-- another bullet
-
-1. a numbered step
-2. the next step
-
-| Route | Days | From |
-| Road from Haridwar | 10 | Rs 22,000 |
-| Helicopter | 6 | On request |
-
-> A highlighted note
-
-### A question for the FAQ?
-The answer goes in the paragraph(s) below it.`}</pre></details></div>
+        <div className="field"><span className="label">Article text</span><RichEditor initial={p?.body ?? ""} lang={hi ? "hi" : "en"} />
+          <p className="hint">Type or paste the article, then format it with the buttons. Pasting from Word or Google Docs keeps headings, bold, links, lists and tables.</p></div>
+        <fieldset className="field"><legend className="label">Frequently asked questions</legend>
+          <FaqEditor initial={parseFaqs(p?.faqs ?? "")} />
+          <p className="hint">Shown at the end of the article as collapsible questions, and sent to search engines as FAQ markup.</p></fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="field"><label className="label" htmlFor="st">Status</label>
             <select id="st" name="status" defaultValue={p?.status ?? "draft"} className="input">{Object.entries(STATUSES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
@@ -65,10 +52,27 @@ The answer goes in the paragraph(s) below it.`}</pre></details></div>
         </div>
         <div className="field"><label className="label" htmlFor="img">Featured picture (JPG, PNG or WebP, at least 800 px wide)</label>
           {p?.image && <img src={photoUrl(p.image, true)} alt="Current featured picture" className="h-24 w-32 rounded object-cover" />}
-          <input id="img" type="file" name="image" accept="image/jpeg,image/png,image/webp" /></div>
+          <input id="img" type="file" name="image" accept="image/jpeg,image/png,image/webp" />
+          <label className="label mt-2" htmlFor="alt">Picture description (alt text)</label><input id="alt" name="imageAlt" maxLength={125} defaultValue={p?.imageAlt ?? ""} placeholder="Badrinath temple with snow-capped peaks behind it" className="input" />
+          <p className="hint">Read by screen readers and used by image search. Leave the title words out and describe what the picture shows.</p></div>
         <div className="field"><label className="label" htmlFor="tg">Tags, separated by commas</label><input id="tg" name="tags" maxLength={300} defaultValue={p?.tags} className="input" /></div>
         <div className="field"><label className="label" htmlFor="rb">Related listings: page names, separated by commas</label><input id="rb" name="related" maxLength={600} defaultValue={p?.related} placeholder="himalayan-view-homestay-chopta" className="input" /></div>
-        <div className="field"><label className="label" htmlFor="sx">Search engine title (optional)</label><input id="sx" name="seoTitle" maxLength={70} defaultValue={p?.seoTitle ?? ""} className="input" /></div>
+        <details open className="space-y-4 rounded-2xl border border-gray-200 p-5">
+          <summary className="cursor-pointer text-lg font-bold text-pine-800">Search engine settings (SEO)</summary>
+          <div className="mt-4 grid gap-4">
+            <SeoPanel host={(process.env.SITE_URL ?? "yatrakhoj.com").replace(/^https?:\/\//, "")} initialBody={p?.body ?? ""} initialFaqs={parseFaqs(p?.faqs ?? "").length} hasImage={!!p?.image} />
+            <div className="field"><label className="label" htmlFor="sx">Search title (SEO title)</label><input id="sx" name="seoTitle" maxLength={70} defaultValue={p?.seoTitle ?? ""} placeholder="Empty: the article title is used" className="input" /><p className="hint">The blue link in Google, and the browser tab. 30 to 60 characters works best.</p></div>
+            <div className="field"><label className="label" htmlFor="md">Meta description</label><textarea id="md" name="metaDescription" rows={3} maxLength={300} defaultValue={p?.metaDescription ?? ""} placeholder="Empty: the summary above is used" className="input" /><p className="hint">The text under the link in Google. 70 to 160 characters.</p></div>
+            <div className="field"><label className="label" htmlFor="kw">Keywords, separated by commas</label><input id="kw" name="keywords" maxLength={300} defaultValue={p?.keywords ?? ""} placeholder="char dham yatra days, char dham by road" className="input" /><p className="hint">The first one is the main keyword the checklist looks for.</p></div>
+            <div className="field"><label className="label" htmlFor="h1">Page heading (H1)</label><input id="h1" name="h1" maxLength={120} defaultValue={p?.h1 ?? ""} placeholder="Empty: the article title is used" className="input" /><p className="hint">The one big heading on the page. Headings inside the text start at H2 (Heading) and H3 (Subheading), so the page never has two H1s.</p></div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="field"><label className="label" htmlFor="sty">Schema type</label>
+                <select id="sty" name="schemaType" defaultValue={p?.schemaType ?? "Article"} className="input">{SCHEMA_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+                <p className="hint">Article data (headline, dates, picture, author) is added automatically. FAQ and breadcrumb markup too.</p></div>
+            </div>
+            <div className="field"><label className="label" htmlFor="sx2">Extra schema (JSON-LD, optional)</label><textarea id="sx2" name="schemaExtra" rows={6} maxLength={20000} defaultValue={p?.schemaExtra ?? ""} placeholder={'{"@type": "HowTo", "name": "…"}'} className="input font-mono text-sm" spellCheck={false} /><p className="hint">For advanced use: one JSON object with an @type, or a list of them. It is checked when you save.</p></div>
+          </div>
+        </details>
         <button className="btn-primary h-10 w-fit">Save</button>
       </form>
 

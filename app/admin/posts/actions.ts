@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
-import { restoreRevision, savePost, startHindi, STATUSES, type PostStatus } from "@/lib/blog";
+import { restoreRevision, savePost, schemaExtraProblem, startHindi, STATUSES, type PostStatus } from "@/lib/blog";
 import { deletePhotoFiles, processPhoto } from "@/lib/photos";
 import { db } from "@/lib/db";
 
@@ -18,8 +18,11 @@ export async function save(f: FormData) {
   }
   const before = id ? await db.post.findUnique({ where: { id }, select: { image: true } }) : null;
   const status = s("status") as PostStatus;
+  const bad = schemaExtraProblem(s("schemaExtra"));
+  if (bad) redirect(`/admin/posts/${id ?? "new"}?err=${encodeURIComponent(bad)}`);
   const post = await savePost(id, {
     image, tags: s("tags"), seoTitle: s("seoTitle").trim().slice(0, 70) || null, related: s("related"),
+    metaDescription: s("metaDescription"), keywords: s("keywords"), h1: s("h1"), imageAlt: s("imageAlt"), schemaType: s("schemaType"), schemaExtra: s("schemaExtra"), faqs: s("faqs"),
     title: s("title"), slug: s("slug") || s("title"), excerpt: s("excerpt"), body: s("body"),
     destinationId: Number(f.get("destinationId")) || null, kind: s("kind"), status: status in STATUSES ? status : "draft", publishedAt: day(f.get("publishedAt")),
   }, admin.id);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { blocks, counterpart, faqs, indexFor, inline, parseBody, plain, readMinutes, restoreRevision, safeHref, savePost, slugify, startHindi } from "../lib/blog";
+import { blocks, counterpart, cleanFaqs, indexFor, inline, parseBody, plain, readMinutes, restoreRevision, safeHref, parseFaqs, savePost, schemaExtraBlocks, schemaExtraProblem, slugify, startHindi } from "../lib/blog";
 import { db } from "../lib/db";
+import { docToText, textToDoc } from "../lib/richtext";
 
 const T = "blogcheck-"; // slug prefix for everything this check creates
 const input = (o: Partial<Parameters<typeof savePost>[1]> = {}) => ({ title: "Reaching Tungnath", slug: T + "tungnath", excerpt: "How to get there", body: "First.\n\n## Roads\n\nSecond.", destinationId: null, status: "published" as const, publishedAt: new Date(Date.now() - 1000), ...o });
@@ -13,11 +14,24 @@ async function main() {
     const n = parseBody("Intro **bold** [a](/chopta)\n\n## H\n\n- one\n- two\n\n1. first\n2) second\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n> careful\n\n### Why?\n\nBecause.\n\n### Is it?\n\nYes.");
     assert.deepEqual(n.map((x) => x.t), ["p", "h2", "ul", "ol", "table", "quote", "h3", "p", "h3", "p"]);
     assert.deepEqual(n[4], { t: "table", head: ["A", "B"], rows: [["1", "2"]] });
-    assert.deepEqual(faqs(n), [{ q: "Why?", a: "Because." }, { q: "Is it?", a: "Yes." }]);
+    assert.deepEqual(parseFaqs('[{"q":" Why? ","a":"Because."},{"q":"","a":"x"},{"q":1},7]'), [{ q: "Why?", a: "Because." }]);
+    assert.deepEqual(parseFaqs("not json"), []); assert.equal(cleanFaqs("[]"), "");
+    assert.equal(schemaExtraProblem(""), null); assert.equal(schemaExtraProblem('{"@type":"HowTo"}'), null);
+    assert.ok(schemaExtraProblem("{oops")); assert.ok(schemaExtraProblem('{"name":"no type"}')); assert.ok(schemaExtraProblem("[1]"));
+    assert.equal(schemaExtraBlocks('[{"@type":"A"},{"@type":"B"}]').length, 2); assert.deepEqual(schemaExtraBlocks("{oops"), []);
     assert.deepEqual(inline("x **b** [l](/p) y"), [{ text: "x " }, { text: "b", bold: true }, { text: " " }, { text: "l", href: "/p" }, { text: " y" }]);
     assert.equal(safeHref("javascript:alert(1)"), null); assert.equal(safeHref("//evil.com"), null); assert.equal(safeHref("https://a.b/c"), "https://a.b/c");
     assert.equal(plain("[click](javascript:alert) **me**"), "click me");
     assert.equal(readMinutes("word ".repeat(450)), 2); assert.equal(readMinutes("short"), 1);
+    // visual editor <-> text format
+    const rt = "Intro **bold** [a](/chopta)\nsecond line\n\n## H\n\n- one\n- two\n\n1. first\n2. second\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n> careful\n\n### Why?\n\nBecause.";
+    assert.equal(docToText(textToDoc(rt)), rt);
+    const m = (text: string, ...marks: { type: string; attrs?: Record<string, unknown> }[]) => ({ type: "text", text, marks });
+    assert.equal(docToText({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "go " }, m("here", { type: "bold" }, { type: "link", attrs: { href: "/x" } }), { type: "hardBreak" }, { type: "text", text: "next" }] }] }), "go **[here](/x)**\nnext");
+    assert.equal(docToText({ type: "doc", content: [{ type: "paragraph", content: [m("bad", { type: "link", attrs: { href: "javascript:alert(1)" } })] }] }), "bad");
+    assert.equal(docToText({ type: "doc", content: [{ type: "table", content: [{ type: "tableRow", content: [{ type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "a|b" }] }] }] }] }] }), "| a/b |\n|---|");
+    assert.equal(docToText(textToDoc("")), "");
+    assert.deepEqual(inline("**[go](/x)**"), [{ text: "go", href: "/x", bold: true }]);
     assert.equal(slugify("How to reach Tungnath!"), "how-to-reach-tungnath");
     assert.equal(slugify("तुंगनाथ"), ""); // Devanagari alone gives no slug, so savePost refuses it
 

@@ -2,11 +2,12 @@ import { ArrowsClockwise, BookmarkSimple, CalendarBlank, CaretRight, Clock, User
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import BusinessCard, { cardInclude } from "@/components/BusinessCard";
+import Faqs from "@/components/Faq";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import Link from "@/components/L";
 import Prose from "@/components/Prose";
 import Ridges from "@/components/Ridges";
-import { counterpart, faqs, indexFor, PAGE_KIND, parseBody, readMinutes, visible } from "@/lib/blog";
+import { counterpart, indexFor, PAGE_KIND, parseBody, parseFaqs, plain, readMinutes, schemaExtraBlocks, visible } from "@/lib/blog";
 import { db } from "@/lib/db";
 import { photoUrl } from "@/lib/photos";
 import { score } from "@/lib/enquiry";
@@ -24,9 +25,10 @@ export async function generateMetadata({ params }: P) {
   // SEO-13: each language is its own URL, so the pair can point at each other
   const languages = other ? { [p.lang]: `/blog/${p.slug}`, [other.lang]: `/blog/${other.slug}` } : undefined;
   return {
-    title: p.seoTitle || p.title, description: p.excerpt || undefined,
+    title: p.seoTitle || p.title, description: p.metaDescription || p.excerpt || undefined,
+    ...(p.keywords && { keywords: p.keywords.split(",") }),
     alternates: { canonical: `/blog/${p.slug}`, ...(languages && { languages }) },
-    openGraph: { locale: p.lang === "hi" ? "hi_IN" : "en_IN", type: "article", ...(p.image && { images: [photoUrl(p.image)] }) },
+    openGraph: { locale: p.lang === "hi" ? "hi_IN" : "en_IN", type: "article", ...(p.image && { images: [{ url: photoUrl(p.image), alt: p.imageAlt || p.title }] }) },
   };
 }
 
@@ -36,7 +38,7 @@ export default async function Post({ params }: P) {
   const p = await load((await params).slug);
   if (!p) notFound();
   const [other, lang] = [await counterpart(p), await getLang()], hi = p.lang === "hi", page = p.kind === PAGE_KIND;
-  const nodes = parseBody(p.body), faq = faqs(nodes);
+  const nodes = parseBody(p.body), faq = parseFaqs(p.faqs);
   // CMS-04 (simple form): the best listings at the related destination, refreshed on every view
   const picked = p.related ? await db.business.findMany({ where: { status: "approved", slug: { in: p.related.split(",") } }, include: cardInclude }) : [];
   const related = picked.length ? picked : p.destinationId ? (await db.business.findMany({ where: { status: "approved", destinationId: p.destinationId }, include: cardInclude })).sort((a, b) => score(b) - score(a)).slice(0, 3) : [];
@@ -47,9 +49,10 @@ export default async function Post({ params }: P) {
   const chip = "inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/90";
   return (
     <main className="shell max-w-5xl pt-6 pb-4 md:pt-10" lang={p.lang}>
-      <JsonLd data={{ "@type": "Article", headline: p.title, description: p.excerpt, inLanguage: p.lang, datePublished: p.publishedAt, dateModified: p.updatedAt, ...(p.image && { image: photoUrl(p.image) }), author: { "@type": "Organization", name: "YatraKhoj" } }} />
+      <JsonLd data={{ "@type": p.schemaType, headline: p.h1 || p.title, description: p.metaDescription || p.excerpt, ...(p.keywords && { keywords: p.keywords }), inLanguage: p.lang, datePublished: p.publishedAt, dateModified: p.updatedAt, ...(p.image && { image: photoUrl(p.image) }), author: { "@type": "Organization", name: "YatraKhoj" } }} />
       <JsonLd data={breadcrumbs(crumbs)} />
-      {!!faq.length && <JsonLd data={{ "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }} />}
+      {schemaExtraBlocks(p.schemaExtra).map((x, i) => <JsonLd key={i} data={x} />)}
+      {!!faq.length && <JsonLd data={{ "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: plain(f.a) } })) }} />}
       <header className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-pine-800 via-pine-900 to-pine-950 px-6 py-10 text-white md:px-12 md:py-14">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-white/70">
           {crumbs.map(([label, href], i) => (
@@ -60,7 +63,7 @@ export default async function Post({ params }: P) {
           ))}
         </nav>
         {p.destination && <p className="mt-6 text-xs font-extrabold tracking-[0.13em] text-orange-300 uppercase">{nm(p.lang as "en" | "hi", p.destination)}</p>}
-        <h1 className={`${p.destination ? "mt-2" : "mt-6"} max-w-[22ch] text-4xl leading-[1.08] font-extrabold tracking-[-0.04em] md:text-5xl`}>{p.title}</h1>
+        <h1 className={`${p.destination ? "mt-2" : "mt-6"} max-w-[22ch] text-4xl leading-[1.08] font-extrabold tracking-[-0.04em] md:text-5xl`}>{p.h1 || p.title}</h1>
         {p.excerpt && <p className="mt-5 max-w-[64ch] text-lg leading-relaxed text-white/80">{p.excerpt}</p>}
         {!page && (
           <ul className="mt-7 flex flex-wrap gap-3">
@@ -73,10 +76,11 @@ export default async function Post({ params }: P) {
         )}
         {other && <Link href={`/blog/${other.slug}`} lang={other.lang} className="mt-6 inline-flex rounded-full bg-white px-4 py-2 text-sm font-bold text-pine-800 hover:bg-orange-50">{other.lang === "hi" ? "हिन्दी में पढ़ें" : "Read in English"}</Link>}
       </header>
-      {p.image && <img src={photoUrl(p.image)} alt="" className="mt-6 aspect-[2/1] w-full rounded-[2rem] object-cover" />}
+      {p.image && <img src={photoUrl(p.image)} alt={p.imageAlt} className="mt-6 aspect-[2/1] w-full rounded-[2rem] object-cover" />}
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <article className="min-w-0 space-y-5 pb-6 text-base leading-relaxed text-gray-700 md:text-lg">
-          <Prose nodes={nodes} faqTitle={hi ? "आम सवाल" : "Common questions"} />
+          <Prose nodes={nodes} />
+          <Faqs items={faq} eyebrow={hi ? "सवाल-जवाब" : "FAQ"} title={hi ? "अक्सर पूछे जाने वाले सवाल" : "Frequently asked questions"} />
           {p.tags && <ul aria-label={hi ? "टैग" : "Tags"} className="flex flex-wrap gap-2 pt-4">{p.tags.split(",").map((t) => <li key={t} className="chip">{t}</li>)}</ul>}
         </article>
         {!page && (
