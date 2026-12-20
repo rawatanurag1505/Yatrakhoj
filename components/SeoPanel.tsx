@@ -24,7 +24,7 @@ export default function SeoPanel({ host, initialBody, initialFaqs, hasImage }: {
   }, []);
 
   const metaTitle = (v.seoTitle || v.title).trim(), desc = (v.metaDescription || v.excerpt).trim(), heading = (v.h1 || v.title).trim();
-  const h2 = [...v.body.matchAll(/^## (.+)$/gm)].map((m) => m[1]), h3 = (v.body.match(/^### /gm) ?? []).length;
+  const h2 = [...v.body.matchAll(/^## (.+)$/gm)].map((m) => m[1]), h3 = (v.body.match(/^#{3,6} /gm) ?? []).length, h1 = (v.body.match(/^# /gm) ?? []).length;
   const kw = v.keywords.split(",")[0].trim().toLowerCase(), has = (s: string) => s.toLowerCase().includes(kw);
   const image = hasImage || v.newImage, n = words(v.body), links = (v.body.match(/\]\(\//g) ?? []).length;
   const first = v.body.replace(/^#+ .*$/gm, "").trim().slice(0, 700);
@@ -33,7 +33,8 @@ export default function SeoPanel({ host, initialBody, initialFaqs, hasImage }: {
     [desc.length >= 70 && desc.length <= 160, "Search description", desc ? `${desc.length} characters (aim for 70 to 160)` : "Empty: write a meta description or a summary"],
     [!!heading && heading.length <= 70, "H1 (the page heading)", heading ? `“${heading.slice(0, 60)}${heading.length > 60 ? "…" : ""}”: one H1 only, set automatically` : "Needs a title"],
     [h2.length >= (n > 300 ? 2 : 1), "H2 section headings", h2.length ? `${h2.length} section${h2.length > 1 ? "s" : ""}` : "None yet: split the text with the Heading button"],
-    [!h3 || !!h2.length, "Heading order", h3 && !h2.length ? "Subheadings (H3) need a Heading (H2) above them" : "H1, then H2, then H3: in order"],
+    [!h1, "Only one H1", h1 ? `${h1} H1 in the text, plus the page heading: search engines prefer exactly one` : "The page heading is the only H1"],
+    [!h3 || !!h2.length, "Heading order", h3 && !h2.length ? "Smaller headings (H3 and below) need an H2 above them" : "H1, then H2, then H3: in order"],
     [n >= 300, "Length", `${n} words (300 or more reads as a full guide)`],
     [links >= 1, "Links to your own pages", links ? `${links} link${links > 1 ? "s" : ""}` : "Add a link to a destination or listing page"],
     [v.faqs >= 1, "FAQ section", v.faqs ? `${v.faqs} question${v.faqs > 1 ? "s" : ""}, with FAQ markup` : "Add a few questions people ask"],

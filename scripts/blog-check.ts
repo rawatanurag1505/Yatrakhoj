@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { blocks, counterpart, cleanFaqs, indexFor, inline, parseBody, plain, readMinutes, restoreRevision, safeHref, parseFaqs, savePost, schemaExtraBlocks, schemaExtraProblem, slugify, startHindi } from "../lib/blog";
+import { PAGE_KIND, blocks, counterpart, cleanFaqs, indexFor, inline, parseBody, plain, readMinutes, restoreRevision, safeHref, parseFaqs, savePost, schemaExtraBlocks, schemaExtraProblem, slugify, startHindi } from "../lib/blog";
+import { parseLinks } from "../lib/authors";
 import { db } from "../lib/db";
 import { docToText, textToDoc } from "../lib/richtext";
 
@@ -12,7 +13,7 @@ async function main() {
     assert.deepEqual(blocks("A\r\n\r\n\r\n## H\n\nB <b>x</b>"), [{ h: false, text: "A" }, { h: true, text: "H" }, { h: false, text: "B <b>x</b>" }]);
     // rich text: lists, table, note, FAQ, bold and links
     const n = parseBody("Intro **bold** [a](/chopta)\n\n## H\n\n- one\n- two\n\n1. first\n2) second\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n> careful\n\n### Why?\n\nBecause.\n\n### Is it?\n\nYes.");
-    assert.deepEqual(n.map((x) => x.t), ["p", "h2", "ul", "ol", "table", "quote", "h3", "p", "h3", "p"]);
+    assert.deepEqual(n.map((x) => x.t), ["p", "h", "ul", "ol", "table", "quote", "h", "p", "h", "p"]);
     assert.deepEqual(n[4], { t: "table", head: ["A", "B"], rows: [["1", "2"]] });
     assert.deepEqual(parseFaqs('[{"q":" Why? ","a":"Because."},{"q":"","a":"x"},{"q":1},7]'), [{ q: "Why?", a: "Because." }]);
     assert.deepEqual(parseFaqs("not json"), []); assert.equal(cleanFaqs("[]"), "");
@@ -37,7 +38,9 @@ async function main() {
     assert.deepEqual(inline("**_[go](/x)_**"), [{ text: "go", href: "/x", bold: true, italic: true }]);
     const st = "{center}## Title\n\n{right}Para with **_both_** and {size=xl|font=serif|color=#b45309|bg=#fef08a}big{/} and ++u++ ~~s~~\n\n---\n\nPlain";
     const sn = parseBody(st);
-    assert.deepEqual(sn.map((x) => x.t), ["h2", "p", "hr", "p"]); assert.equal((sn[0] as { align?: string }).align, "center"); assert.equal((sn[1] as { align?: string }).align, "right");
+    assert.deepEqual(parseBody("# One\n\n#### Four\n\n###### Six\n\n####### seven hashes").map((x) => (x.t === "h" ? x.level : x.t)), [1, 4, 6, "p"]);
+    assert.equal(docToText(textToDoc("# One\n\n##### Five")), "# One\n\n##### Five");
+    assert.deepEqual(sn.map((x) => x.t), ["h", "p", "hr", "p"]); assert.equal((sn[0] as { align?: string }).align, "center"); assert.equal((sn[1] as { align?: string }).align, "right");
     assert.equal(docToText(textToDoc(st)), st);
     assert.equal(docToText({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "textStyle", attrs: { color: "rgb(0, 0, 0)", fontFamily: "Arial", fontSize: "14pt", backgroundColor: "rgb(255, 0, 0)" } }] }] }] }), "{bg=#ff0000}x{/}");
     assert.equal(docToText({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "beta", marks: [{ type: "italic" }, { type: "underline" }] }] }] }), "_++beta++_");
@@ -55,6 +58,9 @@ async function main() {
     assert.equal(docToText({ type: "doc", content: [{ type: "table", content: [{ type: "tableRow", content: [{ type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "a|b" }] }] }] }] }] }), "| a/b |\n|---|");
     assert.equal(docToText(textToDoc("")), "");
     assert.deepEqual(inline("**[go](/x)**"), [{ text: "go", href: "/x", bold: true }]);
+    // author links: only the known networks, https only
+    assert.deepEqual(parseLinks('{"instagram":"https://instagram.com/a","x":"http://x.com/a","youtube":"javascript:alert(1)","evil":"https://e.com","website":" https://a.in "}'), { instagram: "https://instagram.com/a", website: "https://a.in/" });
+    assert.deepEqual(parseLinks("nope"), {});
     assert.equal(slugify("How to reach Tungnath!"), "how-to-reach-tungnath");
     assert.equal(slugify("तुंगनाथ"), ""); // Devanagari alone gives no slug, so savePost refuses it
 
@@ -100,6 +106,12 @@ async function main() {
     await restoreRevision(revs[0].id, admin);
     assert.match((await db.post.findUniqueOrThrow({ where: { id: en.id } })).body, /^First\./);
     assert.equal(await db.postRevision.count({ where: { postId: en.id } }), 2);
+    // content types are free text: a new name is kept, a differently-cased one joins the existing type
+    const k1 = (await savePost(null, input({ slug: T + "kind1", kind: "  Pilgrim   Stories " }), admin))!;
+    const k2 = (await savePost(null, input({ slug: T + "kind2", kind: "pilgrim stories" }), admin))!;
+    assert.equal(k1.kind, "Pilgrim Stories"); assert.equal(k2.kind, "Pilgrim Stories");
+    assert.equal((await savePost(null, input({ slug: T + "kind3", kind: "static PAGE" }), admin))!.kind, PAGE_KIND);
+    assert.equal((await savePost(null, input({ slug: T + "kind4" }), admin))!.kind, "Travel guide");
     console.log("blog-check: all passed");
   } finally {
     await db.post.deleteMany({ where: { slug: { startsWith: T }, lang: "hi" } });

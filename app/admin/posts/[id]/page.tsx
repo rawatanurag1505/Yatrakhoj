@@ -16,9 +16,10 @@ const ist = (d: Date | null) => (d ? istDay(d) : "");
 
 export default async function Editor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   await requireAdmin("posts");
-  const [{ id }, sp, dests] = await Promise.all([params, searchParams, db.destination.findMany({ orderBy: { name: "asc" } })]);
+  const [{ id }, sp, dests, authors] = await Promise.all([params, searchParams, db.destination.findMany({ orderBy: { name: "asc" } }), db.author.findMany({ orderBy: { name: "asc" } })]);
   const p = id === "new" ? null : await db.post.findUnique({ where: { id: Number(id) || 0 }, include: { translation: true, translationOf: true, revisions: { orderBy: { at: "desc" }, take: 20 } } });
   if (id !== "new" && !p) notFound();
+  const kinds = [...new Set([...(await db.post.findMany({ distinct: ["kind"], select: { kind: true } })).map((x) => x.kind), ...KINDS])].sort();
   const hi = p?.lang === "hi";
   return (
     <div className="space-y-8">
@@ -37,8 +38,12 @@ export default async function Editor({ params, searchParams }: { params: Promise
             <select id="d" name="destinationId" defaultValue={p?.destinationId ?? ""} className="input"><option value="">None</option>{dests.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
         </div>
         <div className="field"><label className="label" htmlFor="k">Content type</label>
-          <select id="k" name="kind" defaultValue={p?.kind ?? "Travel guide"} className="input">{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
-          <p className="hint">A static page stays out of the article list and gets a footer link.</p></div>
+          <input id="k" name="kind" list="kinds" maxLength={40} required defaultValue={p?.kind ?? "Travel guide"} autoComplete="off" className="input" />
+          <datalist id="kinds">{kinds.map((k) => <option key={k} value={k} />)}</datalist>
+          <p className="hint">Type any name, or pick one already in use: a new name becomes a new type. A static page stays out of the article list and gets a footer link.</p></div>
+        <div className="field"><label className="label" htmlFor="au">Author</label>
+          <select id="au" name="bylineId" defaultValue={p?.bylineId ?? ""} className="input"><option value="">No author (shown as the YatraKhoj team)</option>{authors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <p className="hint">Shown in the article header, in an &ldquo;About the author&rdquo; box and in the search engine markup. <Link href="/admin/authors" className="font-semibold underline">Add or edit authors</Link> (save this article first).</p></div>
         <div className="field"><label className="label" htmlFor="e">Summary: shown under the title, and as the search result text (up to 500 characters)</label><textarea id="e" name="excerpt" rows={4} maxLength={500} defaultValue={p?.excerpt} lang={hi ? "hi" : "en"} className="input resize-y" /></div>
         <div className="field"><span className="label">Article text</span><RichEditor initial={p?.body ?? ""} lang={hi ? "hi" : "en"} />
           <p className="hint">Type or paste the article, then format it with the buttons. Pasting from Word or Google Docs keeps headings, bold, links, lists and tables.</p></div>

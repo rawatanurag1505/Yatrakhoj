@@ -16,7 +16,9 @@ const sel = "rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm font
 const btn = "rounded-lg border px-2.5 py-1.5 text-sm font-semibold transition select-none disabled:opacity-40";
 const GUIDE = `Leave a blank line between paragraphs and blocks.
 
-## A section heading
+# H1 (the page title is already an H1, so use sparingly)
+## H2 section heading
+### H3 subheading, down to ###### H6
 **bold**, _italic_, ++underline++, ~~strike~~ and [a link](/chopta) or [outside](https://example.com)
 
 - a bullet
@@ -45,7 +47,7 @@ export default function RichEditor({ initial, lang, name = "body" }: { initial: 
   const editor = useEditor({
     extensions: [
       // only what the text format can store (sizes and fonts: the fixed lists in lib/blog.ts)
-      StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false }, code: false, codeBlock: false }),
+      StarterKit.configure({ heading: { levels: [1, 2, 3, 4, 5, 6] }, link: { openOnClick: false }, code: false, codeBlock: false }),
       TextStyle, Color, BackgroundColor, FontFamily, FontSize, TextAlign.configure({ types: ["heading", "paragraph"] }),
       Image,
       Table, TableRow, TableHeader, TableCell,
@@ -93,6 +95,7 @@ export default function RichEditor({ initial, lang, name = "body" }: { initial: 
     <button type="button" disabled={off} aria-pressed={active} onMouseDown={(e) => e.preventDefault()} onClick={on} className={`${btn} ${active ? "border-pine-700 bg-pine-800 text-white" : "border-gray-300 bg-white text-gray-700 hover:border-pine-600"}`}>{children}</button>
   );
   const c = () => editor!.chain().focus();
+  const style = String([1, 2, 3, 4, 5, 6].find((l) => editor?.isActive("heading", { level: l })) ?? "p");
   const hl = editor?.getAttributes("textStyle").backgroundColor ?? "";
 
   return (
@@ -118,8 +121,9 @@ export default function RichEditor({ initial, lang, name = "body" }: { initial: 
           <span className="mx-1 h-5 w-px bg-gray-300" />
           {(["left", "center", "right", "justify"] as const).map((a) => <B key={a} on={() => c().setTextAlign(a).run()} active={editor.isActive({ textAlign: a })}>{{ left: "⇤", center: "↔", right: "⇥", justify: "☰" }[a]}<span className="sr-only"> align {a}</span></B>)}
           <span className="mx-1 h-5 w-px bg-gray-300" />
-          <B on={() => c().toggleHeading({ level: 2 }).run()} active={editor.isActive("heading", { level: 2 })}>Heading</B>
-          <B on={() => c().toggleHeading({ level: 3 }).run()} active={editor.isActive("heading", { level: 3 })}>Subheading</B>
+          <select aria-label="Text style" title="Text style" className={sel} value={style} onChange={(e) => (e.target.value === "p" ? c().setParagraph().run() : c().setHeading({ level: Number(e.target.value) as 1 | 2 | 3 | 4 | 5 | 6 }).run())}>
+            <option value="p">Paragraph</option>{[1, 2, 3, 4, 5, 6].map((l) => <option key={l} value={l}>Heading {l} (H{l})</option>)}
+          </select>
           <B on={() => c().toggleBulletList().run()} active={editor.isActive("bulletList")}>• Bullets</B>
           <B on={() => c().toggleOrderedList().run()} active={editor.isActive("orderedList")}>1. Numbers</B>
           <B on={() => c().toggleBlockquote().run()} active={editor.isActive("blockquote")}>Note</B>

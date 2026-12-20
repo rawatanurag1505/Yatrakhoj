@@ -1,5 +1,5 @@
 // 6.15 Travel content. Body is plain text, rendered as React and never as HTML. Blank line = new block:
-//   "## Heading"; "### Subheading"
+//   "# H1" to "###### H6"
 //   lines starting "- " = bullet list; lines starting "1. " = numbered list; lines starting "|" = table (first row is the header)
 //   "> note" = highlighted note; **bold**; [link text](/page or https://...)
 // ponytail: no rich-text editor; the text format below covers what an article needs. A future publishedAt is the schedule (CMS-05).
@@ -7,6 +7,7 @@ import { db } from "./db";
 
 // CMS-02 content types. "Static page" (ADM-07) stays out of the article list and is linked from the footer.
 export const PAGE_KIND = "Static page";
+// Content types are free text; these are only the suggestions offered before any article uses another one
 export const KINDS = ["Travel guide", "Destination guide", "Trek guide", "How to reach", "Best hotels", "Best homestays", "Taxi guide", "Seasonal guide", "Yatra update", "Local culture", "Food guide", "Safety information", PAGE_KIND];
 
 export const STATUSES = { draft: "Draft (hidden)", review: "In review (hidden)", published: "Published" } as const;
@@ -23,7 +24,7 @@ export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-"
 export const visible = (now = new Date()) => ({ status: "published", publishedAt: { lte: now } });
 const live = (p: { status: string; publishedAt: Date | null } | null, now: Date) => !!p && p.status === "published" && !!p.publishedAt && p.publishedAt <= now;
 
-export type PostInput = { title: string; slug: string; excerpt: string; body: string; destinationId: number | null; status: PostStatus; publishedAt: Date | null; kind?: string; tags?: string; seoTitle?: string | null; related?: string; image?: string; metaDescription?: string | null; keywords?: string; h1?: string | null; imageAlt?: string; schemaType?: string; schemaExtra?: string; faqs?: string };
+export type PostInput = { title: string; slug: string; excerpt: string; body: string; destinationId: number | null; status: PostStatus; publishedAt: Date | null; kind?: string; tags?: string; seoTitle?: string | null; related?: string; image?: string; bylineId?: number | null; metaDescription?: string | null; keywords?: string; h1?: string | null; imageAlt?: string; schemaType?: string; schemaExtra?: string; faqs?: string };
 
 // Creates or edits. Every edit that changes the text first keeps the old text as a revision (CMS-06). Returns null if the slug is taken.
 export async function savePost(id: number | null, p: PostInput, editorId: number, extra?: { lang: "en" | "hi"; translationOfId: number | null }) {
@@ -40,7 +41,10 @@ export async function savePost(id: number | null, p: PostInput, editorId: number
     ...(p.schemaExtra !== undefined && { schemaExtra: schemaExtraProblem(p.schemaExtra) ? "" : p.schemaExtra.trim().slice(0, 20000) }),
     ...(p.faqs !== undefined && { faqs: cleanFaqs(p.faqs) }),
   };
-  const data = { ...p, ...seo, kind: p.kind && KINDS.includes(p.kind) ? p.kind : undefined, ...(p.tags !== undefined && { tags: list(p.tags, 10) }), ...(p.related !== undefined && { related: list(p.related, 6) }), slug, title: p.title.trim().slice(0, 120), excerpt: p.excerpt.trim().slice(0, 500), publishedAt: p.status === "published" ? (p.publishedAt ?? new Date()) : p.publishedAt };
+  // a content type typed in any letter case joins the existing one ("trek guide" -> "Trek guide")
+  const typed = p.kind?.replace(/\s+/g, " ").trim().slice(0, 40);
+  const kind = typed ? (typed.toLowerCase() === PAGE_KIND.toLowerCase() ? PAGE_KIND : (await db.post.findFirst({ where: { kind: { equals: typed, mode: "insensitive" } }, select: { kind: true } }))?.kind ?? typed) : undefined;
+  const data = { ...p, ...seo, kind, ...(p.tags !== undefined && { tags: list(p.tags, 10) }), ...(p.related !== undefined && { related: list(p.related, 6) }), slug, title: p.title.trim().slice(0, 120), excerpt: p.excerpt.trim().slice(0, 500), publishedAt: p.status === "published" ? (p.publishedAt ?? new Date()) : p.publishedAt };
   if (!id) return db.post.create({ data: { ...data, lang: extra?.lang ?? "en", translationOfId: extra?.translationOfId ?? null, authorId: editorId } });
   const old = await db.post.findUniqueOrThrow({ where: { id } });
   if (old.title !== data.title || old.excerpt !== data.excerpt || old.body !== data.body)
@@ -61,7 +65,7 @@ export async function startHindi(englishId: number, editorId: number) {
   if (!en || en.lang !== "en" || en.translation) return null;
   let slug = `${en.slug}-hi`.slice(0, 80);
   if (await db.post.findUnique({ where: { slug } })) slug += "-" + Date.now().toString(36);
-  return savePost(null, { title: en.title, slug, excerpt: en.excerpt, body: en.body, faqs: en.faqs, schemaType: en.schemaType, destinationId: en.destinationId, kind: en.kind, status: "draft", publishedAt: null }, editorId, { lang: "hi", translationOfId: en.id });
+  return savePost(null, { title: en.title, slug, excerpt: en.excerpt, body: en.body, faqs: en.faqs, bylineId: en.bylineId, schemaType: en.schemaType, destinationId: en.destinationId, kind: en.kind, status: "draft", publishedAt: null }, editorId, { lang: "hi", translationOfId: en.id });
 }
 
 // What the blog index shows: one entry per article, in the reader's language when a published version exists (CMS-07)
@@ -81,7 +85,8 @@ export async function counterpart(post: { id: number; lang: string; translationO
 }
 
 export type Node =
-  | { t: "h2" | "h3" | "p" | "quote"; text: string; align?: Align }
+  | { t: "p" | "quote"; text: string; align?: Align }
+  | { t: "h"; level: 1 | 2 | 3 | 4 | 5 | 6; text: string; align?: Align }
   | { t: "ul" | "ol"; items: string[] }
   | { t: "table"; head: string[]; rows: string[][] }
   | { t: "img"; src: string; alt: string; caption: string }
@@ -101,8 +106,8 @@ export function parseBody(body: string): Node[] {
     const lines = b.split("\n").map((l) => l.trim()).filter(Boolean);
     const im = b.match(IMG);
     if (im) return { t: "img", alt: im[1].trim(), src: im[2], caption: im[3] ?? "" };
-    if (b.startsWith("### ")) return { t: "h3", text: b.slice(4).trim(), align };
-    if (b.startsWith("## ")) return { t: "h2", text: b.slice(3).trim(), align };
+    const hd = b.match(/^(#{1,6}) ([\s\S]+)$/);
+    if (hd) return { t: "h", level: hd[1].length as 1 | 2 | 3 | 4 | 5 | 6, text: hd[2].trim(), align };
     if (lines.every((l) => /^[-*] /.test(l))) return { t: "ul", items: lines.map((l) => l.slice(2).trim()) };
     if (lines.every((l) => /^\d+[.)] /.test(l))) return { t: "ol", items: lines.map((l) => l.replace(/^\d+[.)] /, "").trim()) };
     if (lines.length > 1 && lines.every((l) => l.startsWith("|"))) {

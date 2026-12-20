@@ -19,13 +19,16 @@ export function Inline({ text }: { text: string }) {
   })}</>;
 }
 
+const HEAD = { 1: "pt-8 text-3xl font-extrabold tracking-[-0.04em] md:text-4xl", 2: "pt-6 text-2xl font-extrabold tracking-[-0.03em] md:text-3xl", 3: "pt-2 text-xl font-bold", 4: "pt-2 text-lg font-bold", 5: "pt-1 text-base font-bold", 6: "pt-1 text-sm font-bold tracking-wide uppercase" };
 const ALIGN = { center: "text-center", right: "text-right", justify: "text-justify" };
 
 function Block({ n }: { n: Node }) {
   switch (n.t) {
     case "hr": return <hr className="my-6 border-gray-200" />;
-    case "h2": return <h2 className={`${n.align ? ALIGN[n.align] : ""} scroll-mt-24 pt-6 text-2xl font-extrabold tracking-[-0.03em] text-pine-800 md:text-3xl`}><Inline text={n.text} /></h2>;
-    case "h3": return <h3 className={`${n.align ? ALIGN[n.align] : ""} pt-2 text-lg font-bold text-pine-800`}><Inline text={n.text} /></h3>;
+    case "h": {
+      const H = `h${n.level}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+      return <H className={`${n.align ? ALIGN[n.align] : ""} ${HEAD[n.level]} scroll-mt-24 text-pine-800`}><Inline text={n.text} /></H>;
+    }
     case "ul": return <ul className="list-disc space-y-2 pl-6 marker:text-orange-500">{n.items.map((x, i) => <li key={i}><Inline text={x} /></li>)}</ul>;
     case "ol": return <ol className="list-decimal space-y-2 pl-6 marker:font-bold marker:text-orange-500">{n.items.map((x, i) => <li key={i}><Inline text={x} /></li>)}</ol>;
     case "quote": return <p className="whitespace-pre-line rounded-2xl border-l-4 border-orange-400 bg-orange-50 px-5 py-4 text-base text-gray-800"><Inline text={n.text} /></p>;

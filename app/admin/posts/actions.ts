@@ -30,8 +30,10 @@ export async function save(f: FormData) {
   const status = s("status") as PostStatus;
   const bad = schemaExtraProblem(s("schemaExtra"));
   if (bad) redirect(`/admin/posts/${id ?? "new"}?err=${encodeURIComponent(bad)}`);
+  let bylineId = Number(f.get("bylineId")) || null;
+  if (bylineId && !(await db.author.findUnique({ where: { id: bylineId }, select: { id: true } }))) bylineId = null;
   const post = await savePost(id, {
-    image, tags: s("tags"), seoTitle: s("seoTitle").trim().slice(0, 70) || null, related: s("related"),
+    image, bylineId, tags: s("tags"), seoTitle: s("seoTitle").trim().slice(0, 70) || null, related: s("related"),
     metaDescription: s("metaDescription"), keywords: s("keywords"), h1: s("h1"), imageAlt: s("imageAlt"), schemaType: s("schemaType"), schemaExtra: s("schemaExtra"), faqs: s("faqs"),
     title: s("title"), slug: s("slug") || s("title"), excerpt: s("excerpt"), body: s("body"),
     destinationId: Number(f.get("destinationId")) || null, kind: s("kind"), status: status in STATUSES ? status : "draft", publishedAt: day(f.get("publishedAt")),

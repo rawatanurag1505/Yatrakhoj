@@ -35,7 +35,7 @@ export function docToText(doc: J): string {
     let t = "";
     const al = ["center", "right", "justify"].includes(String(n.attrs?.textAlign)) ? `{${n.attrs?.textAlign}}` : "";
     if (n.type === "paragraph") t = para(n).trim() && al + para(n).trim();
-    else if (n.type === "heading") t = `${al}${Number(n.attrs?.level) === 3 ? "###" : "##"} ${one(para(n))}`;
+    else if (n.type === "heading") t = `${al}${"#".repeat(Math.min(6, Math.max(1, Number(n.attrs?.level) || 2)))} ${one(para(n))}`;
     else if (n.type === "horizontalRule") { out.push("---"); continue; }
     else if (n.type === "bulletList") t = items(n).map((x) => `- ${x}`).join("\n");
     else if (n.type === "orderedList") t = items(n).map((x, i) => `${i + 1}. ${x}`).join("\n");
@@ -65,7 +65,7 @@ const p = (s: string, align?: string): J => ({ type: "paragraph", ...(align && {
 export function textToDoc(body: string): J {
   const content = parseBody(body).map((n: Node): J => {
     switch (n.t) {
-      case "h2": case "h3": return { type: "heading", attrs: { level: n.t === "h2" ? 2 : 3, ...(n.align && { textAlign: n.align }) }, content: runs(n.text) };
+      case "h": return { type: "heading", attrs: { level: n.level, ...(n.align && { textAlign: n.align }) }, content: runs(n.text) };
       case "ul": case "ol": return { type: n.t === "ul" ? "bulletList" : "orderedList", content: n.items.map((x) => ({ type: "listItem", content: [p(x)] })) };
       case "quote": return { type: "blockquote", content: [p(n.text)] };
       case "img": return { type: "image", attrs: { src: n.src, alt: n.alt, title: n.caption || null } };

@@ -1,4 +1,4 @@
-import { ArrowsClockwise, BookmarkSimple, CalendarBlank, CaretRight, Clock, User } from "@phosphor-icons/react/dist/ssr";
+import { ArrowsClockwise, BookmarkSimple, CalendarBlank, CaretRight, Clock, FacebookLogo, Globe, InstagramLogo, LinkedinLogo, User, XLogo, YoutubeLogo } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import BusinessCard, { cardInclude } from "@/components/BusinessCard";
@@ -7,6 +7,7 @@ import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import Link from "@/components/L";
 import Prose from "@/components/Prose";
 import Ridges from "@/components/Ridges";
+import { NETWORKS, parseLinks } from "@/lib/authors";
 import { counterpart, indexFor, PAGE_KIND, parseBody, parseFaqs, plain, readMinutes, schemaExtraBlocks, visible } from "@/lib/blog";
 import { db } from "@/lib/db";
 import { photoUrl } from "@/lib/photos";
@@ -15,7 +16,7 @@ import { nm } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 export const dynamic = "force-dynamic";
 
-const load = cache((slug: string) => db.post.findFirst({ where: { slug, ...visible() }, include: { destination: true } }));
+const load = cache((slug: string) => db.post.findFirst({ where: { slug, ...visible() }, include: { destination: true, byline: true } }));
 type P = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: P) {
@@ -32,6 +33,7 @@ export async function generateMetadata({ params }: P) {
   };
 }
 
+const ICONS = { instagram: InstagramLogo, facebook: FacebookLogo, x: XLogo, youtube: YoutubeLogo, linkedin: LinkedinLogo, website: Globe };
 const day = (d: Date, hi: boolean) => d.toLocaleDateString(hi ? "hi-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 
 export default async function Post({ params }: P) {
@@ -46,10 +48,12 @@ export default async function Post({ params }: P) {
   const more = page ? [] : (await indexFor(p.lang as "en" | "hi")).filter((x) => x.id !== p.id).sort((x, y) => Number(y.destinationId === p.destinationId && !!p.destinationId) - Number(x.destinationId === p.destinationId && !!p.destinationId) || Number(y.kind === p.kind) - Number(x.kind === p.kind)).slice(0, 3);
   const crumbs: [string, string][] = [[hi ? "होम" : "Home", "/"], ...(page ? [] : [[hi ? "ब्लॉग" : "Blog", "/blog"] as [string, string]]), [p.title, `/blog/${p.slug}`]];
   const minutes = readMinutes(p.body), updated = p.publishedAt && p.updatedAt.getTime() - p.publishedAt.getTime() > 864e5 ? p.updatedAt : null;
+  const by = p.byline, byLinks = parseLinks(by?.links ?? ""), site = process.env.SITE_URL ?? "http://localhost:3000";
+  const person = by && { "@type": "Person", name: by.name, ...(by.bio && { description: by.bio }), ...(by.photo && { image: new URL(photoUrl(by.photo), site).href }), ...(Object.keys(byLinks).length && { sameAs: Object.values(byLinks) }) };
   const chip = "inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/90";
   return (
     <main className="shell max-w-5xl pt-6 pb-4 md:pt-10" lang={p.lang}>
-      <JsonLd data={{ "@type": p.schemaType, headline: p.h1 || p.title, description: p.metaDescription || p.excerpt, ...(p.keywords && { keywords: p.keywords }), inLanguage: p.lang, datePublished: p.publishedAt, dateModified: p.updatedAt, ...(p.image && { image: photoUrl(p.image) }), author: { "@type": "Organization", name: "YatraKhoj" } }} />
+      <JsonLd data={{ "@type": p.schemaType, headline: p.h1 || p.title, description: p.metaDescription || p.excerpt, ...(p.keywords && { keywords: p.keywords }), inLanguage: p.lang, datePublished: p.publishedAt, dateModified: p.updatedAt, ...(p.image && { image: photoUrl(p.image) }), author: person ?? { "@type": "Organization", name: "YatraKhoj" } }} />
       <JsonLd data={breadcrumbs(crumbs)} />
       {schemaExtraBlocks(p.schemaExtra).map((x, i) => <JsonLd key={i} data={x} />)}
       {!!faq.length && <JsonLd data={{ "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: plain(f.a) } })) }} />}
@@ -67,7 +71,7 @@ export default async function Post({ params }: P) {
         {p.excerpt && <p className="mt-5 max-w-[64ch] text-lg leading-relaxed text-white/80">{p.excerpt}</p>}
         {!page && (
           <ul className="mt-7 flex flex-wrap gap-3">
-            <li className={chip}><User size={16} className="text-orange-300" />{hi ? "यात्राखोज टीम" : "YatraKhoj team"}</li>
+            <li className={chip}>{by?.photo ? <img src={photoUrl(by.photo, true)} alt="" className="size-6 rounded-full object-cover" /> : <User size={16} className="text-orange-300" />}{by ? by.name : hi ? "यात्राखोज टीम" : "YatraKhoj team"}</li>
             {p.publishedAt && <li className={chip}><CalendarBlank size={16} className="text-orange-300" />{day(p.publishedAt, hi)}</li>}
             {updated && <li className={chip}><ArrowsClockwise size={16} className="text-orange-300" />{hi ? "अपडेट" : "Updated"} {day(updated, hi)}</li>}
             <li className={chip}><BookmarkSimple size={16} className="text-orange-300" />{p.kind}</li>
@@ -82,6 +86,23 @@ export default async function Post({ params }: P) {
           <Prose nodes={nodes} />
           <Faqs items={faq} eyebrow={hi ? "सवाल-जवाब" : "FAQ"} title={hi ? "अक्सर पूछे जाने वाले सवाल" : "Frequently asked questions"} />
           {p.tags && <ul aria-label={hi ? "टैग" : "Tags"} className="flex flex-wrap gap-2 pt-4">{p.tags.split(",").map((t) => <li key={t} className="chip">{t}</li>)}</ul>}
+          {by && !page && (
+            <aside aria-label={hi ? "लेखक के बारे में" : "About the author"} className="mt-6 flex flex-col gap-5 rounded-[1.125rem] border border-gray-200 bg-snow p-6 sm:flex-row">
+              {by.photo ? <img src={photoUrl(by.photo, true)} alt={by.name} loading="lazy" className="size-24 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="grid size-24 shrink-0 place-items-center rounded-full bg-pine-100 text-3xl font-bold text-pine-800">{by.name[0]}</span>}
+              <div className="min-w-0 space-y-2">
+                <p className="eyebrow">{hi ? "लेखक के बारे में" : "About the author"}</p>
+                <p className="text-xl font-extrabold tracking-[-0.02em] text-pine-800">{by.name}</p>
+                {by.bio && <p className="text-base whitespace-pre-line text-gray-700">{by.bio}</p>}
+                {!!Object.keys(byLinks).length && (
+                  <ul className="flex flex-wrap gap-2 pt-1">
+                    {NETWORKS.filter(([k]) => byLinks[k]).map(([k, label]) => { const I = ICONS[k]; return (
+                      <li key={k}><a href={byLinks[k]} rel="noopener noreferrer me" target="_blank" aria-label={`${by.name} on ${label}`} title={label} className="grid size-10 place-items-center rounded-full border border-gray-300 bg-white text-pine-800 hover:border-orange-400 hover:text-orange-600"><I size={20} /></a></li>
+                    ); })}
+                  </ul>
+                )}
+              </div>
+            </aside>
+          )}
         </article>
         {!page && (
           <aside className="space-y-4 self-start lg:sticky lg:top-24">

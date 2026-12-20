@@ -15,6 +15,7 @@ export default async function Posts({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="space-y-6">
       <PageHeader title="Posts" sub="Guides and news for travellers, in English with an optional Hindi version.">
+        <Link href="/admin/authors" className="btn h-10 border border-gray-300 bg-white px-4 text-gray-700">Authors</Link>
         <Link href="/admin/posts/new" className="btn-primary h-10 px-4"><Plus size={16} />New post</Link>
       </PageHeader>
       {sp.err && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{sp.err}</p>}

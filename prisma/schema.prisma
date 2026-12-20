@@ -659,10 +659,23 @@ model Post {
   translationOf Post?          @relation("Translation", fields: [translationOfId], references: [id])
   translationOfId Int?         @unique
   translation   Post?          @relation("Translation")
-  authorId      Int
+  authorId      Int            // the admin who last saved it
+  byline        Author?        @relation(fields: [bylineId], references: [id], onDelete: SetNull) // the writer shown on the article
+  bylineId      Int?
   revisions     PostRevision[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+}
+
+// The writer of blog articles: shown in the article header, in an "About the author" box and in the article's schema markup
+model Author {
+  id        Int      @id @default(autoincrement())
+  name      String
+  photo     String?  // uploads/<photo>.webp, see lib/photos.ts
+  bio       String   @default("")
+  links     String   @default("") // JSON {instagram, facebook, x, youtube, linkedin, website}: https addresses only, see lib/authors.ts
+  posts     Post[]
+  createdAt DateTime @default(now())
 }
 
 // CMS-06: the text as it was before an edit
