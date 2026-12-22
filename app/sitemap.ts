@@ -26,7 +26,7 @@ export default async function sitemap({ id }: { id: Promise<string> | string }):
     return [{ url: SITE + (path === "/" ? "" : path), alternates, ...extra }, { url: alternates.languages.hi, alternates, ...extra }];
   };
   const parts: Record<string, MetadataRoute.Sitemap> = {
-    destinations: [...both("/"), ...both("/about"), ...both("/for-business"), ...both("/contact"), ...dests.flatMap((d) => both(`/${d.slug}`))],
+    destinations: [...both("/"), ...both("/about"), ...both("/for-business"), ...both("/contact"), ...both("/review-guidelines"), ...both("/privacy"), ...both("/terms"), ...both("/refund-policy"), ...both("/sponsored-content-policy"), ...dests.flatMap((d) => both(`/${d.slug}`))],
     categories: combos.filter((c) => c._count >= MIN_INDEXABLE).flatMap((c) => both(`/${dSlug.get(c.destinationId)}/${cSlug.get(c.categoryId)}`)),
     blog: [{ url: `${SITE}/blog` }, ...posts.map((p) => {
       const o = p.translation ?? p.translationOf; // only a live partner counts

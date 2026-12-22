@@ -1,13 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { facilityList, kmBetween, parseAttrs } from "./attributes";
-import { score } from "./enquiry";
+import { engagementFor, queryWords, rankingConfig, scoreAll, sortRanked, type RankContext, type Rankable } from "./ranking";
 import { closure } from "./closure";
 import { isOpenNow, parseHours } from "./hours";
 import { soundsLike } from "./translit";
 
 // SRCH-07/08/10: the whole search state lives in the URL, so a filtered view can be shared and each chip is just a link without one param.
-export const SORTS = { relevance: "Relevance", rating: "Rating", price_asc: "Price: low to high", price_desc: "Price: high to low", newest: "Newest", distance: "Distance" } as const;
+export const SORTS = { relevance: "Recommended", rating: "Top rated", price_asc: "Lowest price", price_desc: "Highest price", newest: "Newest", distance: "Nearest" } as const;
 export type Sort = keyof typeof SORTS;
 export const FACILITIES = facilityList();
 type Raw = { q?: string; sort?: string; cat?: string; dest?: string; rating?: string; max?: string; verified?: string; am?: string | string[]; open?: string; near?: string; radius?: string; bbox?: string };
@@ -45,9 +45,24 @@ export function kmFor(b: { lat: number | null; lng: number | null; destination: 
 }
 const NAME_TEXT = { name: true, nameHi: true } as const;
 
-export async function searchBusinesses<I extends Prisma.BusinessInclude>(f: Filters, include: I) {
-  const words = f.q.split(/\s+/).filter((w) => w.length > 1 && !["near", "in", "the"].includes(w.toLowerCase()));
-  const inc = { ...include, destination: true };
+// RANK-01: every local filter runs before scoring, so ranking only orders the listings that already qualify; it never adds or removes one.
+// Price and facilities live in the attrs JSON and opening hours in theirs; a listing with no price can't meet a price cap.
+export function matchesFilters(b: { priceFrom: number | null; attrs?: string | null; hours?: string | null; lat: number | null; lng: number | null; destination: Pt; closedMonths?: string | null; tempClosed?: boolean | null }, f: Filters): boolean {
+  const [bs, bw, bn, be] = f.bbox ? f.bbox.split(",").map(Number) : [];
+  return (!f.max || (b.priceFrom != null && b.priceFrom <= f.max))
+    && f.am.every((a) => ((parseAttrs(b.attrs ?? "").amenities as string[] | undefined) ?? []).includes(a))
+    && (!f.open || (!closure({ closedMonths: b.closedMonths ?? "", tempClosed: !!b.tempClosed }) && isOpenNow(parseHours(b.hours ?? "")) === true))
+    && (!f.radius || (kmFor(b, f) ?? 0) <= f.radius)
+    && (!f.bbox || (b.lat != null && b.lng != null && b.lat >= bs && b.lat <= bn && b.lng >= bw && b.lng <= be));
+}
+
+// Nearest without a location or destination falls back to Recommended (RANK-09), including the new-listing boost.
+export const effectiveSort = (f: Pick<Filters, "sort" | "near" | "dest">): Sort => (f.sort === "distance" && !(f.near || f.dest) ? "relevance" : f.sort);
+
+export async function searchBusinesses<I extends Prisma.BusinessInclude>(f: Filters, include: I, opts: { exclude?: number[]; onMatched?: (ids: number[]) => void } = {}) {
+  const words = queryWords(f.q), excluded = new Set(opts.exclude ?? []);
+  // ranking needs the extra relations below; they are always fetched internally and remain invisible to cardInclude callers
+  const inc = { ...include, destination: true, locality: { select: { name: true, nameHi: true } }, alsoIn: { select: { id: true, slug: true } }, _count: { select: { photos: true } } };
   const run = async (match: Prisma.BusinessWhereInput) => (await db.business.findMany({
     where: {
       status: "approved", ...(f.cat && { category: { slug: f.cat } }),
@@ -57,35 +72,42 @@ export async function searchBusinesses<I extends Prisma.BusinessInclude>(f: Filt
     },
     include: inc,
   })) as unknown as (Prisma.BusinessGetPayload<{ include: I }> & { destination: Pt })[]; // destination is always included, for distances
-  // every word must match name, category, destination or locality (SQLite LIKE is case-insensitive for ASCII)
-  let list = await run({ AND: words.map((w) => ({ OR: [{ name: { contains: w, mode: "insensitive" } }, { nameHi: { contains: w, mode: "insensitive" } }, { category: { name: { contains: w, mode: "insensitive" } } }, { category: { nameHi: { contains: w, mode: "insensitive" } } }, { destination: { name: { contains: w, mode: "insensitive" } } }, { destination: { nameHi: { contains: w, mode: "insensitive" } } }, { locality: { name: { contains: w, mode: "insensitive" } } }, { locality: { nameHi: { contains: w, mode: "insensitive" } } }] })) });
+  // every word must match name, description, services, category, destination or locality (SQLite LIKE is case-insensitive for ASCII)
+  let list = await run({ AND: words.map((w) => ({ OR: [
+    { name: { contains: w, mode: "insensitive" } }, { nameHi: { contains: w, mode: "insensitive" } },
+    { description: { contains: w, mode: "insensitive" } }, { descriptionHi: { contains: w, mode: "insensitive" } },
+    { attrs: { contains: w, mode: "insensitive" } }, { faqs: { contains: w, mode: "insensitive" } },
+    { category: { name: { contains: w, mode: "insensitive" } } }, { category: { nameHi: { contains: w, mode: "insensitive" } } },
+    { destination: { name: { contains: w, mode: "insensitive" } } }, { destination: { nameHi: { contains: w, mode: "insensitive" } } },
+    { locality: { name: { contains: w, mode: "insensitive" } } }, { locality: { nameHi: { contains: w, mode: "insensitive" } } },
+  ] })) });
   // SRCH-03: nothing matched as typed, so try words that sound alike (Devanagari, Hinglish, spelling variants)
   if (!list.length && words.length) {
     const all = await db.business.findMany({ where: { status: "approved" }, select: { id: true, ...NAME_TEXT, category: { select: NAME_TEXT }, destination: { select: NAME_TEXT }, locality: { select: NAME_TEXT } } });
     const ids = all.filter((b) => soundsLike(words.join(" "), [b, b.category, b.destination, b.locality].flatMap((x) => (x ? [x.name, x.nameHi ?? ""] : [])).join(" "))).map((b) => b.id);
     if (ids.length) list = await run({ id: { in: ids } });
   }
-  const [bs, bw, bn, be] = f.bbox ? f.bbox.split(",").map(Number) : [];
-  // price and facilities live in the attrs JSON and opening hours in theirs, so these filter here; a listing with no price can't meet a price cap
-  const out = list.filter((b) => (!f.max || (b.priceFrom != null && b.priceFrom <= f.max)) && f.am.every((a) => ((parseAttrs(b.attrs).amenities as string[] | undefined) ?? []).includes(a))
-    && (!f.open || (!closure(b) && isOpenNow(parseHours(b.hours)) === true))
-    && (!f.radius || (kmFor(b, f) ?? 0) <= f.radius)
-    && (!f.bbox || (b.lat != null && b.lng != null && b.lat >= bs && b.lat <= bn && b.lng >= bw && b.lng <= be)));
-  const price = (b: { priceFrom: number | null }, none: number) => b.priceFrom ?? none;
-  const km = (b: Parameters<typeof kmFor>[0]) => kmFor(b, f) ?? Infinity;
-  // SRCH-13: rating and the capped plan boost, plus a name match, a filled-in profile and (when we know where they are) closeness
-  const lower = words.map((w) => w.toLowerCase());
-  const relevance = (b: (typeof list)[number]) => score(b)
-    + (lower.some((w) => b.name.toLowerCase().includes(w)) ? 1 : 0)
-    + [b.description.length >= 100, !!b.priceFrom, !!b.hours, b.lat != null].filter(Boolean).length * 0.1
-    - (f.near && f.sort === "relevance" ? Math.min(km(b), 100) / 100 : 0);
-  return out.sort(
-    f.sort === "rating" ? (a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount
-    : f.sort === "price_asc" ? (a, b) => price(a, Infinity) - price(b, Infinity)
-    : f.sort === "price_desc" ? (a, b) => price(b, -1) - price(a, -1)
-    : f.sort === "newest" ? (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
-    : f.sort === "distance" ? (a, b) => km(a) - km(b) || score(b) - score(a)
-    : (a, b) => relevance(b) - relevance(a));
+  // Sponsored listings are kept out of organic scoring entirely; the slot picks its cap from matching listings afterwards.
+  // onMatched reports every listing that qualifies (including excluded sponsored ones) so the search slot can filter by query.
+  const matched = list.filter((b) => matchesFilters(b, f));
+  opts.onMatched?.(matched.map((b) => b.id));
+  const out = matched.filter((b) => !excluded.has(b.id));
+  type Row = (typeof out)[number] & Rankable;
+  const km = (b: Row) => kmFor(b, f) ?? Infinity;
+  const cfg = await rankingConfig();
+  const dest = f.dest ? await db.destination.findUnique({ where: { slug: f.dest }, select: { id: true, slug: true, lat: true, lng: true } }) : null;
+  const [la, ln] = f.near ? f.near.split(",").map(Number) : [NaN, NaN];
+  const ctx: RankContext = {
+    query: f.q,
+    destination: dest ? { id: dest.id, slug: dest.slug, lat: dest.lat, lng: dest.lng } : null,
+    near: Number.isFinite(la) && Number.isFinite(ln) ? { lat: la, lng: ln } : null,
+    radius: f.radius,
+  };
+  const now = new Date();
+  const engagement = await engagementFor(out.map((b) => b.id), cfg, now);
+  const sort = effectiveSort(f);
+  const ranked = scoreAll(out as unknown as Row[], ctx, { cfg, now, engagement, applyNewListingBoost: sort === "relevance" });
+  return sortRanked(ranked, sort, { cfg, km }).map((r) => r.item);
 }
 
 // SRCH-14: edit distance, for "did you mean"

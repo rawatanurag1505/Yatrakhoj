@@ -7,8 +7,8 @@ import { db } from "./db";
 export const AREAS = [
   ["dashboard", "Overview", "/admin"], ["approvals", "Approvals", "/admin/approvals"], ["businesses", "Businesses", "/admin/businesses"], ["destinations", "Destinations", "/admin/destinations"],
   ["categories", "Categories", "/admin/categories"], ["payments", "Payments", "/admin/payments"], ["coupons", "Coupons", "/admin/coupons"], ["referrals", "Referrals", "/admin/referrals"],
-  ["placements", "Placements", "/admin/placements"], ["templates", "Templates", "/admin/templates"], ["broadcast", "Broadcast", "/admin/broadcast"], ["posts", "Posts", "/admin/posts"],
-  ["alerts", "Alerts", "/admin/alerts"], ["benchmarks", "Benchmarks", "/admin/benchmarks"], ["messages", "Messages", "/admin/messages"], ["seo", "Redirects", "/admin/redirects"],
+  ["placements", "Placements", "/admin/placements"], ["templates", "Templates", "/admin/templates"], ["broadcast", "Broadcast", "/admin/broadcast"], ["posts", "Posts", "/admin/posts"], ["pages", "Pages", "/admin/pages"],
+  ["alerts", "Alerts", "/admin/alerts"], ["benchmarks", "Benchmarks", "/admin/benchmarks"], ["ranking", "Ranking", "/admin/ranking"], ["analytics", "Analytics", "/admin/analytics"], ["messages", "Messages", "/admin/messages"], ["seo", "Redirects", "/admin/redirects"],
 ] as const;
 export type Area = (typeof AREAS)[number][0];
 export type Need = Area | "super" | "any";

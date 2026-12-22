@@ -25,6 +25,10 @@ async function main() {
     // clicks: one per 30 s window
     assert.equal(await record([{ type: "call_click", businessId: b.id }, { type: "call_click", businessId: b.id }], who, t0), 1);
     assert.equal(await record([{ type: "call_click", businessId: b.id }], who, t0 + 31_000), 1);
+    // RANK-06: save/unsave are accepted server-side events and dedupe once per session per day like views
+    assert.equal(await record([{ type: "save", businessId: b.id }], who, t0), 1);
+    assert.equal(await record([{ type: "save", businessId: b.id }], who, t0 + 3600_000), 0);
+    assert.equal(await record([{ type: "unsave", businessId: b.id }], who, t0), 1);
     // impressions fan out per card with positions; unknown types are ignored
     assert.equal(await record([{ type: "search_impression", businessIds: [b.id, 999999] }, { type: "plan_purchased", businessId: b.id }], who, t0), 2);
     const imp = await db.event.findFirstOrThrow({ where: { sessionId: sid, type: "search_impression", businessId: 999999 } });

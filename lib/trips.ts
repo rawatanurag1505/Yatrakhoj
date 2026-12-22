@@ -22,8 +22,10 @@ export async function save(userId: number, o: { tripId?: number; name?: string; 
     trip = await db.trip.create({ data: { userId, name } });
   }
   if ((await db.tripItem.count({ where: { tripId: trip.id } })) >= MAX_ITEMS) return { error: `A trip holds up to ${MAX_ITEMS} places.` } as const;
-  await db.tripItem.upsert({ where: { tripId_kind_refId: { tripId: trip.id, kind: o.kind, refId: o.refId } }, update: {}, create: { tripId: trip.id, kind: o.kind, refId: o.refId } });
-  return { trip } as const;
+  const key = { tripId_kind_refId: { tripId: trip.id, kind: o.kind, refId: o.refId } };
+  const already = await db.tripItem.findUnique({ where: key, select: { id: true } });
+  await db.tripItem.upsert({ where: key, update: {}, create: { tripId: trip.id, kind: o.kind, refId: o.refId } });
+  return { trip, added: !already } as const;
 }
 
 // TRV-03: the heart keeps listings in one list called "Saved"; tapping again takes it out of every list

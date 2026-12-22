@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { Heart } from "@phosphor-icons/react/dist/ssr";
 import { currentUser } from "@/lib/session";
+import { trackServer } from "@/lib/track-server";
 import { savedIds, toggleSaved } from "@/lib/trips";
 
 // one query per request however many cards are on the page
@@ -12,7 +13,10 @@ async function toggle(fd: FormData) {
   "use server";
   const u = await currentUser();
   if (!u) redirect(`/login?next=${encodeURIComponent(`/business/${fd.get("slug")}`)}`);
-  await toggleSaved(u.id, Number(fd.get("id")));
+  const id = Number(fd.get("id"));
+  const before = (await savedIds(u.id)).has(id);
+  const after = await toggleSaved(u.id, id);
+  if (after !== before) await trackServer(after ? "save" : "unsave", id);
   revalidatePath("/", "layout");
 }
 

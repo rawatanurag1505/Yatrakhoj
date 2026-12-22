@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { AdminRole, Prisma, User } from "@prisma/client";
 import { db } from "./db";
@@ -59,7 +59,7 @@ export async function permsFor(u: User, b: { id: number; ownerId: number | null 
 export const safeNext = (n: unknown) => (typeof n === "string" && /^\/(?!\/)/.test(n) && !n.includes("\\") ? n : "/");
 
 // The anonymous visitor behind an analytics event: a 30-day yk_sid cookie, plus who to exclude (Section 14)
-export async function visitor(req: Request) {
+async function whoFor(ua: string) {
   const jar = await cookies();
   let sid = jar.get("yk_sid")?.value;
   if (!sid || !/^[\w-]{16,40}$/.test(sid)) {
@@ -68,5 +68,8 @@ export async function visitor(req: Request) {
   }
   const user = await currentUser();
   const teamOf = new Set(user ? (await db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, select: { id: true } })).map((b) => b.id) : []);
-  return { jar, sid, ua: req.headers.get("user-agent") ?? "", userId: user?.id ?? null, isAdmin: !!user?.isAdmin, teamOf };
+  return { jar, sid, ua, userId: user?.id ?? null, isAdmin: !!user?.isAdmin, teamOf };
 }
+export const visitor = (req: Request) => whoFor(req.headers.get("user-agent") ?? "");
+// Same visitor inside a server action, where there is no Request object.
+export const currentVisitor = async () => whoFor((await headers()).get("user-agent") ?? "");

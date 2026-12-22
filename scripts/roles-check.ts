@@ -6,6 +6,8 @@ import { areasFromForm, assignRole, canAccess, landing, roleAreas } from "../lib
 
 (async () => {
   assert.deepEqual(roleAreas("approvals,bogus,payments"), ["approvals", "payments"]);
+  assert.deepEqual(roleAreas("ranking,analytics,bogus"), ["ranking", "analytics"], "ranking and analytics are assignable areas");
+  assert.deepEqual(roleAreas("posts,pages,bogus"), ["posts", "pages"], "pages is an assignable area");
   assert.equal(areasFromForm(["posts", "evil", "posts"]), "posts", "unknown areas and duplicates are dropped");
   const admin = { isAdmin: true }, none = { isAdmin: false }, role = { isAdmin: false, adminRole: { areas: "approvals,messages" } };
   assert.ok(canAccess(admin, "super") && canAccess(admin, "payments"));

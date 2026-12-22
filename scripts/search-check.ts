@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { db } from "../lib/db";
 import { didYouMean, distance, kmFor, parseFilters, searchBusinesses, searchHref } from "../lib/search";
+import { bayesRating, rankingConfig } from "../lib/ranking";
 import { hoursFromForm, isOpenNow, openLabel } from "../lib/hours";
 import { skeleton, soundsLike } from "../lib/translit";
 
@@ -9,7 +10,8 @@ import { skeleton, soundsLike } from "../lib/translit";
   const run = (o: Record<string, string | string[]>) => searchBusinesses(parseFilters(o), {});
   const all = await run({});
   assert.ok(all.length >= 3, "seeded listings");
-  assert.deepEqual((await run({ sort: "rating" })).map((b) => b.rating), all.map((b) => b.rating).sort((a, b) => b - a), "rating sort");
+  const cfg = await rankingConfig(), rated = await run({ sort: "rating" }), bs = rated.map((b) => bayesRating(b, cfg));
+  assert.deepEqual(bs, [...bs].sort((a, b) => b - a), "Top rated sort uses the Bayesian review score");
   const priced = (await run({ sort: "price_asc" })).filter((b) => b.priceFrom != null).map((b) => b.priceFrom!);
   assert.deepEqual(priced, [...priced].sort((a, b) => a - b), "price low to high");
   const cheap = await run({ max: "1000" });

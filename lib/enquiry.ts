@@ -12,9 +12,5 @@ export function waUrl(biz: { name: string; whatsapp: string }, p: { name: string
   return `https://wa.me/${biz.whatsapp}?text=${encodeURIComponent(msg)}`;
 }
 
-// ranking: rating plus a capped plan boost so good free listings still surface (SRCH-13)
-const boost: Record<string, number> = { free: 0, starter: 0.2, growth: 0.4, business: 0.6, premium: 0.8 };
-export const score = (b: { rating: number; plan: string }) => b.rating + (boost[b.plan] ?? 0);
-
 // SEO-07: destination+category pages with fewer listings are thin: noindex and left out of the sitemap
 export const MIN_INDEXABLE = 3;

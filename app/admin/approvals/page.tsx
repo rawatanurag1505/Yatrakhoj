@@ -21,7 +21,8 @@ async function setStatus(fd: FormData) {
   const id = Number(fd.get("id")), admin = await requireAdminFor("approvals", id), status = String(fd.get("status"));
   const why = status === "rejected" ? reason(fd) : null; // VER-02: a rejection says why
   if (!["approved", "rejected"].includes(status) || why === "") return;
-  const b = await db.business.update({ where: { id }, data: { status, reviewNote: why, reviewStartedAt: null } });
+  const before = await db.business.findUnique({ where: { id }, select: { approvedAt: true } });
+  const b = await db.business.update({ where: { id }, data: { status, reviewNote: why, reviewStartedAt: null, ...(status === "approved" && !before?.approvedAt ? { approvedAt: new Date() } : {}) } });
   await notifyOwner(id, status === "approved" ? `${b.name} is approved and live.` : `${b.name} wasn't approved: ${why}`, `/dashboard/${id}`);
   await audit(admin.id, `business.${status === "approved" ? "approve" : "reject"}`, `business:${id}`, why ?? undefined);
   revalidatePath("/admin/approvals");

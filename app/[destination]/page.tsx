@@ -1,7 +1,7 @@
 import Link from "@/components/L";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import BusinessCard, { cardInclude, NoListings } from "@/components/BusinessCard";
+import BusinessCard, { NoListings } from "@/components/BusinessCard";
 import { coords } from "@/lib/places";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import PageHead from "@/components/PageHead";
@@ -12,12 +12,12 @@ import DestinationGuide from "@/components/DestinationGuide";
 import Track from "@/components/Track";
 import TravelAlerts from "@/components/TravelAlerts";
 import Sponsored from "@/components/Sponsored";
-import { placed } from "@/lib/placements";
+import { placed, placedIds } from "@/lib/placements";
 import { db } from "@/lib/db";
 import { follow } from "@/lib/redirects";
 import { photoUrl } from "@/lib/photos";
 import { currentUser } from "@/lib/session";
-import { score } from "@/lib/enquiry";
+import { organicOnly, rankInclude, rankList, rankingConfig } from "@/lib/ranking";
 import { getLang } from "@/lib/lang";
 import { nm, ov, tr } from "@/lib/i18n";
 import { alternates } from "@/lib/langurl";
@@ -27,8 +27,11 @@ export const dynamic = "force-dynamic";
 const load = cache(async (slug: string) => {
   const d = await db.destination.findUnique({ where: { slug }, include: { localities: { orderBy: { name: "asc" } } } });
   if (!d || (!d.published && !(await currentUser())?.isAdmin)) return null;
-  const businesses = await db.business.findMany({ where: { status: "approved", OR: [{ destinationId: d.id }, { alsoIn: { some: { id: d.id } } }] }, include: cardInclude });
-  return { ...d, businesses };
+  const [businesses, cfg] = await Promise.all([
+    db.business.findMany({ where: { status: "approved", OR: [{ destinationId: d.id }, { alsoIn: { some: { id: d.id } } }] }, include: rankInclude }),
+    rankingConfig(),
+  ]);
+  return { ...d, businesses, cfg };
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ destination: string }> }) {
@@ -50,10 +53,12 @@ export default async function Destination({ params, searchParams }: { params: Pr
   const d = await load((await params).destination), { area } = await searchParams;
   if (!d) { await follow(`/${(await params).destination}`); notFound(); }
   const lang = await getLang(), T = (s: string) => tr(lang, s), dn = nm(lang, d);
-  const sponsored = await placed("destination", { destinationId: d.id });
+  const [sponsored, paidIds] = await Promise.all([placed("destination", { destinationId: d.id }), placedIds("destination", { destinationId: d.id })]);
+  // RANK-01: sponsored listings stay out of organic scoring; rank only the organic candidates for this view
+  const all = d.businesses, organic = organicOnly(all, paidIds.map((id) => ({ id })));
   // DEST-11: ?area= narrows to one locality (a filter, not a page: canonical stays /<destination>)
-  const loc = d.localities.find((l) => l.slug === area), areas = d.localities.filter((l) => d.businesses.some((b) => b.localityId === l.id));
-  const all = d.businesses.sort((a, b) => score(b) - score(a)), list = all.filter((b) => !sponsored.some((s) => s.id === b.id) && (!loc || b.localityId === loc.id));
+  const loc = d.localities.find((l) => l.slug === area), areas = d.localities.filter((l) => organic.some((b) => b.localityId === l.id));
+  const list = await rankList(organic.filter((b) => !loc || b.localityId === loc.id), { destination: { id: d.id, slug: d.slug, lat: d.lat, lng: d.lng } }, { cfg: d.cfg, applyNewListingBoost: true });
   const cats = [...all.reduce((m, b) => m.set(b.category.slug, { ...b.category, n: (m.get(b.category.slug)?.n ?? 0) + 1 }), new Map<string, { slug: string; name: string; nameHi: string | null; n: number }>()).values()];
   return (
     <main className="shell">

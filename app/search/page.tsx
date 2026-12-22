@@ -9,7 +9,7 @@ import ResultsMap from "@/components/ResultsMap";
 import SearchBar from "@/components/SearchBar";
 import Track from "@/components/Track";
 import Sponsored from "@/components/Sponsored";
-import { placed } from "@/lib/placements";
+import { placed, placedIds } from "@/lib/placements";
 import { facilityList } from "@/lib/attributes";
 import { choices } from "@/lib/choices";
 import { db } from "@/lib/db";
@@ -28,11 +28,17 @@ async function setView(view: "cards" | "list") {
 
 export default async function Search({ searchParams }: { searchParams: Promise<SP> }) {
   const facilities = facilityList(await choices()), f = parseFilters(await searchParams, facilities), q = f.q, lang = await getLang(), T = (s: string) => tr(lang, s);
-  const [list, dests, cats] = await Promise.all([searchBusinesses(f, cardInclude), db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }), db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } })]);
-  // only listings that match the query can take the search slot
-  const sponsored = q ? await placed("search", { among: list.map((b) => b.id) }) : [], organic = list.filter((b) => !sponsored.some((s) => s.id === b.id));
-  const maybe = !list.length && q ? didYouMean(q, await vocabulary()) : null, popular = list.length ? [] : await popularSearches();
-  const popularListings = list.length ? [] : await db.business.findMany({ where: { status: "approved", destination: { published: true } }, include: cardInclude, orderBy: [{ reviewCount: "desc" }, { rating: "desc" }], take: 3 });
+  // only listings that match the query can take the search slot; active search-slot listings never enter organic scoring
+  let matchedIds: number[] = [];
+  const exclude = q ? await placedIds("search") : [];
+  const [list, dests, cats] = await Promise.all([
+    searchBusinesses(f, cardInclude, { exclude, onMatched: (ids) => { matchedIds = ids; } }),
+    db.destination.findMany({ where: { published: true }, orderBy: { name: "asc" } }),
+    db.category.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+  ]);
+  const sponsored = q ? await placed("search", { among: matchedIds }) : [], organic = list, total = organic.length + sponsored.length;
+  const maybe = !total && q ? didYouMean(q, await vocabulary()) : null, popular = total ? [] : await popularSearches();
+  const popularListings = total ? [] : await db.business.findMany({ where: { status: "approved", destination: { published: true } }, include: cardInclude, orderBy: [{ reviewCount: "desc" }, { rating: "desc" }], take: 3 });
   // each applied filter, as a chip that removes just that one (SRCH-10)
   const chips: [string, string][] = [
     ...(f.cat ? [[cats.find((c) => c.slug === f.cat)?.name ?? f.cat, searchHref(f, { cat: "" })] as [string, string]] : []),
@@ -55,7 +61,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
   const tab = (on: boolean) => `flex h-8 items-center gap-1.5 rounded-lg px-3 transition active:scale-[0.98] ${on ? "bg-white font-semibold text-pine-900 shadow-sm" : "text-gray-600 hover:text-pine-900"}`;
   return (
     <main data-workspace className="shell -mb-16 space-y-6 pt-8 md:pt-10">
-      <Track events={[{ type: "search_performed", props: { q: q.slice(0, 100), results: list.length, filters: chips.map(([label]) => label).join(", ").slice(0, 120), filterCount: chips.length } }, { type: "search_impression", businessIds: organic.map((b) => b.id), props: { page: "search" } }]} />
+      <Track events={[{ type: "search_performed", props: { q: q.slice(0, 100), results: total, filters: chips.map(([label]) => label).join(", ").slice(0, 120), filterCount: chips.length } }, { type: "search_impression", businessIds: organic.map((b) => b.id), props: { page: "search" } }]} />
       <SearchBar q={q} lang={lang} />
       <div className="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
         <aside className="min-w-0 space-y-3">
@@ -85,7 +91,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
         <div className="min-w-0 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-pine-900 pt-3">
             <p className="text-sm text-gray-600" aria-live="polite">
-              {q ? <><span className="font-mono text-base font-semibold text-ink">{list.length}</span> result{list.length === 1 ? "" : "s"} for “{q}”</> : <>All <span className="font-mono text-base font-semibold text-ink">{list.length}</span> listing{list.length === 1 ? "" : "s"}</>}
+              {q ? <><span className="font-mono text-base font-semibold text-ink">{total}</span> result{total === 1 ? "" : "s"} for “{q}”</> : <>All <span className="font-mono text-base font-semibold text-ink">{total}</span> listing{total === 1 ? "" : "s"}</>}
             </p>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <SubmitSelect form="filters" name="sort" defaultValue={f.sort} key={f.sort} aria-label={T("Sort by")} className="h-10 rounded-xl border border-gray-300 bg-white px-3">{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{T(v)}</option>)}</SubmitSelect>
@@ -103,14 +109,14 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
         </div>
       )}
       <Sponsored list={sponsored} slot="search" view={view === "list" ? "rows" : "cards"} />
-      {list.length
+      {organic.length
         ? <div className="space-y-5">
             {centre && <ResultsMap pins={pins} bbox={f.bbox} centre={centre} labels={{ show: T("Show map"), hide: T("Hide map"), area: T("Search this area"), shown: `${pins.length} of ${organic.length} ${T("listings have a map pin.")}` }} />}
             {view === "list"
               ? <div className="divide-y divide-gray-200 border-y border-gray-200">{organic.map((b, i) => <BusinessRow key={b.id} b={b} i={i} note={away(b)} />)}</div>
               : <div className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))]">{organic.map((b, i) => <div key={b.id}><BusinessCard b={b} i={i} />{away(b) && <p className="px-1 pt-1.5 text-xs text-gray-500">{away(b)}</p>}</div>)}</div>}
           </div>
-        : <NoListings title={q ? `Nothing matches “${q}”` : "Nothing matches these filters"}>
+        : total ? null : <NoListings title={q ? `Nothing matches “${q}”` : "Nothing matches these filters"}>
             {maybe && <p className="mb-2">{T("Did you mean")} <Link href={searchHref({ ...f, q: maybe })} className="font-bold text-pine-800 underline">{maybe}</Link>?</p>}
             {!!chips.length && <p className="mb-2"><Link href={CLEAR} className="font-bold text-pine-800 underline">{T("Remove the filters")}</Link></p>}
             <p>{T("Try fewer words, or browse a destination:")}</p>
@@ -118,7 +124,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
             {!!popular.length && <><p className="mt-5">{T("Popular searches")}</p><div className="mt-3 flex flex-wrap justify-center gap-2">{popular.map((s) => <Link key={s} href={searchHref({ ...f, q: s, ...NONE })} className="chip">{s}</Link>)}</div></>}
           </NoListings>}
       {/* SRCH-14: something to look at when nothing matches */}
-      {!list.length && popularListings.length > 0 && <section className="mt-10 space-y-4"><h2 className="text-xl font-semibold tracking-tight">{T("Popular listings")}</h2>
+      {!total && popularListings.length > 0 && <section className="mt-10 space-y-4"><h2 className="text-xl font-semibold tracking-tight">{T("Popular listings")}</h2>
         <div className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))]">{popularListings.map((b, i) => <BusinessCard key={b.id} b={b} i={i} />)}</div></section>}
         </div>
       </div>

@@ -26,8 +26,9 @@ export const scopeOf = (slot: Slot, b: { destinationId: number; categoryId: numb
 export const overlapping = (slot: Slot, scope: { destinationId: number | null; categoryId: number | null }, startsAt: Date, endsAt: Date) =>
   db.placement.count({ where: { slot, ...scope, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } } });
 
-// Listings to show at the top of a page right now. `among` limits the search slot to listings that match the query.
-export async function placed(slot: Slot, where: { destinationId?: number; categoryId?: number; among?: number[] } = {}, now = new Date()) {
+// Live sponsored business ids for a slot, deduped, before the cap and rotation. Shared with `placed` and with pages that
+// exclude sponsored listings before organic scoring (RANK-01).
+async function liveIds(slot: Slot, where: { destinationId?: number; categoryId?: number; among?: number[] }, now: Date) {
   const rows = await db.placement.findMany({
     where: {
       slot, startsAt: { lte: now }, endsAt: { gte: now }, // ended placements simply stop matching (FEAT-06)
@@ -36,11 +37,19 @@ export async function placed(slot: Slot, where: { destinationId?: number; catego
     },
     select: { businessId: true }, orderBy: { id: "asc" },
   });
-  let ids = rows.map((r) => r.businessId);
+  const ids = rows.map((r) => r.businessId);
   // FEAT-08: the Premium plan includes the category-page slot; those listings rotate with the sold ones
   if (slot === "category" && where.destinationId && where.categoryId)
     ids.push(...(await db.business.findMany({ where: { status: "approved", plan: "premium", destinationId: where.destinationId, categoryId: where.categoryId }, select: { id: true }, orderBy: { id: "asc" } })).map((b) => b.id));
-  ids = rotate([...new Set(ids)], now.getTime()).slice(0, SLOTS[slot].cap);
+  return [...new Set(ids)];
+}
+
+// Every live sponsored listing in a slot, even those beyond the slot's cap, so none enters organic scoring.
+export const placedIds = (slot: Slot, where: { destinationId?: number; categoryId?: number } = {}, now = new Date()) => liveIds(slot, where, now);
+
+// Listings to show at the top of a page right now. `among` limits the search slot to listings that match the query.
+export async function placed(slot: Slot, where: { destinationId?: number; categoryId?: number; among?: number[] } = {}, now = new Date()) {
+  const ids = rotate(await liveIds(slot, where, now), now.getTime()).slice(0, SLOTS[slot].cap);
   const list = await db.business.findMany({ where: { id: { in: ids } }, include: cardInclude });
   return ids.map((id) => list.find((b) => b.id === id)!).filter(Boolean);
 }

@@ -1,6 +1,7 @@
 "use server";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
+import { canAccess } from "@/lib/roles";
 import { restoreRevision, savePost, schemaExtraProblem, startHindi, STATUSES, type PostStatus } from "@/lib/blog";
 import { deletePhotoFiles, photoUrl, processPhoto } from "@/lib/photos";
 import { db } from "@/lib/db";
@@ -10,7 +11,8 @@ const day = (v: FormDataEntryValue | null) => (/^\d{4}-\d{2}-\d{2}$/.test(String
 // a picture inside the article text: returns its address, or the reason it was refused
 // ponytail: a picture removed from the text (or from a deleted post) stays on disk; sweep unused /media files if it ever matters
 export async function bodyImage(f: FormData): Promise<{ src: string } | { error: string }> {
-  await requireAdmin("posts");
+  const u = await requireAdmin("any");
+  if (!canAccess(u, "posts") && !canAccess(u, "pages")) notFound(); // shared by the post and page editors
   const file = f.get("image");
   if (!(file instanceof File) || !file.size) return { error: "Choose a picture." };
   try { return { src: photoUrl(await processPhoto(Buffer.from(await file.arrayBuffer()), 400)) }; }

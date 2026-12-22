@@ -16,11 +16,12 @@ const Form = z.object({
 // Plain form post, so it works without JavaScript: answer by redirecting back with ?sent=1 or ?error=
 // ponytail: a hidden "website" field catches simple bots, and 5 messages per email a day stops a flood; add a CAPTCHA if spam gets through
 export async function sendMessage(fd: FormData) {
-  if (fd.get("website")) redirect("/contact?sent=1"); // a bot filled the hidden field: look like it worked
+  const base = fd.get("lang") === "hi" ? "/hi/contact" : "/contact";
+  if (fd.get("website")) redirect(`${base}?sent=1`); // a bot filled the hidden field: look like it worked
   const p = Form.safeParse(Object.fromEntries(fd));
-  if (!p.success) redirect("/contact?error=invalid#contact");
+  if (!p.success) redirect(`${base}?error=invalid#contact`);
   const recent = await db.contactMessage.count({ where: { email: p.data.email, createdAt: { gt: new Date(Date.now() - 864e5) } } });
-  if (recent >= 5) redirect("/contact?error=limit#contact");
+  if (recent >= 5) redirect(`${base}?error=limit#contact`);
   await db.contactMessage.create({ data: p.data });
-  redirect("/contact?sent=1#contact");
+  redirect(`${base}?sent=1#contact`);
 }

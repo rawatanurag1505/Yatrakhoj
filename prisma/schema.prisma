@@ -165,6 +165,7 @@ model Business {
   claimById     Int?        // BIZ-11: public claim waiting for admin approval (lib/claim.ts); one at a time
   claimAt       DateTime?
   createdAt     DateTime    @default(now())
+  approvedAt    DateTime?   // RANK-01: first approval, for the new-listing exposure window (lib/ranking.ts)
 }
 
 // ponytail: isAdmin flag instead of granular permission keys; move to RBAC-01 permission table when sales/content roles arrive
@@ -432,6 +433,7 @@ model Event {
   createdAt     DateTime @default(now())
 
   @@index([businessId, day, type])
+  @@index([businessId, type, day]) // RANK-01: engagement signals by type and window
   @@index([day, type])
   @@index([campaignId, day, type])
 }
@@ -725,6 +727,7 @@ model TripItem {
   refId     Int      // Business.id or Destination.id; no relation, an item whose listing was removed shows as unavailable
   createdAt DateTime @default(now())
   @@unique([tripId, kind, refId])
+  @@index([kind, refId, createdAt]) // RANK-01: unique saves per listing in the engagement window
 }
 
 // PAY-16: one row per referred business. pending (code entered) -> earned (its first plan was paid) -> used (a renewal took the credit) | void (that payment was refunded)

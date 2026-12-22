@@ -124,7 +124,7 @@ async function Footer({ lang }: { lang: Lang }) {
         </div>
       </div>
       <div className="shell flex flex-wrap justify-between gap-2 border-t border-white/10 py-5 text-xs text-pine-300">
-        <span className="flex flex-wrap gap-4"><span>© {new Date().getFullYear()} YatraKhoj</span><Link href="/about" className="hover:text-orange-300">{T("About")}</Link><Link href="/contact" className="hover:text-orange-300">{T("Contact")}</Link>{pages.map((p) => <Link key={p.id} href={`/blog/${p.slug}`} className="hover:text-orange-300">{p.title}</Link>)}</span><span className="flex gap-4"><ConsentReset label={T("Analytics choice")} /><span>Uttarakhand, India</span></span>
+        <span className="flex flex-wrap gap-4"><span>© {new Date().getFullYear()} YatraKhoj</span><Link href="/about" className="hover:text-orange-300">{T("About")}</Link><Link href="/contact" className="hover:text-orange-300">{T("Contact")}</Link><Link href="/review-guidelines" className="hover:text-orange-300">{T("Review guidelines")}</Link><Link href="/privacy" className="hover:text-orange-300">{T("Privacy policy")}</Link><Link href="/terms" className="hover:text-orange-300">{T("Terms of use")}</Link><Link href="/refund-policy" className="hover:text-orange-300">{T("Refund policy")}</Link><Link href="/sponsored-content-policy" className="hover:text-orange-300">{T("Sponsored content policy")}</Link>{pages.map((p) => <Link key={p.id} href={`/blog/${p.slug}`} className="hover:text-orange-300">{p.title}</Link>)}</span><span className="flex gap-4"><ConsentReset label={T("Analytics choice")} /><span>Uttarakhand, India</span></span>
       </div>
     </footer>
   );

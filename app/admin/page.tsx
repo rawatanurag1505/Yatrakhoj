@@ -21,7 +21,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const days = PERIODS.includes(asked) ? asked : 30;
   const since = new Date(Date.now() - days * 86400_000), recent = { createdAt: { gt: since } };
 
-  const [total, active, pending, newBiz, paid, enquiries, reviews, users, newUsers, queue, perBiz, plans, money, toApprove, campaigns, ev] = await Promise.all([
+  const [total, active, pending, newBiz, paid, enquiries, reviews, users, newUsers, owners, queue, perBiz, plans, money, toApprove, campaigns, openReports, ev] = await Promise.all([
     db.business.count(),
     db.business.count({ where: { status: "approved" } }),
     db.business.count({ where: { status: "pending" } }),
@@ -31,6 +31,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     db.review.count({ where: { status: "published", ...recent } }),
     db.user.count(),
     db.user.count({ where: recent }),
+    db.user.count({ where: { businesses: { some: {} } } }),
     db.review.count({ where: { OR: [{ status: "pending" }, { reports: { gt: 0 } }] } }),
     db.business.findMany({ select: { destination: { select: { name: true } }, category: { select: { name: true } }, _count: { select: { enquiries: { where: recent } } } } }),
     db.plan.findMany(),
@@ -38,6 +39,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     db.payment.aggregate({ where: { status: { in: ["paid", "partially_refunded", "refunded"] }, paidAt: { gt: since } }, _sum: { totalPaise: true, refundedPaise: true } }),
     db.payment.count({ where: { status: "pending_approval" } }),
     db.campaign.count({ where: { status: "active" } }),
+    db.report.count({ where: { resolvedAt: null } }),
     db.event.groupBy({ by: ["type"], where: { day: { gte: range(days).from } }, _count: true }),
   ]);
   const dueReview = (await db.destination.findMany({ select: { reviewedAt: true } })).filter((x) => isStale(x.reviewedAt)).length;
@@ -51,13 +53,14 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const queues: [string, number, string, string][] = [
     ["Listings to approve", pending, "/admin/approvals", "New registrations"],
     ["Offline payments", toApprove, "/admin/payments?status=pending_approval", "Waiting for your approval"],
+    ["Open listing reports", openReports, "/admin/approvals#reports", "Reported listings and photos"],
     ["Reviews to check", queue, "/admin/approvals", "Pending or reported"],
     ["Destinations", dueReview, "/admin/destinations", "Guides due for review"],
   ];
   const groups: [string, [string, number, string?][]][] = [
     ["Listings", [["All businesses", total, "/admin/businesses"], ["Active (approved)", active], [`New registrations (${days}d)`, newBiz], ["Paid businesses", paid.length], ["Active campaigns", campaigns]]],
-    ["People", [["Users", users], [`New users (${days}d)`, newUsers], [`Reviews published (${days}d)`, reviews]]],
-    [`Traveller activity (${days}d)`, [["Searches", e.search_performed ?? 0], ["Profile views", e.profile_view ?? 0], ["WhatsApp enquiries", enquiries], ["Phone clicks", e.call_click ?? 0], ["Direction clicks", e.directions_click ?? 0]]],
+    ["People", [["Users", users], ["Business owners", owners], [`New users (${days}d)`, newUsers], [`Reviews published (${days}d)`, reviews]]],
+    [`Traveller activity (${days}d)`, [["Searches", e.search_performed ?? 0], ["Profile views", e.profile_view ?? 0], ["WhatsApp enquiries", enquiries], ["Phone clicks", e.call_click ?? 0], ["Direction clicks", e.directions_click ?? 0], ["Listing saves", e.save ?? 0, "/admin/analytics"]]],
   ];
   const num = "font-mono font-semibold tabular-nums tracking-tight";
   return (
@@ -112,7 +115,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           </section>
         ))}
       </div>
-      <p className="max-w-[65ch] text-xs text-gray-500">Views and clicks are unique per visitor per day, excluding bots, admins and each business&apos;s own team.</p>
+      <p className="max-w-[65ch] text-xs text-gray-500">Views, clicks and saves are unique per visitor per day, excluding bots, admins and each business&apos;s own team.</p>
 
       <div className="rise grid gap-x-10 gap-y-8 md:grid-cols-2" style={{ "--i": 2 } as React.CSSProperties}>
         {([["Popular destinations", dests], ["Popular categories", cats]] as const).map(([title, rows]) => (

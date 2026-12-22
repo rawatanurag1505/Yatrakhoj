@@ -11,7 +11,7 @@ import { NETWORKS, parseLinks } from "@/lib/authors";
 import { counterpart, indexFor, PAGE_KIND, parseBody, parseFaqs, plain, readMinutes, schemaExtraBlocks, visible } from "@/lib/blog";
 import { db } from "@/lib/db";
 import { photoUrl } from "@/lib/photos";
-import { score } from "@/lib/enquiry";
+import { rankInclude, rankList } from "@/lib/ranking";
 import { nm } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 export const dynamic = "force-dynamic";
@@ -43,7 +43,7 @@ export default async function Post({ params }: P) {
   const nodes = parseBody(p.body), faq = parseFaqs(p.faqs);
   // CMS-04 (simple form): the best listings at the related destination, refreshed on every view
   const picked = p.related ? await db.business.findMany({ where: { status: "approved", slug: { in: p.related.split(",") } }, include: cardInclude }) : [];
-  const related = picked.length ? picked : p.destinationId ? (await db.business.findMany({ where: { status: "approved", destinationId: p.destinationId }, include: cardInclude })).sort((a, b) => score(b) - score(a)).slice(0, 3) : [];
+  const related = picked.length ? picked : p.destinationId ? (await rankList(await db.business.findMany({ where: { status: "approved", destinationId: p.destinationId }, include: rankInclude }), { destination: { id: p.destinationId } }, { applyNewListingBoost: true })).slice(0, 3) : [];
   // more reading: same destination first, then same type
   const more = page ? [] : (await indexFor(p.lang as "en" | "hi")).filter((x) => x.id !== p.id).sort((x, y) => Number(y.destinationId === p.destinationId && !!p.destinationId) - Number(x.destinationId === p.destinationId && !!p.destinationId) || Number(y.kind === p.kind) - Number(x.kind === p.kind)).slice(0, 3);
   const crumbs: [string, string][] = [[hi ? "होम" : "Home", "/"], ...(page ? [] : [[hi ? "ब्लॉग" : "Blog", "/blog"] as [string, string]]), [p.title, `/blog/${p.slug}`]];

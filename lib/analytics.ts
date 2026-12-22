@@ -3,7 +3,8 @@ import { db } from "./db";
 // Section 14: only these come from the browser. Enquiry, review and revenue events are written server-side as rows.
 export const VIEW_TYPES = ["search_impression", "profile_view", "destination_view", "search_performed", "placement_impression"] as const;
 export const CLICK_TYPES = ["call_click", "whatsapp_click", "directions_click", "website_click", "link_click", "placement_click"] as const; // link_click: server-side only, from /go/<code>
-const TYPES = new Set<string>([...VIEW_TYPES, ...CLICK_TYPES]);
+export const SAVE_TYPES = ["save", "unsave"] as const; // RANK-06: server-side save tracking for owner reports
+const TYPES = new Set<string>([...VIEW_TYPES, ...CLICK_TYPES, ...SAVE_TYPES]);
 
 import { istDay } from "./ist";
 export { istDay };
@@ -77,7 +78,7 @@ export async function counts(businessId: number, r: { from: string; to: string }
 }
 
 // The numbers behind the Performance section, the CSV and the PDF (ANL-01..05, 07), so all three always agree
-const CARDS = [["profile_view", "Profile views"], ["search_impression", "Search impressions"], ["whatsapp_click", "WhatsApp clicks"], ["call_click", "Phone clicks"], ["directions_click", "Direction clicks"], ["website_click", "Website clicks"]] as const;
+const CARDS = [["profile_view", "Profile views"], ["search_impression", "Search impressions"], ["whatsapp_click", "WhatsApp clicks"], ["call_click", "Phone clicks"], ["save", "Saves"], ["directions_click", "Direction clicks"], ["website_click", "Website clicks"]] as const;
 const span = (r: { from: string; to: string }) => ({ gte: new Date(`${r.from}T00:00:00+05:30`), lte: new Date(`${r.to}T23:59:59.999+05:30`) });
 
 export async function summary(businessId: number, period: Period, advanced: boolean, custom?: ReturnType<typeof customRange>) {
