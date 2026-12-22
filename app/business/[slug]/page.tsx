@@ -91,6 +91,8 @@ export default async function Profile({ params, searchParams }: P) {
   const details = fields.filter((f) => !SECTIONS.includes(f.key)).flatMap((f) => { const v = attrs[f.key]; if (v == null) return [];
     return [[f.label, Array.isArray(v) ? v.join(", ") : f.kind === "number" ? (f.unit === "₹" ? `₹${v}` : `${v} ${f.unit ?? ""}`.trim()) : String(v)] as const]; });
   // DASH-06: a closure beats the weekly hours
+  // the owner's contact preference: "none" keeps the phone number off the page altogether
+  const takesCalls = b.calls !== "none", callHours = takesCalls && b.calls ? `${tr(lang, "Calls:")} ${windowText(b.calls).replace(" to ", " – ")}` : "";
   const hours = parseHours(b.hours), shut = closure(b), openNow = shut ? { open: false, text: shut } : openLabel(hours);
   const mine = user && (await db.review.findUnique({ where: { businessId_userId: { businessId: b.id, userId: user.id } } }));
   const can = user ? await permsFor(user, b) : new Set();
@@ -115,7 +117,7 @@ export default async function Profile({ params, searchParams }: P) {
     <main className="shell pb-28 lg:pb-0">
       <TravelAlerts destinationId={b.destinationId} lang={lang} className="mt-6" />
       <JsonLd data={{
-        "@type": LD_TYPE[b.category.groupName] ?? "LocalBusiness", name: b.name, description: b.description, telephone: b.phone,
+        "@type": LD_TYPE[b.category.groupName] ?? "LocalBusiness", name: b.name, description: b.description, telephone: takesCalls ? b.phone : undefined,
         url: new URL(`/business/${b.slug}`, process.env.SITE_URL ?? "http://localhost:3000").href,
         address: { "@type": "PostalAddress", streetAddress: b.address, addressLocality: b.locality?.name ?? b.destination.name, addressRegion: "Uttarakhand", addressCountry: "IN" },
         ...(b.photos.length && { image: b.photos.map((p) => new URL(photoUrl(p.file), process.env.SITE_URL ?? "http://localhost:3000").href) }),
@@ -411,9 +413,10 @@ export default async function Profile({ params, searchParams }: P) {
             <EnquiryForm lang={lang} businessId={b.id} fields={fieldsFor(b.category.groupName).map((f) => ({ ...f, label: tr(lang, f.label) }))} name={user?.name ?? ""} mobile={user?.mobile ?? ""} prefill={{ room: sp.room, package: sp.package }} />
             <SaveToTrip kind="business" refId={b.id} back={`/business/${b.slug}`} />
             <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-5">
-              <a href={`tel:${b.phone}`} data-track="call_click" data-bid={b.id} className="btn-ghost"><Phone size={16} />Call</a>
-              <a href={map} target="_blank" rel="noopener" data-track="directions_click" data-bid={b.id} className="btn-ghost"><NavigationArrow size={16} />Directions</a>
+              {takesCalls && <a href={`tel:${b.phone}`} data-track="call_click" data-bid={b.id} className="btn-ghost"><Phone size={16} />Call</a>}
+              <a href={map} target="_blank" rel="noopener" data-track="directions_click" data-bid={b.id} className={`btn-ghost ${takesCalls ? "" : "col-span-2"}`}><NavigationArrow size={16} />Directions</a>
               {b.website && <a href={b.website} target="_blank" rel="nofollow noopener" data-track="website_click" data-bid={b.id} className="btn-ghost col-span-2"><Globe size={16} />Website</a>}
+              {callHours && <p className="col-span-2 text-center text-xs text-gray-500">{callHours}</p>}
             </div>
           </div>
           {/* BIZ-11: listings added by our team, not yet owned */}
@@ -422,8 +425,9 @@ export default async function Profile({ params, searchParams }: P) {
       </div>
 
       {/* Mobile action bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-[1fr_1fr_1.4fr] gap-2 border-t border-gray-200 bg-paper/90 p-3 backdrop-blur-xl lg:hidden">
-        <a href={`tel:${b.phone}`} data-track="call_click" data-bid={b.id} className="btn-ghost px-2"><Phone size={16} />Call</a>
+      <div className={`fixed inset-x-0 bottom-0 z-30 grid ${takesCalls ? "grid-cols-[1fr_1fr_1.4fr]" : "grid-cols-[1fr_1.4fr]"} gap-2 border-t border-gray-200 bg-paper/90 p-3 backdrop-blur-xl lg:hidden`}>
+        {callHours && <p className="col-span-full -mt-1 text-center text-xs text-gray-600">{callHours}</p>}
+        {takesCalls && <a href={`tel:${b.phone}`} data-track="call_click" data-bid={b.id} className="btn-ghost px-2"><Phone size={16} />Call</a>}
         <a href={map} target="_blank" rel="noopener" data-track="directions_click" data-bid={b.id} className="btn-ghost px-2"><NavigationArrow size={16} />Map</a>
         <a href="#enquire" className="btn-primary px-2">Enquire</a>
       </div>

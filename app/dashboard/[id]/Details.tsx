@@ -20,10 +20,11 @@ async function save(fd: FormData) {
   redirect(`/dashboard/${bid}?s=profile&msg=${encodeURIComponent(r.message)}#details`);
 }
 
-export default async function Details({ b, dests }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; hours: string; category: { groupName: string }; alsoIn: { id: number }[]; plan: string; closedMonths: string; tempClosed: boolean; faqs: string; hiddenPlaces: string; destination: { places: string; lat: number; lng: number } }; dests: { id: number; name: string }[] }) {
+export default async function Details({ b, dests }: { b: { id: number; nameHi: string | null; descriptionHi: string | null; priceFrom: number | null; priceTo: number | null; lat: number | null; lng: number | null; attrs: string; hours: string; calls: string; category: { groupName: string }; alsoIn: { id: number }[]; plan: string; closedMonths: string; tempClosed: boolean; faqs: string; hiddenPlaces: string; destination: { places: string; lat: number; lng: number } }; dests: { id: number; name: string }[] }) {
   const custom = await choices(), faqMax = (await planLimits(b.plan)).faqs;
   const group = b.category.groupName, a = parseAttrs(b.attrs), hrs = parseHours(b.hours) ?? {};
   const has = (k: string, v: string) => Array.isArray(a[k]) && (a[k] as string[]).includes(v);
+  const calls = b.calls === "none" ? "none" : b.calls ? "between" : "any", [from, to] = calls === "between" ? b.calls.split("-") : ["09:00", "20:00"];
   return (
     <section id="details" className="scroll-mt-24 space-y-2">
       <h2 className="text-xl font-semibold tracking-tight">Listing details</h2>
@@ -34,6 +35,15 @@ export default async function Details({ b, dests }: { b: { id: number; nameHi: s
             <label className="flex items-center gap-2">From ₹<input name="priceFrom" type="number" min={1} step={1} defaultValue={b.priceFrom ?? ""} className="input h-10 w-32" /></label>
             <label className="flex items-center gap-2">up to ₹<input name="priceTo" type="number" min={1} step={1} defaultValue={b.priceTo ?? ""} placeholder="optional" className="input h-10 w-32" /></label>
           </div></fieldset>
+        <fieldset className="space-y-2"><legend className="font-medium">How travellers can contact you</legend>
+          <label className="flex items-center gap-2"><input type="radio" name="calls" value="any" defaultChecked={calls === "any"} className="size-4" />WhatsApp and phone calls, any time</label>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <label className="flex items-center gap-2"><input type="radio" name="calls" value="between" defaultChecked={calls === "between"} className="size-4" />WhatsApp, and phone calls only between</label>
+            <input type="time" name="call_from" defaultValue={from} aria-label="Calls from" className="input h-9 w-32" />
+            <span className="text-gray-500">and</span>
+            <input type="time" name="call_to" defaultValue={to} aria-label="Calls until" className="input h-9 w-32" /></div>
+          <label className="flex items-center gap-2"><input type="radio" name="calls" value="none" defaultChecked={calls === "none"} className="size-4" />WhatsApp only, no phone calls</label>
+          <p className="hint">Calling hours are India time and shown beside your Call button. “WhatsApp only” hides the button and your phone number; travellers still see your WhatsApp number when they enquire. Our team may still call you.</p></fieldset>
         <fieldset className="space-y-2"><legend className="font-medium">Exact location</legend>
           <PinPicker value={b.lat != null ? `${b.lat}, ${b.lng}` : ""} centre={[b.destination.lat, b.destination.lng]} />
           <p className="hint">Used for the Directions button and to show how far you are. </p></fieldset>

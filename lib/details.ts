@@ -4,7 +4,7 @@ import { proposeChange } from "./changes";
 import { choices } from "./choices";
 import { monthsFrom } from "./closure";
 import { rows } from "./destination";
-import { hoursFromForm } from "./hours";
+import { callsFromForm, hoursFromForm } from "./hours";
 import { planLimits } from "./limits";
 
 export const MAX_ALSO = 4;
@@ -26,11 +26,13 @@ export async function saveDetails(bid: number, g: (k: string) => string, all: (k
   const attrs = attrsFromForm(b.category.groupName, g, all, await choices());
   const hours = hoursFromForm(g);
   if (hours === null) return { ok: false, message: "Opening hours: each open day needs an opening time that is before its closing time." };
+  const calls = callsFromForm(g);
+  if (calls === null) return { ok: false, message: "Calling hours: the start time must be before the end time." };
   // BIZ-05: other published destinations it serves, at most 4 (never its own)
   const also = [...new Set(all("also").map(Number))].filter((n) => Number.isInteger(n) && n !== b.destinationId).slice(0, MAX_ALSO);
   const ok = await db.destination.findMany({ where: { id: { in: also }, published: true }, select: { id: true } });
   await db.business.update({ where: { id: bid }, data: {
-    ...price, ...hi, attrs: JSON.stringify(attrs), hours, alsoIn: { set: ok }, infoUpdatedAt: new Date(),
+    ...price, ...hi, attrs: JSON.stringify(attrs), hours, calls, alsoIn: { set: ok }, infoUpdatedAt: new Date(),
     faqs: faqText(g("faqs"), b.plan, (await planLimits(b.plan)).faqs), closedMonths: monthsFrom(all("closed_month")), tempClosed: !!g("temp_closed"), hiddenPlaces: all("hide_place").join("\n").slice(0, 2000),
   } });
   // DASH-05: the map pin is a sensitive field, so on a live listing a new location waits for an admin

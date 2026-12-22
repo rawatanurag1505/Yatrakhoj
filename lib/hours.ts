@@ -22,6 +22,17 @@ export function hoursFromForm(g: (k: string) => string): string | null {
   return JSON.stringify(out);
 }
 
+// Contact preference from the dashboard form: calls = any | between | none, plus call_from and call_to.
+// Returns what to store; undefined = the form didn't send it (leave as it is); null = the times don't make sense.
+export function callsFromForm(g: (k: string) => string): string | null | undefined {
+  const c = g("calls");
+  if (c === "any") return "";
+  if (c === "none") return "none";
+  if (c !== "between") return undefined;
+  const w = `${g("call_from")}-${g("call_to")}`;
+  return WINDOW.test(w) && w.slice(0, 5) < w.slice(6) ? w : null;
+}
+
 // India Standard Time, whatever the server's clock zone
 const ist = (now: Date) => { const t = istDate(now); return { day: DAYS[(t.getUTCDay() + 6) % 7], min: t.getUTCHours() * 60 + t.getUTCMinutes() }; };
 const mins = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));

@@ -107,6 +107,7 @@ model Business {
   lat           Float?      // exact pin, set by the owner or our team; must be within 60 km of the destination
   lng           Float?
   hours         String      @default("") // weekly opening hours JSON, see lib/hours.ts; empty = never set
+  calls         String      @default("") // contact preference: "" = calls any time, "none" = WhatsApp only, "09:00-20:00" = calling hours (IST)
   attrs         String      @default("{}") // BIZ-04: amenities and category details as JSON, see lib/attributes.ts
   logo          String?     // uploads/<logo>.webp, used on promotional creatives (PROMO-05)
   website       String?     // SOC-01: http(s) only, shown on the profile

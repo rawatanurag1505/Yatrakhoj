@@ -82,7 +82,7 @@ async function text(s: string, o: { w: number; h: number; px: number; bold?: boo
 }
 const svg = (w: number, h: number, body: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`);
 
-type Biz = { name: string; phone: string; whatsapp: string; logo: string | null; destination: { name: string } };
+type Biz = { name: string; phone: string; whatsapp: string; calls?: string; logo: string | null; destination: { name: string } };
 // One layout for every template: photo (or the template colour with ridges) full bleed, shaded top and bottom,
 // header with logo, name and place, then the offer stacked up from the bottom inside safe margins.
 export async function renderCreative(b: Biz, t: { eyebrow: string; accent: string }, i: Inputs, size: Size, fmt: "png" | "jpg") {
@@ -119,7 +119,7 @@ export async function renderCreative(b: Biz, t: { eyebrow: string; accent: strin
 
   // offer block, bottom up
   let y = H - my;
-  const cta = await text(`${CTAS[i.cta]}  ·  ${phoneFmt(i.cta === "whatsapp" ? b.whatsapp : b.phone)}`, { w: tw - 64 * u, h: 60 * u, px: 30 * u, bold: true });
+  const cta = await text(`${CTAS[i.cta]}  ·  ${phoneFmt(i.cta === "whatsapp" || (i.cta === "book" && b.calls === "none") ? b.whatsapp : b.phone)}`, { w: tw - 64 * u, h: 60 * u, px: 30 * u, bold: true });
   const ph = cta.h + Math.round(36 * u), pw = cta.w + Math.round(64 * u);
   y -= ph;
   layers.push({ input: svg(pw, ph, `<rect width="${pw}" height="${ph}" rx="${ph / 2}" fill="#25a55f"/>`), left: m, top: Math.round(y) });
