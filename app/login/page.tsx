@@ -37,7 +37,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <div className="space-y-2">
             <p className="eyebrow">{sp.admin ? "Admin" : "Welcome to YatraKhoj"}</p>
             <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-pine-800 md:text-4xl">{sp.admin ? "Admin sign in" : signup ? "Create your account" : "Log in"}</h1>
-            <p className="text-gray-600">{sp.admin ? "Staff access only." : next === "/register" ? (signup ? "You need an account to list your business. Already have one? Choose Log in." : "Log in to list your business.") : signup ? (codes ? "Free for travellers. We check your mobile with a code." : "Free for travellers.") : "Welcome back."}</p>
+            <p className="text-gray-600">{sp.admin ? "Staff access only." : next.startsWith("/dashboard/notifications/confirm") ? "Log in to confirm your email." : next === "/register" ? (signup ? "You need an account to list your business. Already have one? Choose Log in." : "Log in to list your business.") : signup ? (codes ? "Free for travellers. We check your mobile with a code." : "Free for travellers.") : "Welcome back."}</p>
           </div>
           {codes && !signup && <nav aria-label="Log in with" className="flex gap-4 text-sm font-semibold">
             <Link href={to({})} aria-current={!byEmail ? "true" : undefined} className={!byEmail ? "text-pine-800 underline underline-offset-8" : "text-gray-500"}>Mobile code</Link>

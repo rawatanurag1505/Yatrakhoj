@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { isAdminAccount, isStaff, myReviews } from "@/lib/account";
 import { otpOn } from "@/lib/auth";
+import { mailOn } from "@/lib/email";
 import { photoUrl } from "@/lib/photos";
 import { requireUser } from "@/lib/session";
 import AccountShell from "@/components/AccountShell";
 import ChangeMobile from "./ChangeMobile";
-import { emailAndPassword, profile, removeAccount, removeReview } from "./actions";
+import { emailAndPassword, profile, removeAccount, removeReview, resendConfirmation } from "./actions";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My account", robots: { index: false } };
 
@@ -28,7 +29,11 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         </section>
 
         <section className="rise space-y-4 rounded-2xl border border-gray-200 bg-white p-5 md:p-6" style={{ "--i": 1 } as React.CSSProperties}><h2 className="text-lg font-semibold">Email and password</h2>
-          <p className="text-sm text-gray-600">{u.emailVerifiedAt && u.passwordHash ? "You can log in with this email." : u.email && u.passwordHash ? "Open the link we emailed you, then you can log in with this email." : "Set these to log in with email."}{isAdminAccount(u) ? " Enter your current admin password; it doesn't change." + (codes ? " A code to your mobile is still needed." : "") : isStaff(u) ? (codes ? " A code to your mobile is still needed." : "") : ""}</p>
+          <p className="text-sm text-gray-600">{u.email && u.passwordHash && (u.emailVerifiedAt || !codes) ? "You can log in with this email." : u.email && u.passwordHash ? "Confirm this email, then you can log in with it." : "Set these to log in with email."}{isAdminAccount(u) ? " Enter your current admin password; it doesn't change." + (codes ? " A code to your mobile is still needed." : "") : isStaff(u) ? (codes ? " A code to your mobile is still needed." : "") : ""}</p>
+          {mailOn() && u.email && !u.emailVerifiedAt && <div className="notice flex flex-wrap items-center justify-between gap-3">
+            <p>This email isn&apos;t confirmed yet.{!isStaff(u) && " Until it is, you can't reset a forgotten password with it."}</p>
+            <form action={resendConfirmation}><button className="btn-ghost h-9 px-3.5 text-sm">Send confirmation link</button></form>
+          </div>}
           <form action={emailAndPassword} className="grid gap-4 sm:grid-cols-2">
             <div className="field"><label htmlFor="email" className="label">Email</label><input id="email" name="email" type="email" required maxLength={120} autoComplete="username" defaultValue={u.email ?? ""} className="input h-10" /></div>
             <div className="field"><label htmlFor="password" className="label">{isAdminAccount(u) ? "Admin password" : "New password (8 or more characters)"}</label><input id="password" name="password" type="password" required minLength={isAdminAccount(u) ? undefined : 8} maxLength={200} autoComplete={isAdminAccount(u) ? "current-password" : "new-password"} className="input h-10" /></div>

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { emailLogin, isAdminAccount, isStaff, loginProblem, registerWithPassword, requestReset, resetPassword, setEmailLogin } from "@/lib/account";
 import { mailOn, RESET_COOKIE } from "@/lib/email";
+import { sendConfirm } from "@/lib/preferences";
 import { db } from "@/lib/db";
 import { checkOtp, checkPassword, digest, otpOn, requestOtp, verifyOtp } from "@/lib/auth";
 import { clientIp, limit } from "@/lib/limit";
@@ -68,6 +69,7 @@ export async function signUp(input: Signup & { mobile: string }, next: string) {
   if (ip && !(await limit(`signup:${digest(ip)}`, 10, 3600_000))) return { error: "Too many attempts. Try again later." };
   const r = await registerWithPassword({ name: String(input.name), mobile: String(input.mobile), email: String(input.email), password: String(input.password) });
   if (!r.ok) return { error: r.error };
+  after(() => sendConfirm(r.user));
   await createSession(r.user.id);
   redirect(safeNext(next));
 }

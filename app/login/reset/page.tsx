@@ -25,7 +25,7 @@ export default async function Reset({ searchParams }: { searchParams: Promise<{ 
             <button className="btn-primary h-12 w-full">Change password</button>
           </form>
         ) : sp.sent ? (
-          <p role="status" className="notice border-pine-200 bg-pine-50 text-pine-900">If an account uses that email, we have sent it a link. It works for one hour. Check your spam folder too.</p>
+          <p role="status" className="notice border-pine-200 bg-pine-50 text-pine-900">If an account has confirmed that email, we have sent it a link. It works for one hour. Check your spam folder too.</p>
         ) : !mailOn() ? (
           <p className="text-sm text-gray-600">Password reset by email isn&apos;t available yet. <Link href="/contact" className="font-semibold text-pine-700 underline">Contact YatraKhoj support</Link>.</p>
         ) : (
@@ -33,7 +33,7 @@ export default async function Reset({ searchParams }: { searchParams: Promise<{ 
             {token && <p role="alert" className="notice">That link has expired or was already used. Ask for a new one.</p>}
             <div className="field"><label htmlFor="email" className="label">Your account email</label><input id="email" name="email" type="email" required maxLength={120} autoComplete="username" className="input" /></div>
             <button className="btn-primary h-12 w-full">Send reset link</button>
-            <p className="hint">Admin and team accounts can&apos;t reset by email. Ask the site owner.</p>
+            <p className="hint">Only a confirmed email gets a link. Admin and team accounts can&apos;t reset by email. Ask the site owner.</p>
           </form>
         )}
         <p className="text-sm"><Link href="/login?by=email" className="font-semibold text-pine-700 underline">Back to log in</Link></p>

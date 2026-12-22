@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { confirmChangeMobile, deleteAccount, deleteReview, saveProfile, setEmailLogin, startChangeMobile } from "@/lib/account";
 import { limit } from "@/lib/limit";
+import { CONFIRM_MESSAGE, sendConfirm } from "@/lib/preferences";
 import { createSession, endSession, requireUser } from "@/lib/session";
 
 const to = (msg: string): never => redirect(`/account?msg=${encodeURIComponent(msg)}`);
@@ -27,6 +28,10 @@ export async function emailAndPassword(fd: FormData) {
   const r = await setEmailLogin(u, String(fd.get("email") ?? ""), String(fd.get("password") ?? ""));
   if (r.ok) { await endSession(true); await createSession(u.id); } // a new password signs other devices out
   to(r.message);
+}
+export async function resendConfirmation() {
+  const r = await sendConfirm(await requireUser("/account"));
+  to(CONFIRM_MESSAGE[r] || "Email isn't available yet.");
 }
 export async function removeReview(fd: FormData) {
   await deleteReview(await requireUser("/account"), Number(fd.get("id")));

@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { User } from "@prisma/client";
-import { otpOn } from "./auth";
+import { digest } from "./auth";
 import { db } from "./db";
-import { confirmLink, sendEmail } from "./email";
+import { confirmLink, confirmOk, mailOn, sendEmail } from "./email";
+import { limit } from "./limit";
 import { pushReady } from "./push";
 
 // A signed-in user's notification choices (NOT-05, ANL-07) and push devices (NOT-04).
@@ -30,23 +31,46 @@ export async function savePrefs(u: User, choice: Partial<Record<OptKey, boolean>
   }
 }
 
+// Mails the link that confirms an address. Never throws: a mail problem must not break sign-up or saving.
+export async function sendConfirm(u: { id: number; email: string | null }): Promise<"sent" | "off" | "limit" | "failed"> {
+  if (!u.email || !mailOn()) return "off";
+  try {
+    if (!(await limit(`confirm:${digest(u.email)}`, 3, 3600_000))) return "limit";
+    await sendEmail(u.email, "Confirm your email for YatraKhoj", `Open this link and log in to confirm ${u.email} on YatraKhoj:\n\n${confirmLink(u.id, u.email)}\n\nIf you didn't create a YatraKhoj account or add this address, ignore this email.`);
+    return "sent";
+  } catch (e) {
+    console.error("confirmation email failed", e);
+    return "failed";
+  }
+}
+export const CONFIRM_MESSAGE = {
+  sent: "We sent a confirmation link to your email; open it to confirm the address.",
+  off: "",
+  limit: "A link was already sent a few times. Check your inbox, or try again in an hour.",
+  failed: "We couldn't send the confirmation email. Try again in a moment.",
+} as const;
+
+// Only the signed-in owner of the account can confirm. Whoever gets the mail of a mistyped address doesn't have the password.
+export async function confirmEmail(me: User, id: number, token: string): Promise<"ok" | "other" | "bad"> {
+  if (me.id !== id) return "other";
+  if (!me.email || !confirmOk(me.id, me.email, token)) return "bad";
+  await db.user.update({ where: { id }, data: { emailVerifiedAt: new Date() } });
+  return "ok";
+}
+
 // ANL-07: the weekly summary goes to a verified email. A new address gets a confirmation link and receives nothing until it is clicked. Empty removes the address.
 export async function saveEmailPref(u: User, raw: string, summary: boolean): Promise<{ ok: boolean; message: string }> {
   raw = raw.trim().toLowerCase();
   const email = raw ? z.email().max(120).safeParse(raw).data : null;
   if (raw && !email) return { ok: false, message: "That email address doesn't look right." };
   const same = email === u.email;
-  // with codes off there is no other way back in, and no mail provider to confirm through, so the address counts at once
-  const trusted = !otpOn();
-  if (!same) await db.user.update({ where: { id: u.id }, data: { email, emailVerifiedAt: trusted && email ? new Date() : null } });
+  if (!same) await db.user.update({ where: { id: u.id }, data: { email, emailVerifiedAt: null } });
   const where = { mobile_channel_purpose: { mobile: u.mobile, channel: "email", purpose: "summary" } };
   if (email && summary) await db.optIn.upsert({ where, update: {}, create: { mobile: u.mobile, channel: "email", purpose: "summary", source: "dashboard" } });
   else await db.optIn.deleteMany({ where: { mobile: u.mobile, channel: "email", purpose: "summary" } });
-  if (email && !trusted && !(same && u.emailVerifiedAt)) {
-    try {
-      await sendEmail(email, "Confirm your email for YatraKhoj", `Open this link to confirm ${email} on YatraKhoj:\n\n${confirmLink(u.id, email)}\n\nIf this wasn't you, ignore this email.`);
-      return { ok: true, message: `Saved. We sent a confirmation link to ${email}; open it to confirm the address.` };
-    } catch { return { ok: true, message: "Saved, but we couldn't send the confirmation email. Try again in a moment." }; }
+  if (email && !(same && u.emailVerifiedAt)) {
+    const sent = await sendConfirm({ id: u.id, email });
+    if (sent !== "off") return { ok: true, message: `Saved. ${CONFIRM_MESSAGE[sent]}` };
   }
   return { ok: true, message: "Saved." };
 }

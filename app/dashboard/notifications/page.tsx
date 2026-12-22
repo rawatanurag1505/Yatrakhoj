@@ -4,6 +4,7 @@ import { pushReady } from "@/lib/push";
 import { requireUser } from "@/lib/session";
 import { savePrefs, saveEmail } from "./actions";
 import PushToggle from "./PushToggle";
+import { mailOn } from "@/lib/email";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Notifications", robots: { index: false, follow: false } };
 
@@ -41,7 +42,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
           <h2 className="text-lg font-semibold">Email</h2>
           <div className="field"><label htmlFor="email" className="label">Email for alerts, invoices and your weekly summary</label>
             <input id="email" name="email" type="email" maxLength={120} defaultValue={u.email ?? ""} className="input h-10" />
-            <p className="hint">{u.email ? (u.emailVerifiedAt ? "Confirmed." : "Not confirmed yet: open the link we emailed you.") : "We email a confirmation link first."}</p></div>
+            <p className="hint">{u.emailVerifiedAt && u.email ? "Confirmed." : !mailOn() ? "Email isn't switched on yet, so nothing can be sent to it for now." : u.email ? "Not confirmed yet. You can send a new confirmation link from My account." : "We email a confirmation link first."}</p></div>
           <label className={`${ROW} border-y border-gray-200`}><input type="checkbox" name="summary" defaultChecked={on.has("email:summary")} className={BOX} />
             <span><span className="block font-medium">Weekly performance summary</span><span className="hint">Every Monday morning, for each Premium listing you own: views, clicks, enquiries and change on the week before.</span></span></label>
           <button className="btn-primary h-10 px-6">Save</button>

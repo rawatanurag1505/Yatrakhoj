@@ -106,14 +106,16 @@ export async function registerWithPassword(input: { name: string; mobile: string
   if (problem) return { ok: false, error: problem } as const;
   if (await db.user.findFirst({ where: { OR: [{ mobile }, { email }] }, select: { id: true } }))
     return { ok: false, error: "That mobile number or email already has an account. Log in instead." } as const;
-  const user = await db.user.create({ data: { mobile, name, email, emailVerifiedAt: new Date(), passwordHash: hashPassword(password) } });
+  const user = await db.user.create({ data: { mobile, name, email, passwordHash: hashPassword(password) } }); // confirmed only by the emailed link
   return { ok: true, user } as const;
 }
 
 const NOBODY = hashPassword("nobody"); // checked when no account matches, so timing doesn't tell
 export async function emailLogin(email: string, password: string) {
   if (badEmail(email) || !password || password.length > 200) return null;
-  const list = await db.user.findMany({ where: { email: email.trim().toLowerCase(), emailVerifiedAt: { not: null }, passwordHash: { not: null }, blocked: false }, take: 5 });
+  // with codes off the password is the only way in, so an unconfirmed address still logs in (it just can't reset the password)
+  const list = await db.user.findMany({ where: { email: email.trim().toLowerCase(), ...(otpOn() && { emailVerifiedAt: { not: null } }), passwordHash: { not: null }, blocked: false },
+    orderBy: { emailVerifiedAt: { sort: "desc", nulls: "last" } }, take: 5 });
   if (!list.length) checkPassword(password, NOBODY);
   return list.find((u) => checkPassword(password, u.passwordHash)) ?? null;
 }
