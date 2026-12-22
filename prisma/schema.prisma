@@ -417,6 +417,15 @@ model Invoice {
 // Section 14 events. Enquiries, reviews and payments are already rows of their own, so they are counted from those
 // tables, not duplicated here. `dedupe` enforces the counting rules: one view per session per business per IST day,
 // one click per 30 s per session. ponytail: dashboards count raw rows; add hourly/daily rollups when this grows past ~1M rows.
+// Anonymous daily totals of banner choices for Admin > Analytics. No visitor, IP or time: a decliner stays unrecorded.
+model ConsentCount {
+  day    String // IST yyyy-mm-dd
+  choice String // accepted|declined|withdrawn
+  count  Int
+
+  @@id([day, choice])
+}
+
 model Event {
   id            Int      @id @default(autoincrement())
   type          String   // search_performed|search_impression|profile_view|destination_view|call_click|whatsapp_click|directions_click

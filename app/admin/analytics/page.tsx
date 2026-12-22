@@ -72,6 +72,13 @@ export default async function AdminAnalytics({ searchParams }: { searchParams: P
     }),
   ]);
 
+  const [consentRows, consentStart] = await Promise.all([
+    db.consentCount.groupBy({ by: ["choice"], where: { day: { gte: r.from, lte: r.to } }, _sum: { count: true } }),
+    db.consentCount.findFirst({ orderBy: { day: "asc" }, select: { day: true } }),
+  ]);
+  const consent = (c: string) => consentRows.find((x) => x.choice === c)?._sum.count ?? 0;
+  const accepted = consent("accepted"), declined = consent("declined");
+
   const enquiriesByBiz = new Map<number, number>();
   for (const row of enquiryRows) enquiriesByBiz.set(row.businessId, row._count._all);
   const totalEnquiries = enquiryRows.reduce((s, row) => s + row._count._all, 0);
@@ -265,6 +272,20 @@ export default async function AdminAnalytics({ searchParams }: { searchParams: P
           </div>
         </Section>
       </div>
+
+      <Section title="Cookie consent" sub="Banner choices in this period, site-wide: the destination and category filters don't apply.">
+        <div className="py-4">
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            {([["Accepted", fmt(accepted)], ["Declined", fmt(declined)], ["Accept rate", pct(accepted, accepted + declined)], ["Withdrawn", fmt(consent("withdrawn"))]] as const).map(([label, value]) => (
+              <div key={label}><dt className="text-gray-500">{label}</dt><dd className={`${num} mt-0.5 text-lg text-pine-900`}>{value}</dd></div>
+            ))}
+          </dl>
+          <p className="mt-2 text-xs text-gray-500">
+            These count choices, not people: someone who resets and chooses again is counted again, your team included. Visitors who ignore the banner aren&apos;t counted.
+            Withdrawn means an accepted choice was later reset from the footer. {consentStart ? `Counting began on ${consentStart.day}.` : "Nothing has been counted yet."}
+          </p>
+        </div>
+      </Section>
 
       <Section title="Reviews and availability" sub="Review activity in the selected period and current owner-reported availability for the filtered listings.">
         <div className="grid gap-6 py-4 lg:grid-cols-2">

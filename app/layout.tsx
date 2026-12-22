@@ -41,7 +41,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </>}
         <Track />
         {children}
-        {!asked && <ConsentBanner text={tr(lang, "We use cookies to count visits and searches so we can improve YatraKhoj and show businesses how travellers find them. Nothing is recorded unless you accept.")} accept={tr(lang, "Accept")} decline={tr(lang, "Decline")} />}
+        {!asked && <ConsentBanner text={tr(lang, "We use cookies to count visits and searches so we can improve YatraKhoj and show businesses how travellers find them. Nothing about you is recorded unless you accept.")} accept={tr(lang, "Accept")} decline={tr(lang, "Decline")} />}
       </body>
     </html>
   );

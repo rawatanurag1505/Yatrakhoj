@@ -64,7 +64,7 @@ YatraKhoj is a travel discovery directory for local stays, taxis, treks, guides 
 
 ## Cookies and analytics choices
 
-We use essential cookies and local storage for sign-in sessions, language preference, consent choices and security. Analytics is optional: if you decline, we do not record usage events for you. You can change your choice at any time with the "Analytics choice" link in the footer. If a Google Analytics measurement ID is configured, it is loaded only after you accept analytics.
+We use essential cookies and local storage for sign-in sessions, language preference, consent choices and security. Analytics is optional: if you decline, we do not record usage events for you. We keep daily totals of how often analytics is accepted, declined or withdrawn; these totals hold nothing that identifies you. You can change your choice at any time with the "Analytics choice" link in the footer. If a Google Analytics measurement ID is configured, it is loaded only after you accept analytics.
 
 ## Retention and security
 
