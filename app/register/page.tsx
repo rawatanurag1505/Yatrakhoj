@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { planLimits } from "@/lib/limits";
 import { addPhotos } from "@/lib/media";
 import { currentUser } from "@/lib/session";
+import { tellAdmins } from "@/lib/settings";
 export const dynamic = "force-dynamic";
 async function create(fd: FormData) {
   "use server";
@@ -18,6 +19,7 @@ async function create(fd: FormData) {
   // the listing is kept even if a photo is refused; the owner adds it again from the dashboard
   const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
   const added = files.length ? await addPhotos(user, id, files) : null;
+  await tellAdmins("listing", `New listing waiting for approval: ${data.name}`, "/admin/approvals");
   redirect(`/dashboard?submitted=1${added && !added.ok ? `&msg=${encodeURIComponent(added.message)}` : ""}`);
 }
 export default async function Register({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {

@@ -1,6 +1,7 @@
 import Link from "@/components/L";
 import { ArrowUpRight, Briefcase, Buildings, ChatCircleText, Clock, Envelope, MapPin, Suitcase } from "@phosphor-icons/react/dist/ssr";
 import Ridges from "@/components/Ridges";
+import SiteContact from "@/components/SiteContact";
 import { alternates } from "@/lib/langurl";
 import { getLang } from "@/lib/lang";
 import { faqList, pairList, publicPage, txt } from "@/lib/pages";
@@ -90,6 +91,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
               <div key={h} className="flex gap-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-green-50 text-green-600"><Icon size={20} /></span>
                 <div className="space-y-0.5 text-sm"><h4 className="font-bold text-pine-800">{h}</h4>{mail ? <a href={`mailto:${mail}`} className="block font-bold text-green-600 hover:underline">{mail}</a> : null}<p className="whitespace-pre-line text-gray-600">{p}</p></div></div>
             ))}
+            <SiteContact className="text-gray-700" />
             <div className="relative aspect-[16/9] overflow-hidden rounded-2xl"><Ridges seed="contact-map" className="size-full" />
               {(txt(c, "mapTitle") || txt(c, "mapText")) && <p className="absolute inset-x-3 bottom-3 rounded-xl bg-white/95 px-4 py-2.5 text-sm">{txt(c, "mapTitle") && <b className="block text-pine-800">{txt(c, "mapTitle")}</b>}{txt(c, "mapText") && <span className="text-xs text-gray-500">{txt(c, "mapText")}</span>}</p>}</div>
           </aside>

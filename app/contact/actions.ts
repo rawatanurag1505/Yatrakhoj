@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { tellAdmins } from "@/lib/settings";
 import { REASONS } from "./reasons";
 
 const Form = z.object({
@@ -23,5 +24,6 @@ export async function sendMessage(fd: FormData) {
   const recent = await db.contactMessage.count({ where: { email: p.data.email, createdAt: { gt: new Date(Date.now() - 864e5) } } });
   if (recent >= 5) redirect(`${base}?error=limit#contact`);
   await db.contactMessage.create({ data: p.data });
+  await tellAdmins("message", `New contact message from ${p.data.name}: ${p.data.subject}`, "/admin/messages");
   redirect(`${base}?sent=1#contact`);
 }

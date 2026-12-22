@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { db } from "./db";
 import { notifyUsers } from "./inbox";
+import { tellAdmins } from "./settings";
 import { notify } from "./notifications";
 
 export const TOPICS = ["Listing or approval", "Photos or details", "Plan or payment", "Enquiries and leads", "Reviews", "Account or login", "Something else"] as const;
@@ -18,8 +19,6 @@ const dayAgo = () => new Date(Date.now() - 864e5);
 export const myListings = (userId: number) => db.business.findMany({ where: { OR: [{ ownerId: userId }, { staff: { some: { userId } } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } });
 export const myRequests = (userId: number) => db.contactMessage.findMany({ where: { userId }, include: { replies: { orderBy: { id: "asc" } } }, orderBy: { id: "desc" }, take: 50 });
 
-// ponytail: full admins only; add custom roles that hold "messages" if someone else starts answering
-const tellAdmins = async (text: string) => notifyUsers((await db.user.findMany({ where: { isAdmin: true, blocked: false }, select: { id: true } })).map((a) => a.id), text, "/admin/messages");
 
 type Who = { id: number; name: string | null; email: string | null; mobile: string };
 
@@ -31,7 +30,7 @@ export async function openRequest(user: Who, input: unknown): Promise<{ id: numb
   const m = await db.contactMessage.create({
     data: { userId: user.id, businessId: listing?.id ?? null, name: user.name || listing?.name || user.mobile, email: user.email ?? "", phone: user.mobile, reason: p.data.topic, subject: p.data.subject, message: p.data.message },
   });
-  await tellAdmins(`New support request from ${m.name}: ${m.subject}`);
+  await tellAdmins("support", `New support request from ${m.name}: ${m.subject}`, "/admin/messages");
   return { id: m.id };
 }
 
@@ -43,7 +42,7 @@ export async function ownerReply(userId: number, id: number, text: unknown): Pro
   if (!m) return "That request was not found.";
   if ((await db.contactReply.count({ where: { messageId: id, fromAdmin: false, createdAt: { gt: dayAgo() } } })) >= REPLY_LIMIT) return "That is a lot of replies for one day. Please wait for an answer.";
   await db.$transaction([db.contactReply.create({ data: { messageId: id, fromAdmin: false, body: p.data } }), db.contactMessage.update({ where: { id }, data: { handled: false } })]);
-  await tellAdmins(`${m.name} replied on: ${m.subject}`);
+  await tellAdmins("support", `${m.name} replied on: ${m.subject}`, "/admin/messages");
   return null;
 }
 

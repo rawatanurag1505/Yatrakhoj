@@ -8,6 +8,7 @@ import { cleanMobile, duplicate, importRows, istInput, mine, MOVABLE, nextExecut
 import { db } from "@/lib/db";
 import { createPayment, rupees } from "@/lib/payments";
 import { processPhoto } from "@/lib/photos";
+import { tellAdmins } from "@/lib/settings";
 
 const back = (path: string, msg: string): never => redirect(`${path}${path.includes("?") ? "&" : "?"}msg=${encodeURIComponent(msg)}`);
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -121,6 +122,7 @@ export async function convert(fd: FormData) {
     createdById: p!.assignedToId ?? u.id, claimToken: randomBytes(24).toString("base64url"),
   } });
   await db.prospect.update({ where: { id }, data: { businessId: b.id } });
+  if (!existing) await tellAdmins("listing", `New listing from sales waiting for approval: ${b.name}`, "/admin/approvals");
   await log(id, u.id, "convert", existing ? `Linked to existing listing ${b.name}` : "Listing created, waiting for approval");
   await audit(u.id, existing ? "prospect.link" : "business.assisted", `business:${b.id}`, `prospect:${id}`);
   back(`/sales/p/${id}`, existing ? "That number was already listed, so the prospect is now linked to it." : "Listing created. It goes live after approval; send the owner the claim link below.");

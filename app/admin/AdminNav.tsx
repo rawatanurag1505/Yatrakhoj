@@ -1,16 +1,16 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartBar, ChartLineUp, CreditCard, FileText, FolderSimple, Gauge, Image as Templates, Key, ListChecks, MapPin, Megaphone, Newspaper, PaperPlaneTilt, SealCheck, SlidersHorizontal, SquaresFour, Storefront, Tag, UsersThree, UserPlus, Star, ClockCounterClockwise, EnvelopeSimple, ArrowsLeftRight, type Icon } from "@phosphor-icons/react";
+import { GearSix, ChartBar, ChartLineUp, CreditCard, FileText, FolderSimple, Gauge, Image as Templates, Key, ListChecks, MapPin, Megaphone, Newspaper, PaperPlaneTilt, SealCheck, SlidersHorizontal, SquaresFour, Storefront, Tag, UsersThree, UserPlus, Star, ClockCounterClockwise, EnvelopeSimple, ArrowsLeftRight, type Icon } from "@phosphor-icons/react";
 
-const ICONS: Record<string, Icon> = { Dashboard: SquaresFour, Approvals: ListChecks, Businesses: Storefront, Destinations: MapPin, Categories: FolderSimple, Verification: SealCheck, Payments: CreditCard, Coupons: Tag, Referrals: UserPlus, Placements: Star, Templates, Broadcast: PaperPlaneTilt, Posts: Newspaper, Pages: FileText, Alerts: Megaphone, Benchmarks: ChartLineUp, Ranking: SlidersHorizontal, Analytics: ChartBar, Messages: EnvelopeSimple, Redirects: ArrowsLeftRight, Users: UsersThree, Roles: Key, "Audit log": ClockCounterClockwise };
+const ICONS: Record<string, Icon> = { Settings: GearSix, Dashboard: SquaresFour, Approvals: ListChecks, Businesses: Storefront, Destinations: MapPin, Categories: FolderSimple, Verification: SealCheck, Payments: CreditCard, Coupons: Tag, Referrals: UserPlus, Placements: Star, Templates, Broadcast: PaperPlaneTilt, Posts: Newspaper, Pages: FileText, Alerts: Megaphone, Benchmarks: ChartLineUp, Ranking: SlidersHorizontal, Analytics: ChartBar, Messages: EnvelopeSimple, Redirects: ArrowsLeftRight, Users: UsersThree, Roles: Key, "Audit log": ClockCounterClockwise };
 
 const GROUPS: [string, [string, string, string][]][] = [
   ["Overview", [["Dashboard", "/admin", "dashboard"]]],
   ["Directory", [["Approvals", "/admin/approvals", "approvals"], ["Businesses", "/admin/businesses", "businesses"], ["Destinations", "/admin/destinations", "destinations"], ["Categories", "/admin/categories", "categories"], ["Verification", "/verify", "super"]]],
   ["Commercial", [["Payments", "/admin/payments", "payments"], ["Coupons", "/admin/coupons", "coupons"], ["Referrals", "/admin/referrals", "referrals"], ["Placements", "/admin/placements", "placements"]]],
   ["Growth", [["Templates", "/admin/templates", "templates"], ["Broadcast", "/admin/broadcast", "broadcast"], ["Posts", "/admin/posts", "posts"], ["Pages", "/admin/pages", "pages"], ["Alerts", "/admin/alerts", "alerts"], ["Benchmarks", "/admin/benchmarks", "benchmarks"], ["Ranking", "/admin/ranking", "ranking"], ["Analytics", "/admin/analytics", "analytics"], ["Messages", "/admin/messages", "messages"], ["Redirects", "/admin/redirects", "seo"]]],
-  ["Platform", [["Users", "/admin/users", "super"], ["Roles", "/admin/roles", "super"], ["Audit log", "/admin/audit", "super"]]],
+  ["Platform", [["Users", "/admin/users", "super"], ["Roles", "/admin/roles", "super"], ["Audit log", "/admin/audit", "super"], ["Settings", "/admin/settings", "super"]]],
 ];
 
 // A quiet rail: grouped on a wide screen, one scrolling row on a phone. `waiting` counts listings awaiting approval.

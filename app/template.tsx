@@ -8,6 +8,7 @@ import { unreadCount } from "@/lib/inbox";
 import { photoUrl } from "@/lib/photos";
 import { currentUser } from "@/lib/session";
 import Logo from "@/components/Logo";
+import SiteContact from "@/components/SiteContact";
 import NavLink from "@/components/NavLink";
 import { localize } from "@/lib/langurl";
 import HeaderSearch from "@/components/HeaderSearch";
@@ -105,6 +106,7 @@ async function Footer({ lang }: { lang: Lang }) {
           <Logo className="w-fit rounded-xl bg-white px-2 py-1" />
           <p className="max-w-xs text-sm leading-relaxed text-pine-200">{T("Local stays, taxis, treks and guides on the Garhwal yatra circuit. You talk to the people who run them, on WhatsApp, with no middleman.")}</p>
           <p className="text-sm text-pine-300" lang="hi">हर यात्रा की सही खोज</p>
+          <SiteContact className="pt-2 text-pine-200" />
         </div>
         <div>
           <p className={h}>{T("Destinations")}</p>

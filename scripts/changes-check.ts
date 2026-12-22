@@ -7,6 +7,7 @@ import { approveChange, basicsFromForm, dismissChange, parseFields, proposeChang
   const dest = await db.destination.findFirstOrThrow(), [stay, other] = [await db.category.findFirstOrThrow({ where: { groupName: "Stay" } }), await db.category.findFirstOrThrow({ where: { groupName: "Transport" } })];
   const mk = (status: string) => db.business.create({ data: { slug: `chg-${status}-${Date.now().toString(36)}`, name: "Chg Test", description: "d", ownerName: "o", whatsapp: "919876543210", phone: "+919876543210", address: "a", destinationId: dest.id, categoryId: stay.id, status, attrs: '{"x":1}' } });
   const pending = await mk("pending"), live = await mk("approved"), ids = [pending.id, live.id];
+  const admin = await db.user.create({ data: { mobile: "9100000096", name: "zzchg admin", isAdmin: true } }), alerts = () => db.inboxItem.count({ where: { userId: admin.id } });
   try {
     // not live yet: applied straight away
     assert.equal(await proposeChange(pending, { name: "New" }), "applied");
@@ -15,7 +16,9 @@ import { approveChange, basicsFromForm, dismissChange, parseFields, proposeChang
     // live: queued, public data unchanged, merges, and putting a value back cancels it
     assert.equal(await proposeChange(live, { name: "Renamed", phone: "+911111111111" }), "queued");
     assert.equal((await db.business.findUniqueOrThrow({ where: { id: live.id } })).name, "Chg Test");
+    assert.equal(await alerts(), 1, "a new request alerts admins; an edit applied at once does not");
     assert.equal(await proposeChange(live, { lat: 30.1, lng: 79.1 }), "queued");
+    assert.equal(await alerts(), 1, "further edits to a waiting request don't alert again");
     let row = await db.businessChange.findUniqueOrThrow({ where: { businessId: live.id } });
     assert.deepEqual(parseFields(row.fields), { name: "Renamed", phone: "+911111111111", lat: 30.1, lng: 79.1 });
     await proposeChange(live, { phone: live.phone });
@@ -60,6 +63,8 @@ import { approveChange, basicsFromForm, dismissChange, parseFields, proposeChang
     await db.category.update({ where: { id: stay.id }, data: { active: true } });
     await db.businessChange.deleteMany({ where: { businessId: { in: ids } } });
     await db.business.deleteMany({ where: { id: { in: ids } } });
+    await db.inboxItem.deleteMany({ where: { text: { startsWith: "Changes waiting for approval: Chg Test" } } });
+    await db.user.delete({ where: { id: admin.id } });
   }
   console.log("changes-check ok");
 })();

@@ -3,6 +3,7 @@ import type { Business } from "@prisma/client";
 import { db } from "./db";
 import { kmBetween } from "./attributes";
 import { notifyOwner } from "./inbox";
+import { tellAdmins } from "./settings";
 
 export const FIELDS = ["name", "categoryId", "phone", "whatsapp", "address", "lat", "lng"] as const;
 export type Field = (typeof FIELDS)[number];
@@ -38,6 +39,8 @@ export async function proposeChange(b: Live, patch: Patch, byAdmin = false): Pro
   }
   const data = { fields: JSON.stringify(open), status: "pending", reason: null };
   await db.businessChange.upsert({ where: { businessId: b.id }, create: { businessId: b.id, ...data }, update: data });
+  // only for a new request: further edits to one already waiting don't alert again
+  if (row?.status !== "pending") await tellAdmins("listing", `Changes waiting for approval: ${(await db.business.findUniqueOrThrow({ where: { id: b.id }, select: { name: true } })).name}`, "/admin/approvals");
   return "queued";
 }
 

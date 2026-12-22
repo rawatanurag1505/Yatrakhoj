@@ -23,6 +23,7 @@ import Details from "./Details";
 import Units from "./Units";
 import Verification from "./Verification";
 import Staff from "./Staff";
+import { tellAdmins } from "@/lib/settings";
 export const dynamic = "force-dynamic";
 async function setStatus(fd: FormData) {
   "use server";
@@ -44,7 +45,8 @@ async function saveNote(fd: FormData) {
 async function resubmit(fd: FormData) {
   "use server";
   const bid = Number(fd.get("bid"));
-  if (await owned(bid)) await db.business.updateMany({ where: { id: bid, status: { in: ["changes", "rejected"] } }, data: { status: "pending", reviewNote: null, submittedAt: new Date(), reviewStartedAt: null } });
+  if ((await owned(bid)) && (await db.business.updateMany({ where: { id: bid, status: { in: ["changes", "rejected"] } }, data: { status: "pending", reviewNote: null, submittedAt: new Date(), reviewStartedAt: null } })).count)
+    await tellAdmins("listing", `A listing was sent back for approval: ${(await db.business.findUniqueOrThrow({ where: { id: bid }, select: { name: true } })).name}`, "/admin/approvals");
   redirect(`/dashboard/${bid}?msg=${encodeURIComponent("Sent back to our team.")}`);
 }
 
