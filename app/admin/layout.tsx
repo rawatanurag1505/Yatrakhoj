@@ -6,6 +6,8 @@ import AdminNav from "./AdminNav";
 export const metadata = { title: "Admin", robots: { index: false, follow: false } };
 
 // Admin frame: the site header carries the account and notifications; approvals waiting are counted on the sidebar item.
+// Don't add loading.tsx here, under /dashboard or under /sales: with one, a form's redirect often never appeared in the
+// production build (Next 15.5.27; the save worked, the page didn't change). Retest that before bringing one back.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const u = await requireAdmin("any"), areas = areasOf(u);
   const waiting = areas === "all" || areas.includes("approvals") ? await db.business.count({ where: { status: "pending" } }) : 0;
