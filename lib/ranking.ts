@@ -256,7 +256,7 @@ export function newListingBoost(b: { approvedAt?: Date | null; createdAt?: Date 
   return max * (1 - Math.max(0, age) / days);
 }
 
-export type ScoreOpts = { cfg?: RankingConfig; now?: Date; engagement?: Engagement; applyNewListingBoost?: boolean };
+export type ScoreOpts = { cfg?: RankingConfig; now?: Date; engagement?: Engagement; availability?: number; applyNewListingBoost?: boolean };
 
 export function scoreListing(b: Rankable, ctx: RankContext = {}, opts: ScoreOpts = {}): Score {
   const cfg = opts.cfg ?? DEFAULT_CONFIG, now = opts.now ?? new Date();
@@ -266,7 +266,7 @@ export function scoreListing(b: Rankable, ctx: RankContext = {}, opts: ScoreOpts
     quality: qualityScore(b, cfg, now),
     reviews: reviewScore(b, cfg),
     engagement: engagementScore(opts.engagement, cfg),
-    availability: availabilityScore(b, now),
+    availability: opts.availability ?? availabilityScore(b, now), // a score passed in is for the traveller's own dates
   };
   const sum = FACTORS.reduce((s, k) => s + Math.max(0, cfg.weights[k] || 0), 0);
   const weights = sum > 0 ? cfg.weights : DEFAULT_CONFIG.weights, totalW = sum > 0 ? sum : 100;
@@ -314,6 +314,7 @@ export type RankOpts = {
   cfg?: RankingConfig;
   now?: Date;
   engagement?: Map<number, Engagement>;
+  availability?: Map<number, number>;
   applyNewListingBoost?: boolean;
 };
 
@@ -321,7 +322,7 @@ export function scoreAll<T extends Rankable>(items: T[], ctx: RankContext = {}, 
   const cfg = opts.cfg ?? DEFAULT_CONFIG, now = opts.now ?? new Date();
   return items.map((item) => ({
     item,
-    score: scoreListing(item, ctx, { cfg, now, engagement: opts.engagement?.get(item.id), applyNewListingBoost: opts.applyNewListingBoost }),
+    score: scoreListing(item, ctx, { cfg, now, engagement: opts.engagement?.get(item.id), availability: opts.availability?.get(item.id), applyNewListingBoost: opts.applyNewListingBoost }),
   }));
 }
 

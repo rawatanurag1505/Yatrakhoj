@@ -20,7 +20,7 @@ const HINTS: Record<Factor, string> = {
   quality: "Profile completeness (80%) and freshness of traveller-facing details (20%).",
   reviews: "Bayesian confidence-adjusted rating, normalised to 0–100.",
   engagement: "Unique saves and WhatsApp/call clicks from distinct visitors in the rolling window.",
-  availability: "Closed = 0, open now = 100, hours unknown = 70, closed now = 40.",
+  availability: "Closed = 0, open now = 100, hours unknown = 70, closed now = 40. With travel dates: closed then = 0, partly = 40, hours unknown = 70, open = 100.",
 };
 
 const n = (f: FormData, k: string) => Number(f.get(k));

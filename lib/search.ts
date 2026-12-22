@@ -2,7 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { facilityList, kmBetween, parseAttrs } from "./attributes";
 import { engagementFor, queryWords, rankingConfig, scoreAll, sortRanked, type RankContext, type Rankable } from "./ranking";
-import { closure } from "./closure";
+import { closure, TRIP_SCORE, tripStatus, type TripStatus } from "./closure";
+import { isDay, nights, todayIst } from "./bookings";
 import { isOpenNow, parseHours } from "./hours";
 import { soundsLike } from "./translit";
 
@@ -10,8 +11,8 @@ import { soundsLike } from "./translit";
 export const SORTS = { relevance: "Recommended", rating: "Top rated", price_asc: "Lowest price", price_desc: "Highest price", newest: "Newest", distance: "Nearest" } as const;
 export type Sort = keyof typeof SORTS;
 export const FACILITIES = facilityList();
-type Raw = { q?: string; sort?: string; cat?: string; dest?: string; rating?: string; max?: string; verified?: string; am?: string | string[]; open?: string; near?: string; radius?: string; bbox?: string };
-export type Filters = { q: string; sort: Sort; cat: string; dest: string; rating: number; max: number; verified: boolean; am: string[]; open: boolean; near: string; radius: number; bbox: string };
+type Raw = { q?: string; sort?: string; cat?: string; dest?: string; rating?: string; max?: string; verified?: string; am?: string | string[]; open?: string; near?: string; radius?: string; bbox?: string; from?: string; to?: string };
+export type Filters = { q: string; sort: Sort; cat: string; dest: string; rating: number; max: number; verified: boolean; am: string[]; open: boolean; near: string; radius: number; bbox: string; from: string; to: string };
 
 // "30.48,79.08": coordinates, rounded to about a kilometre so a shared link doesn't give away where someone stands
 const nums = (s: string | undefined, n: number) => !!s && s.split(",").length === n && s.split(",").every((x) => x.trim() !== "" && Number.isFinite(Number(x)));
@@ -19,7 +20,11 @@ const pair = (s: string | undefined, la: number, ln: number) => { if (!nums(s, 2
 const inBox = (s: string) => { const [a, b, c, d] = s.split(",").map(Number); return Math.abs(a) <= 90 && Math.abs(c) <= 90 && Math.abs(b) <= 180 && Math.abs(d) <= 180 && a < c && b < d; };
 export function parseFilters(r: Raw, facilities = FACILITIES): Filters {
   const n = (s?: string) => { const v = Number(s); return Number.isFinite(v) && v > 0 ? v : 0; };
+  // travel dates: a past or impossible arrival, or a trip over a year, drops both; leaving on or before arrival means one day
+  let from = isDay(r.from ?? "") && r.from! >= todayIst() ? r.from! : "", to = from && isDay(r.to ?? "") && r.to! > from ? r.to! : "";
+  if (to && nights(from, to).length > 365) from = to = "";
   return {
+    from, to,
     q: (r.q ?? "").trim().slice(0, 100), sort: r.sort && r.sort in SORTS ? (r.sort as Sort) : "relevance",
     cat: (r.cat ?? "").slice(0, 60), dest: (r.dest ?? "").slice(0, 60), rating: [3, 4].includes(n(r.rating)) ? n(r.rating) : 0, max: Math.min(n(r.max), 10_000_000),
     verified: r.verified === "1", am: [r.am ?? []].flat().filter((a) => facilities.includes(a)),
@@ -59,7 +64,7 @@ export function matchesFilters(b: { priceFrom: number | null; attrs?: string | n
 // Nearest without a location or destination falls back to Recommended (RANK-09), including the new-listing boost.
 export const effectiveSort = (f: Pick<Filters, "sort" | "near" | "dest">): Sort => (f.sort === "distance" && !(f.near || f.dest) ? "relevance" : f.sort);
 
-export async function searchBusinesses<I extends Prisma.BusinessInclude>(f: Filters, include: I, opts: { exclude?: number[]; onMatched?: (ids: number[]) => void } = {}) {
+export async function searchBusinesses<I extends Prisma.BusinessInclude>(f: Filters, include: I, opts: { exclude?: number[]; onMatched?: (ids: number[]) => void; onTrip?: (status: Map<number, TripStatus>) => void } = {}) {
   const words = queryWords(f.q), excluded = new Set(opts.exclude ?? []);
   // ranking needs the extra relations below; they are always fetched internally and remain invisible to cardInclude callers
   const inc = { ...include, destination: true, locality: { select: { name: true, nameHi: true } }, alsoIn: { select: { id: true, slug: true } }, _count: { select: { photos: true } } };
@@ -106,8 +111,22 @@ export async function searchBusinesses<I extends Prisma.BusinessInclude>(f: Filt
   const now = new Date();
   const engagement = await engagementFor(out.map((b) => b.id), cfg, now);
   const sort = effectiveSort(f);
-  const ranked = scoreAll(out as unknown as Row[], ctx, { cfg, now, engagement, applyNewListingBoost: sort === "relevance" });
+  const trip = f.from ? await tripFor(matched.map((b) => b.id), f.from, f.to) : null;
+  if (trip) opts.onTrip?.(trip);
+  const availability = trip ? new Map([...trip].map(([id, s]) => [id, TRIP_SCORE[s]])) : undefined;
+  const ranked = scoreAll(out as unknown as Row[], ctx, { cfg, now, engagement, availability, applyNewListingBoost: sort === "relevance" });
   return sortRanked(ranked, sort, { cfg, km }).map((r) => r.item);
+}
+
+// One query for every match. A stay's departure day isn't a night there; for everything else it's still a day of the trip.
+async function tripFor(ids: number[], from: string, to: string) {
+  const last = to || from, nextDay = new Date(Date.parse(`${last}T00:00:00Z`) + 86400_000).toISOString().slice(0, 10);
+  const stayDays = to ? nights(from, to) : [from], allDays = nights(from, nextDay);
+  const rows = await db.business.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, closedMonths: true, tempClosed: true, hours: true, category: { select: { groupName: true } }, units: { select: { days: { where: { quantity: 0, day: { gte: from, lte: last } }, select: { day: true } } } } },
+  });
+  return new Map(rows.map((b) => [b.id, tripStatus(b, b.category.groupName === "Stay" ? stayDays : allDays)]));
 }
 
 // SRCH-14: edit distance, for "did you mean"

@@ -9,7 +9,7 @@ import { stockPhoto } from "@/lib/stock";
 import SaveHeart from "./SaveHeart";
 
 // the list-view twin of BusinessCard: same facts and actions, one per row, so names and prices line up for comparing
-export default async function BusinessRow({ b, i = 0, slot, note }: { b: B; i?: number; slot?: string; note?: string }) {
+export default async function BusinessRow({ b, i = 0, slot, note }: { b: B; i?: number; slot?: string; note?: React.ReactNode }) {
   const lang = await getLang(), cover = b.photos[0], stock = cover ? null : stockPhoto(b.category.slug, b.id), href = `/business/${b.slug}`;
   const track = slot ? { "data-track": "placement_click", "data-bid": b.id, "data-slot": slot } : {};
   return (
