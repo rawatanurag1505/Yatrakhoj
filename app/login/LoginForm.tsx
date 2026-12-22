@@ -1,9 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ArrowLeft } from "@phosphor-icons/react";
 import { loginWithEmail, sendCode, signUp, verifyCode } from "./actions";
 
-export function EmailForm({ next, codes }: { next: string; codes: boolean }) {
+export function EmailForm({ next, codes, reset }: { next: string; codes: boolean; reset: boolean }) {
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [err, setErr] = useState("");
   const [sentTo, setSentTo] = useState(""), [code, setCode] = useState("");
   const [pending, start] = useTransition();
@@ -13,7 +14,7 @@ export function EmailForm({ next, codes }: { next: string; codes: boolean }) {
         <input id="email" type="email" required maxLength={120} autoComplete="username" autoFocus value={email} onChange={(e) => { setEmail(e.target.value); setSentTo(""); setCode(""); }} className="input" /></div>
       <div className="field"><label htmlFor="pw" className="label">Password</label>
         <input id="pw" type="password" required maxLength={200} autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setSentTo(""); setCode(""); }} className="input" />
-        <p className="hint">{codes ? "Forgot it? Log in with a mobile code and set a new one under My account." : "Forgot it? Contact YatraKhoj support."}</p></div>
+        <p className="hint">{reset ? <Link href="/login/reset" className="font-semibold text-pine-700 underline">Forgot password?</Link> : codes ? "Forgot it? Log in with a mobile code and set a new one under My account." : "Forgot it? Contact YatraKhoj support."}</p></div>
       {sentTo && <div className="field"><label htmlFor="ecode" className="label">Code sent to your mobile ending {sentTo}</label>
         <input id="ecode" required pattern="[0-9]{6}" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className="input text-center font-mono text-xl tracking-[0.5em]" /></div>}
       {err && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}

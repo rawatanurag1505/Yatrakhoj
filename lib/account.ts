@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { checkPassword, hashPassword } from "./auth";
+import { checkPassword, digest, hashPassword } from "./auth";
+import { resetLink, resetOk, resetToken, sendEmail } from "./email";
 import { saveEmailPref } from "./preferences";
 // TRV-01/02, AUTH-10: a traveller's own profile, mobile change, reviews and account deletion. Every function takes the signed-in user.
 import type { User } from "@prisma/client";
@@ -115,4 +116,36 @@ export async function emailLogin(email: string, password: string) {
   const list = await db.user.findMany({ where: { email: email.trim().toLowerCase(), emailVerifiedAt: { not: null }, passwordHash: { not: null }, blocked: false }, take: 5 });
   if (!list.length) checkPassword(password, NOBODY);
   return list.find((u) => checkPassword(password, u.passwordHash)) ?? null;
+}
+
+// Password reset by email, for confirmed addresses with a password. Team accounts are left out on purpose: with codes off
+// their password is the only factor, so an inbox must not be enough to take one over (admins use scripts/set-admin.ts).
+const canReset = (u: User) => !u.blocked && !!u.email && !!u.emailVerifiedAt && !!u.passwordHash && !isStaff(u);
+
+// Mails one link per account that uses the address, or nothing. The caller must show the same answer either way.
+export async function requestReset(email: string) {
+  const address = email.trim().toLowerCase();
+  if (badEmail(address)) return;
+  const list = (await db.user.findMany({ where: { email: address, emailVerifiedAt: { not: null }, passwordHash: { not: null }, blocked: false }, take: 5 })).filter(canReset);
+  if (!list.length) return;
+  const links = list.map((u) => `Account with mobile ending ${u.mobile.slice(-4)}:\n${resetLink(resetToken(u))}`).join("\n\n");
+  await sendEmail(address, "Reset your YatraKhoj password", `Open this link to choose a new password. It works once, for one hour.\n\n${links}\n\nIf you didn't ask for this, ignore this email: your password stays as it is.`);
+}
+
+// The account a link is for, checked again now: it may have been blocked or joined the team since the link was sent.
+export async function accountForReset(token: string) {
+  const id = /^(\d{1,9})\./.exec(token)?.[1];
+  const u = id ? await db.user.findUnique({ where: { id: Number(id) } }) : null;
+  return u && canReset(u) && resetOk(u, token) ? u : null;
+}
+
+export async function resetPassword(token: string, password: string): Promise<"ok" | "short" | "expired"> {
+  if (password.length < 8 || password.length > 200) return "short";
+  const u = await accountForReset(token);
+  if (!u) return "expired";
+  const { count } = await db.user.updateMany({ where: { id: u.id, passwordHash: u.passwordHash }, data: { passwordHash: hashPassword(password) } }); // once, even if sent twice
+  if (!count) return "expired";
+  // signed out everywhere, and the failed tries that may have locked the address are forgotten
+  await db.$transaction([db.session.deleteMany({ where: { userId: u.id } }), db.hit.deleteMany({ where: { key: `pw:${digest(u.email!)}` } })]);
+  return "ok";
 }

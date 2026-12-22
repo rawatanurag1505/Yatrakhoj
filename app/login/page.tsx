@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 import Ridges from "@/components/Ridges";
 import { currentUser, safeNext } from "@/lib/session";
 import { otpOn } from "@/lib/auth";
+import { mailOn } from "@/lib/email";
 import LoginForm, { EmailForm, SignupForm } from "./LoginForm";
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; admin?: string; mode?: string; by?: string }> }) {
+export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; admin?: string; mode?: string; by?: string; reset?: string }> }) {
   const sp = await searchParams;
   const next = safeNext(sp.next);
   if (await currentUser()) redirect(next);
@@ -42,7 +43,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <Link href={to({})} aria-current={!byEmail ? "true" : undefined} className={!byEmail ? "text-pine-800 underline underline-offset-8" : "text-gray-500"}>Mobile code</Link>
             <Link href={to({ by: "email" })} aria-current={byEmail ? "true" : undefined} className={byEmail ? "text-pine-800 underline underline-offset-8" : "text-gray-500"}>Email and password</Link>
           </nav>}
-          {byEmail ? <EmailForm next={next} codes={codes} /> : signup && !codes ? <SignupForm next={next} /> : <LoginForm key={signup ? "up" : "in"} next={next} admin={!!sp.admin} signup={signup} />}
+          {sp.reset && <p role="status" className="notice border-pine-200 bg-pine-50 text-pine-900">Password changed. Log in with your new one.</p>}
+          {byEmail ? <EmailForm next={next} codes={codes} reset={!sp.admin && mailOn()} /> : signup && !codes ? <SignupForm next={next} /> : <LoginForm key={signup ? "up" : "in"} next={next} admin={!!sp.admin} signup={signup} />}
           <p className="border-t border-gray-200 pt-5 text-center text-xs text-gray-500">🔒 {codes ? "Your mobile number is your account." : "Your password is stored encrypted."} <b className="text-gray-700">Travel with peace of mind.</b></p>
         </div>
       </section>

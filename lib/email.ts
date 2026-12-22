@@ -27,3 +27,22 @@ export function confirmOk(userId: number, email: string, token: string) {
   const a = Buffer.from(sign(userId, email)), b = Buffer.from(token);
   return !!process.env.AUTH_SECRET && a.length === b.length && timingSafeEqual(a, b);
 }
+
+// Production needs a key and a sender on a verified domain. Without them nothing reaches people, so don't offer what depends on email.
+export const mailOn = () => process.env.NODE_ENV !== "production" || !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+
+// Password reset: signed, not stored. The signature covers the current password hash, so a link dies once the password changes.
+export const RESET_COOKIE = "yk_reset";
+type Resettable = { id: number; email: string | null; passwordHash: string | null };
+const resetSign = (u: Resettable, exp: number) => createHmac("sha256", process.env.AUTH_SECRET ?? "").update(`reset:${u.id}:${u.email}:${exp}:${u.passwordHash}`).digest("hex");
+export function resetToken(u: Resettable, now = Date.now()) {
+  const exp = now + 3600_000; // one hour
+  return `${u.id}.${exp}.${resetSign(u, exp)}`;
+}
+export const resetLink = (token: string) => `${SITE()}/login/reset/open?t=${token}`;
+export function resetOk(u: Resettable, token: string, now = Date.now()) {
+  const [id, exp, sig = ""] = token.split(".");
+  if (!process.env.AUTH_SECRET || Number(id) !== u.id || !(Number(exp) > now)) return false;
+  const a = Buffer.from(resetSign(u, Number(exp))), b = Buffer.from(sig);
+  return a.length === b.length && timingSafeEqual(a, b);
+}

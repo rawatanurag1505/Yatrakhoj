@@ -1,6 +1,9 @@
 "use server";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { emailLogin, isAdminAccount, isStaff, loginProblem, registerWithPassword, setEmailLogin } from "@/lib/account";
+import { after } from "next/server";
+import { emailLogin, isAdminAccount, isStaff, loginProblem, registerWithPassword, requestReset, resetPassword, setEmailLogin } from "@/lib/account";
+import { mailOn, RESET_COOKIE } from "@/lib/email";
 import { db } from "@/lib/db";
 import { checkOtp, checkPassword, digest, otpOn, requestOtp, verifyOtp } from "@/lib/auth";
 import { clientIp, limit } from "@/lib/limit";
@@ -67,6 +70,29 @@ export async function signUp(input: Signup & { mobile: string }, next: string) {
   if (!r.ok) return { error: r.error };
   await createSession(r.user.id);
   redirect(safeNext(next));
+}
+
+const dropResetCookie = async () => (await cookies()).set(RESET_COOKIE, "", { path: "/login/reset", maxAge: 0 });
+
+export async function forgotPassword(fd: FormData) {
+  const email = String(fd.get("email") ?? "").trim().toLowerCase();
+  if (!mailOn()) redirect("/login/reset");
+  const ip = await clientIp();
+  if ((ip && !(await limit(`reset-ip:${digest(ip)}`, 10, 3600_000))) || !(await limit(`reset:${digest(email)}`, 3, 3600_000))) redirect("/login/reset?err=limit");
+  await dropResetCookie(); // an old, dead link must not sit over the answer
+  // sent after the response, so how long it takes doesn't say whether the address has an account
+  after(() => requestReset(email).catch((e) => console.error("reset email failed", e)));
+  redirect("/login/reset?sent=1");
+}
+
+export async function choosePassword(fd: FormData) {
+  const password = String(fd.get("password") ?? "");
+  if (password !== String(fd.get("again") ?? "")) redirect("/login/reset?err=match");
+  const r = await resetPassword((await cookies()).get(RESET_COOKIE)?.value ?? "", password);
+  if (r === "short") redirect("/login/reset?err=short");
+  if (r === "expired") redirect("/login/reset");
+  await dropResetCookie();
+  redirect("/login?by=email&reset=1"); // not signed in here: team-style second steps stay on the normal log in
 }
 
 export async function logout(fd: FormData) {
