@@ -18,7 +18,7 @@ export default async function MyBusinesses({ searchParams }: { searchParams: Pro
     <p role="status" className="notice border-pine-200 bg-pine-50 text-pine-900">Submitted. Your listing goes live once our team approves it, usually within a day.</p>
     {sp.msg && <p role="alert" className="notice">A photo was not added. {sp.msg} Open your listing and add it under Photos.</p>}
   </>;
-  const help = <p className="text-sm text-gray-600">New here? <Link href="/help" className="font-semibold text-pine-700 underline">Read the short guides</Link> (English and हिन्दी).</p>;
+  const help = <p className="text-sm text-gray-600">New here? <Link href="/help" className="font-semibold text-pine-700 underline">Read the short guides</Link> (English and हिन्दी). Stuck? <Link href="/dashboard/support" className="font-semibold text-pine-700 underline">Ask support</Link>.</p>;
   return (
     <main className="shell space-y-8 py-8 lg:py-10">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-gray-200 pb-5">

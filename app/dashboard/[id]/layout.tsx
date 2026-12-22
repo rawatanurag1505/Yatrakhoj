@@ -22,6 +22,7 @@ export default async function DashLayout({ children, params }: { children: React
     ...(can.has("photos") ? [{ label: "Photos & videos", href: `${base}?s=media` }] : []),
     ...(can.has("staff") ? [{ label: "Business profile", href: `${base}?s=profile` }, { label: "Promote", href: `${base}/promote` }, { label: "Plan & billing", href: `${base}/billing` }] : []),
     ...(can.has("reviews") ? [{ label: "Reviews ↗", href: `/business/${b.slug}#reviews`, external: true }] : []),
+    { label: "Support", href: `/dashboard/support?biz=${b.id}` },
     { label: "Help", href: "/help", external: true },
   ];
   return (

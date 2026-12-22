@@ -822,4 +822,21 @@ model ContactMessage {
   message   String
   handled   Boolean  @default(false)
   createdAt DateTime @default(now())
+  userId     Int?           // set for a request an owner sent from the dashboard, see lib/support.ts
+  businessId Int?           // the listing it is about, if they picked one
+  replies    ContactReply[]
+
+  @@index([userId])
+}
+
+// One answer or follow-up on a support request
+model ContactReply {
+  id        Int            @id @default(autoincrement())
+  message   ContactMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  messageId Int
+  fromAdmin Boolean
+  body      String
+  createdAt DateTime       @default(now())
+
+  @@index([messageId])
 }

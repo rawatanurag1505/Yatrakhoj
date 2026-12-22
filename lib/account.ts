@@ -68,6 +68,7 @@ export async function deleteAccount(u: User) {
     db.pushSub.deleteMany({ where: { userId: u.id } }),
     db.session.deleteMany({ where: { userId: u.id } }),
     db.trip.deleteMany({ where: { userId: u.id } }),
+    db.contactMessage.deleteMany({ where: { userId: u.id } }),
     db.user.update({ where: { id: u.id }, data: { mobile: `deleted-${u.id}`, name: null, photo: null, email: null, emailVerifiedAt: null, passwordHash: null, blocked: true, referralCode: null } }),
   ]);
   if (u.photo) await deletePhotoFiles(u.photo);
