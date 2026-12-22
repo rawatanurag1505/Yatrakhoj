@@ -3,10 +3,11 @@
 import assert from "node:assert/strict";
 import { GRACE_DAYS, GST_RATE } from "../lib/payments";
 import { REFERRAL_PCT } from "../lib/referrals";
+import { GUIDES } from "../lib/help";
 import type { RichText } from "../lib/page-text";
 import {
   defaults, faqList, isPageSlug, lineList, mergeContent, PAGE_DEFS, PAGE_SLUGS, pageKey, pairList, parseStored,
-  resolvePage, safePageHref, txt, validatePageInput, type PageContent, type PageInput,
+  helpGuides, resolvePage, safePageHref, txt, validatePageInput, type PageContent, type PageInput,
 } from "../lib/pages";
 
 const structured = (slug: "home" | "about" | "contact" | "for-business", over: Partial<PageInput> = {}, content: Partial<PageContent> = {}): PageInput => ({
@@ -15,8 +16,22 @@ const structured = (slug: "home" | "about" | "contact" | "for-business", over: P
 });
 
 function main() {
+  // --- help guides: the built-in copy survives an unchanged save, in both languages -----------
+  for (const [i, lang] of (["en", "hi"] as const).entries()) {
+    const d = defaults("help", lang), saved = validatePageInput("help", { published: true, seoTitle: "", metaDescription: "", content: d.content });
+    assert.ok(saved.ok, `${lang} help defaults pass validation`);
+    const shown = helpGuides(mergeContent("help", d.content, (saved as { value: { content: PageContent } }).value.content) as PageContent);
+    assert.deepEqual(shown, GUIDES.map((g) => ({ id: g.id, title: g.title[i], steps: g.steps.map((s) => s[i]) })));
+  }
+  const help = defaults("help", "en").content as PageContent, rows = pairList(help, "guides");
+  const moved = helpGuides({ ...help, guides: [rows[1], { a: "New guide", b: "One\n\n Two " }] });
+  assert.deepEqual(moved.map((g) => g.id), ["photos", "guide-2"], "a moved built-in guide keeps its anchor");
+  assert.deepEqual(moved[1].steps, ["One", "Two"]);
+  for (const guides of [[{ a: "No steps", b: "" }], []])
+    assert.equal(validatePageInput("help", { published: true, seoTitle: "", metaDescription: "", content: { ...help, guides } }).ok, false, "half-filled or empty is refused");
+
   // --- page registry and built-in copy ------------------------------------------------------
-  assert.deepEqual([...PAGE_SLUGS], ["home", "about", "contact", "for-business", "review-guidelines", "privacy", "terms", "refund-policy", "sponsored-content-policy"]);
+  assert.deepEqual([...PAGE_SLUGS], ["home", "about", "contact", "for-business", "help", "review-guidelines", "privacy", "terms", "refund-policy", "sponsored-content-policy"]);
   assert.ok(isPageSlug("privacy") && !isPageSlug("bogus"));
   assert.equal(pageKey("privacy", "hi"), "page.privacy.hi");
   for (const slug of PAGE_SLUGS) {
@@ -29,7 +44,7 @@ function main() {
       assert.ok(!r.body.includes("<script"), `${slug} body is plain text`);
     } else {
       const c = d.content as PageContent;
-      assert.ok(Object.keys(c).length > 5, `${slug} has structured fields`);
+      assert.ok(Object.keys(c).length >= 3, `${slug} has structured fields`); // help has three: heading, intro, guides
     }
   }
 

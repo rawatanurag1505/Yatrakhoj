@@ -4,12 +4,13 @@
 // existing layouts, forms and live tables stay intact; policy pages use rich text in the blog format.
 import type { Lang } from "./i18n";
 import { tr } from "./i18n";
+import { GUIDES } from "./help";
 import { db } from "./db";
 import { GRACE_DAYS, GST_RATE } from "./payments";
 import { REFERRAL_PCT } from "./referrals";
 import { RICH_DEFAULTS, type RichPageSlug, type RichText } from "./page-text";
 
-export const PAGE_SLUGS = ["home", "about", "contact", "for-business", "review-guidelines", "privacy", "terms", "refund-policy", "sponsored-content-policy"] as const;
+export const PAGE_SLUGS = ["home", "about", "contact", "for-business", "help", "review-guidelines", "privacy", "terms", "refund-policy", "sponsored-content-policy"] as const;
 export type PageSlug = (typeof PAGE_SLUGS)[number];
 export type StructuredSlug = Exclude<PageSlug, RichPageSlug>;
 export const RICH_SLUGS: RichPageSlug[] = ["review-guidelines", "privacy", "terms", "refund-policy", "sponsored-content-policy"];
@@ -412,12 +413,38 @@ const FOR_BUSINESS_DEFAULTS = (): PageContent => ({
   ctaHref: "/register",
 });
 
-const STRUCTURED_SLUGS: StructuredSlug[] = ["home", "about", "contact", "for-business"];
-const SECTIONS: Record<StructuredSlug, FieldSection[]> = {
-  home: HOME_SECTIONS, about: ABOUT_SECTIONS, contact: CONTACT_SECTIONS, "for-business": FOR_BUSINESS_SECTIONS,
+// DASH-12: the owner guides. lib/help.ts is the built-in copy; an admin edits, adds, removes and reorders them here.
+const HELP_SECTIONS: FieldSection[] = [
+  { title: "Top of the page", fields: [
+    f("heading", "Heading", "text", 120, { required: true }),
+    f("intro", "Intro", "textarea", 300),
+  ] },
+  { title: "Guides", fields: [
+    f("guides", "Guides", "items", 100, { maxB: 3000, maxItems: 20, required: true, itemLabels: ["Guide title", "Steps"], hint: "One step per line. Keep button names in “quotes” exactly as they appear on the dashboard. English and Hindi are edited separately." }),
+  ] },
+];
+const HELP_DEFAULTS = (lang: Lang): PageContent => {
+  const i = lang === "hi" ? 1 : 0;
+  return {
+    heading: ["Guides for business owners", "व्यवसाय मालिकों के लिए गाइड"][i],
+    intro: ["Each task in a few short steps. Tap “हिन्दी” at the top to read these in Hindi.", "हर काम कुछ आसान कदमों में। ऊपर “English” दबाकर अंग्रेज़ी में पढ़ें।"][i],
+    guides: GUIDES.map((g) => ({ a: g.title[i], b: g.steps.map((s) => s[i]).join("\n") })),
+  };
 };
-const BASE: Record<StructuredSlug, () => PageContent> = {
-  home: HOME_DEFAULTS, about: ABOUT_DEFAULTS, contact: CONTACT_DEFAULTS, "for-business": FOR_BUSINESS_DEFAULTS,
+
+// The guides as the page shows them. A built-in guide keeps its anchor (/help#photos) wherever it is moved to.
+export const helpGuides = (content: PageContent) => pairList(content, "guides").map((p, i) => ({
+  id: GUIDES.find((g) => g.title.includes(p.a))?.id ?? `guide-${i + 1}`,
+  title: p.a,
+  steps: p.b.split("\n").map((s) => s.trim()).filter(Boolean),
+}));
+
+const STRUCTURED_SLUGS: StructuredSlug[] = ["home", "about", "contact", "for-business", "help"];
+const SECTIONS: Record<StructuredSlug, FieldSection[]> = {
+  home: HOME_SECTIONS, about: ABOUT_SECTIONS, contact: CONTACT_SECTIONS, "for-business": FOR_BUSINESS_SECTIONS, help: HELP_SECTIONS,
+};
+const BASE: Record<StructuredSlug, (lang: Lang) => PageContent> = {
+  home: HOME_DEFAULTS, about: ABOUT_DEFAULTS, contact: CONTACT_DEFAULTS, "for-business": FOR_BUSINESS_DEFAULTS, help: HELP_DEFAULTS,
 };
 
 // SEO-02/SEO-08: default title and description for each page; an admin can override both per language.
@@ -429,6 +456,10 @@ const SEO_DEFAULTS: Record<PageSlug, { en: [string, string]; hi?: [string, strin
   about: { en: ["About YatraKhoj", "YatraKhoj helps travellers find local stays, taxis, treks and guides in the Himalayas, and helps local businesses be found."] },
   contact: { en: ["Contact us", "Questions about YatraKhoj, a listing or a partnership: send us a message."] },
   "for-business": { en: ["List your business and plans", "List your homestay, taxi, trek or guide service on YatraKhoj for free. Plans from free to Premium for more photos, videos, campaigns and analytics."] },
+  help: {
+    en: ["Help for business owners", "Short guides to listing your business on YatraKhoj: photos, enquiries, reviews, verification, plans and promotion."],
+    hi: ["व्यवसाय मालिकों के लिए गाइड", "YatraKhoj पर अपना व्यवसाय जोड़ने की आसान गाइड: फ़ोटो, पूछताछ, रिव्यू, सत्यापन, प्लान और प्रचार।"],
+  },
   "review-guidelines": { en: ["Review guidelines", "The rules for reviews on YatraKhoj: write about your own visit, be fair and specific, keep it safe, and no paid or fake reviews."] },
   privacy: { en: ["Privacy policy", "How YatraKhoj collects, uses, shares and protects your information, and the choices you have."] },
   terms: { en: ["Terms of use", "The terms for using YatraKhoj's travel discovery directory, listings, reviews and paid business plans."] },
@@ -441,6 +472,7 @@ const PAGE_META: Record<PageSlug, { label: string; path: string; group: PageDef[
   about: { label: "About page", path: "/about", group: "Informational" },
   contact: { label: "Contact page", path: "/contact", group: "Informational" },
   "for-business": { label: "For business & pricing", path: "/for-business", group: "Informational" },
+  help: { label: "Help for owners", path: "/help", group: "Informational" },
   "review-guidelines": { label: "Review guidelines", path: "/review-guidelines", group: "Legal" },
   privacy: { label: "Privacy policy", path: "/privacy", group: "Legal" },
   terms: { label: "Terms of use", path: "/terms", group: "Legal" },
@@ -493,7 +525,7 @@ export function defaults(slug: PageSlug, lang: Lang): { seoTitle: string; metaDe
   const [seoTitle, metaDescription] = defaultSeo(slug, lang);
   if (RICH_DEFAULTS[slug as RichPageSlug]) return { seoTitle, metaDescription, content: { ...RICH_DEFAULTS[slug as RichPageSlug] } };
   const s = slug as StructuredSlug;
-  let content = clone(BASE[s]());
+  let content = clone(BASE[s](lang));
   if (s === "contact") {
     content.generalEmail = process.env.CONTACT_EMAIL ?? "";
     content.partnerEmail = process.env.PARTNER_EMAIL ?? "";

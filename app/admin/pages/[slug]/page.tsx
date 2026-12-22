@@ -49,7 +49,8 @@ export default async function Editor({ params, searchParams }: { params: Promise
         {stored?.updatedAt && <span className="font-mono text-xs text-gray-400">Last saved {stored.updatedAt.toISOString().slice(0, 16).replace("T", " ")} UTC</span>}
       </div>
 
-      <form key={`${slug}:${lang}`} action={save} className="space-y-6">
+      {/* the key changes on reset, so the list editors take the built-in rows instead of keeping the old ones */}
+      <form key={`${slug}:${lang}:${!!stored}`} action={save} className="space-y-6">
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="lang" value={lang} />
 

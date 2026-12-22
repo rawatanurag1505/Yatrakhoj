@@ -12,7 +12,7 @@ export default function PairEditor({ name, initial, labels, maxA, maxB, maxItems
   const move = (i: number, d: number) => { const n = [...rows]; [n[i], n[i + d]] = [n[i + d], n[i]]; setRows(n); };
   return (
     <div className="space-y-3">
-      <input type="hidden" name={name} value={JSON.stringify(rows.filter((r) => r.a.trim() && r.b.trim()))} />
+      <input type="hidden" name={name} value={JSON.stringify(rows.filter((r) => r.a.trim() || r.b.trim()))} />
       {rows.map((r, i) => (
         <div key={i} className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
           <div className="flex items-center justify-between gap-2">
@@ -23,8 +23,8 @@ export default function PairEditor({ name, initial, labels, maxA, maxB, maxItems
               <button type="button" className={`${btn} text-red-700`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button>
             </span>
           </div>
-          <input value={r.a} maxLength={maxA} onChange={(e) => edit(i, "a", e.target.value)} placeholder={labels[0]} aria-label={`${labels[0]} ${i + 1}`} className="input w-full bg-white" />
-          <textarea value={r.b} maxLength={maxB} rows={3} onChange={(e) => edit(i, "b", e.target.value)} placeholder={labels[1]} aria-label={`${labels[1]} ${i + 1}`} className="input w-full bg-white" />
+          <input value={r.a} required={!!(r.a.trim() || r.b.trim())} maxLength={maxA} onChange={(e) => edit(i, "a", e.target.value)} placeholder={labels[0]} aria-label={`${labels[0]} ${i + 1}`} className="input w-full bg-white" />
+          <textarea value={r.b} required={!!(r.a.trim() || r.b.trim())} maxLength={maxB} rows={Math.min(12, Math.max(3, r.b.split("\n").length + 1))} onChange={(e) => edit(i, "b", e.target.value)} placeholder={labels[1]} aria-label={`${labels[1]} ${i + 1}`} className="input w-full bg-white" />
         </div>
       ))}
       <button type="button" disabled={rows.length >= maxItems} className="rounded-xl border border-dashed border-pine-600 px-4 py-2 text-sm font-bold text-pine-700 hover:bg-pine-50 disabled:opacity-40" onClick={() => setRows([...rows, { a: "", b: "" }])}>+ {addLabel}</button>
