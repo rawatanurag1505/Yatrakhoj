@@ -20,6 +20,7 @@ import Ridges from "@/components/Ridges";
 import { stockPhoto } from "@/lib/stock";
 import Track from "@/components/Track";
 import { db } from "@/lib/db";
+import { rateOn, todayIst } from "@/lib/bookings";
 import { fieldsFor } from "@/lib/enquiry";
 import { getLang } from "@/lib/lang";
 import { ds, nm, tr } from "@/lib/i18n";
@@ -82,7 +83,10 @@ export default async function Profile({ params, searchParams }: P) {
   const amenities = Array.isArray(attrs.amenities) ? (attrs.amenities as string[]) : [];
   const SECTIONS = ["amenities", "policies", "packages", "itinerary", "inclusions", "exclusions"]; // shown as their own sections below
   const list = (k: string) => (Array.isArray(attrs[k]) ? (attrs[k] as string[]) : []);
-  const units = b.category.groupName === "Stay" ? await db.unit.findMany({ where: { businessId: b.id }, orderBy: { pricePaise: "asc" } }) : [];
+  const today = todayIst();
+  const units = b.category.groupName === "Stay" ? await db.unit.findMany({ where: { businessId: b.id }, orderBy: { pricePaise: "asc" }, include: { rates: { where: { toDay: { gte: today } }, orderBy: { fromDay: "asc" } } } }) : [];
+  const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN")}`;
+  const date = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const packages = list("packages").map((l) => l.split("|").map((x) => x.trim())), itinerary = list("itinerary").map((l) => { const i = l.indexOf(":"); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
   const details = fields.filter((f) => !SECTIONS.includes(f.key)).flatMap((f) => { const v = attrs[f.key]; if (v == null) return [];
     return [[f.label, Array.isArray(v) ? v.join(", ") : f.kind === "number" ? (f.unit === "₹" ? `₹${v}` : `${v} ${f.unit ?? ""}`.trim()) : String(v)] as const]; });
@@ -188,14 +192,17 @@ export default async function Profile({ params, searchParams }: P) {
           {!!units.length && (
             <section id="rooms" className="scroll-mt-24 space-y-4">
               <h2 className={H2}>{tr(lang, "Choose your room")}</h2>
-              <div className="grid gap-4 sm:grid-cols-2">{units.map((u) => (
+              <div className="grid gap-4 sm:grid-cols-2">{units.map((u) => { const now = rateOn(u.rates, today); return (
                 <div key={u.id} className="flex flex-col justify-between gap-4 rounded-[1.125rem] border border-gray-200 p-5">
                   <div><h3 className="font-bold text-pine-800">{u.name}</h3>
                     <p className="text-sm text-gray-500">{[u.bedType, `${tr(lang, "Up to")} ${u.capacity} ${lang === "hi" ? "मेहमान" : `guest${u.capacity === 1 ? "" : "s"}`}`, u.sizeSqft && `${u.sizeSqft} sq ft`].filter(Boolean).join(" · ")}</p>
-                    {!!u.features && <p className="mt-2 flex flex-wrap gap-1.5">{u.features.split(",").map((f) => <span key={f} className="rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-700">{f}</span>)}</p>}</div>
-                  <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2"><p className="text-sm text-gray-500"><b className="text-xl font-extrabold text-pine-800">₹{(u.pricePaise / 100).toLocaleString("en-IN")}</b> {tr(lang, "per night")}</p>
+                    {!!u.features && <p className="mt-2 flex flex-wrap gap-1.5">{u.features.split(",").map((f) => <span key={f} className="rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-700">{f}</span>)}</p>}
+                    {!!u.rates.length && <ul className="mt-3 space-y-1 border-t border-gray-100 pt-2 text-xs text-gray-600">{u.rates.map((r) => (
+                      <li key={r.id} className="flex flex-wrap justify-between gap-x-3"><span><b className="font-semibold text-gray-800">{tr(lang, r.label)}</b> · {date(r.fromDay)} – {date(r.toDay)}</span><span className="font-semibold text-pine-800">{rupees(r.pricePaise)}</span></li>
+                    ))}</ul>}</div>
+                  <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2"><p className="text-sm text-gray-500"><b className="text-xl font-extrabold text-pine-800">{rupees(now?.pricePaise ?? u.pricePaise)}</b> {tr(lang, "per night")}{now && <span className="block text-xs">{tr(lang, now.label)} · {tr(lang, "usual rate")} {rupees(u.pricePaise)}</span>}</p>
                     <a href={`?room=${encodeURIComponent(u.name)}#enquire`} className="btn-primary h-10 px-4">{tr(lang, "Choose room")}</a></div>
-                </div>))}</div>
+                </div>); })}</div>
             </section>
           )}
 

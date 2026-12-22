@@ -800,10 +800,11 @@ model Unit {
   sizeSqft   Int?
   features   String    @default("") // comma-separated short tags, up to 4: "Mountain view,Balcony"
   days       UnitDay[]
+  rates      UnitRate[]
   createdAt  DateTime  @default(now())
 }
 
-// A date that differs from the usual: quantity 0 = closed. ponytail: no seasonal price per date yet, add pricePaise here when needed.
+// A date that differs from the usual: quantity 0 = closed. Seasonal prices are UnitRate: reopening a date deletes its row here.
 model UnitDay {
   id       Int    @id @default(autoincrement())
   unit     Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
@@ -812,6 +813,20 @@ model UnitDay {
   quantity Int    // available that day
 
   @@unique([unitId, day])
+}
+
+// A different price for a run of dates, both ends included. Ranges of one unit never overlap (lib/units.ts).
+// ponytail: dated, not repeating every year; owners add next year's seasons again.
+model UnitRate {
+  id         Int    @id @default(autoincrement())
+  unit       Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unitId     Int
+  label      String // one of SEASONS in lib/bookings.ts
+  fromDay    String // yyyy-mm-dd, IST
+  toDay      String
+  pricePaise Int
+
+  @@index([unitId])
 }
 
 // The contact page form: read in /admin/messages
