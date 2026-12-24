@@ -9,19 +9,21 @@ export default function EnquiryForm({ businessId, fields, name, mobile, lang, pr
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setBusy(true); setErr("");
-    const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    const f = Object.fromEntries(new FormData(form)) as Record<string, string>;
     const { name, mobile, ...details } = f;
     const r = await fetch("/api/enquiries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ businessId, name, mobile, details, source: trafficSource() }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setBusy(false); return setErr(j.error ?? T("Something went wrong. Try again.")); }
+    form.dispatchEvent(new Event("yk-saved", { bubbles: true })); // accepted: drop the kept draft
     track([{ type: "whatsapp_click", businessId, props: { page: "business" } }]);
     // GA4 conversion, if analytics is on. No name or mobile is sent to Google.
     (window as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "generate_lead", { business_id: businessId });
     window.location.href = j.url; // enquiry already saved server-side (ENQ-04)
   }
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form data-draft-form onSubmit={submit} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
         <div className="field"><label htmlFor="enq-name" className="label">{T("Your name")}</label>
           <input id="enq-name" name="name" required defaultValue={name} autoComplete="name" className="input" /></div>

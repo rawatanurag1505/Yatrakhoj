@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Faq } from "@/lib/blog";
+import { useDraftInput } from "@/lib/useDraftInput";
 
 // The article's FAQ list. The form receives it as JSON in the hidden "faqs" field.
 const btn = "rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-sm font-semibold text-gray-700 hover:border-pine-600 disabled:opacity-40";
@@ -10,9 +11,10 @@ export default function FaqEditor({ initial, name = "faqs", emptyHint }: { initi
   const set = (next: Faq[]) => { setRows(next); window.dispatchEvent(new CustomEvent("yk-faq", { detail: next.filter((r) => r.q.trim() && r.a.trim()).length })); };
   const edit = (i: number, k: keyof Faq, v: string) => set(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const move = (i: number, d: number) => { const n = [...rows]; [n[i], n[i + d]] = [n[i + d], n[i]]; set(n); };
+  const json = JSON.stringify(rows.filter((r) => r.q.trim() && r.a.trim())), hidden = useDraftInput(json, (v) => set(JSON.parse(v)));
   return (
     <div className="space-y-3">
-      <input type="hidden" name={name} value={JSON.stringify(rows.filter((r) => r.q.trim() && r.a.trim()))} />
+      <input ref={hidden} data-draft data-initial={JSON.stringify(initial.filter((r) => r.q.trim() && r.a.trim()))} type="hidden" name={name} value={json} />
       {rows.map((r, i) => (
         <div key={i} className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
           <div className="flex items-center justify-between gap-2">

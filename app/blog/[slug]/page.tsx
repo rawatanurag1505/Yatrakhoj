@@ -68,7 +68,8 @@ export default async function Post({ params }: P) {
         </nav>
         {p.destination && <p className="mt-6 text-xs font-extrabold tracking-[0.13em] text-orange-300 uppercase">{nm(p.lang as "en" | "hi", p.destination)}</p>}
         <h1 className={`${p.destination ? "mt-2" : "mt-6"} max-w-[22ch] text-4xl leading-[1.08] font-extrabold tracking-[-0.04em] md:text-5xl`}>{p.h1 || p.title}</h1>
-        {p.excerpt && <p className="mt-5 max-w-[64ch] text-lg leading-relaxed text-white/80">{p.excerpt}</p>}
+        {/* a post's summary and picture belong to the blog list; a static page has no card there, so it keeps both */}
+        {page && p.excerpt && <p className="mt-5 max-w-[64ch] text-lg leading-relaxed text-white/80">{p.excerpt}</p>}
         {!page && (
           <ul className="mt-7 flex flex-wrap gap-3">
             <li className={chip}>{by?.photo ? <img src={photoUrl(by.photo, true)} alt="" className="size-6 rounded-full object-cover" /> : <User size={16} className="text-orange-300" />}{by ? by.name : hi ? "यात्राखोज टीम" : "YatraKhoj team"}</li>
@@ -80,7 +81,7 @@ export default async function Post({ params }: P) {
         )}
         {other && <Link href={`/blog/${other.slug}`} lang={other.lang} className="mt-6 inline-flex rounded-full bg-white px-4 py-2 text-sm font-bold text-pine-800 hover:bg-orange-50">{other.lang === "hi" ? "हिन्दी में पढ़ें" : "Read in English"}</Link>}
       </header>
-      {p.image && <img src={photoUrl(p.image)} alt={p.imageAlt} className="mt-6 aspect-[2/1] w-full rounded-[2rem] object-cover" />}
+      {page && p.image && <img src={photoUrl(p.image)} alt={p.imageAlt} className="mt-6 aspect-[2/1] w-full rounded-[2rem] object-cover" />}
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <article className="min-w-0 space-y-5 pb-6 text-base leading-relaxed text-gray-700 md:text-lg">
           <Prose nodes={nodes} />

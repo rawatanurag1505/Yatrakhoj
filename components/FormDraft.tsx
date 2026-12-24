@@ -12,7 +12,8 @@ export default function FormDraft({ name, children }: { name: string; children: 
     try {
       const saved = JSON.parse(localStorage.getItem(name) ?? "{}") as Record<string, string>;
       for (const f of fields()) if (saved[f.name]) f.value = saved[f.name];
-      for (const c of boxes()) c.checked = !!saved[c.name]?.split(",").includes(c.value);
+      // with nothing kept, the boxes stay as the page ticked them
+      if (Object.keys(saved).length) for (const c of boxes()) c.checked = !!saved[c.name]?.split(",").includes(c.value);
       setRestored(Object.keys(saved).length > 0);
     } catch { /* a broken draft is ignored */ }
     measure();
@@ -26,7 +27,7 @@ export default function FormDraft({ name, children }: { name: string; children: 
     } catch { /* private mode */ }
   };
   return (
-    <div ref={box} onInput={save} onChange={save} className="space-y-3">
+    <div ref={box} data-nodraft onInput={save} onChange={save} className="space-y-3">
       <p className="text-sm text-gray-600" aria-live="polite">{percent}% filled in.{restored && " We brought back what you typed last time."}</p>
       <progress value={percent} max={100} className="h-1.5 w-full accent-[var(--color-green-600)]">{percent}%</progress>
       {children}

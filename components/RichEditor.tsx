@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { FONTS, fontKey, hexColor, safeHref, SIZES, sizeKey } from "@/lib/blog";
 import { bodyImage } from "@/app/admin/posts/actions";
 import { docToText, textToDoc } from "@/lib/richtext";
+import { useDraftInput } from "@/lib/useDraftInput";
 
 // Visual editor for article text. The form still receives the plain text format of lib/blog.ts (see lib/richtext.ts),
 // and "Edit as text" shows that text for anyone who prefers typing it.
@@ -55,10 +56,12 @@ export default function RichEditor({ initial, lang, name = "body" }: { initial: 
     content: textToDoc(initial),
     immediatelyRender: false,
     shouldRerenderOnTransaction: true,
-    editorProps: { attributes: { class: "editor-surface", lang, "aria-label": "Article text" } },
+    // the top margin keeps the typing line clear of the site header and the toolbar that stays on screen
+    editorProps: { attributes: { class: "editor-surface", lang, "aria-label": "Article text" }, scrollThreshold: { top: 190, bottom: 20, left: 0, right: 0 }, scrollMargin: { top: 190, bottom: 20, left: 0, right: 0 } },
     onUpdate: ({ editor: e }) => setText(docToText(e.getJSON())),
   });
 
+  const hidden = useDraftInput(text, (v) => { setText(v); editor?.commands.setContent(textToDoc(v)); });
   const link = () => {
     if (!editor) return;
     const url = window.prompt("Link address: a page on this site like /chopta, or https://…\nLeave it empty to remove the link.", editor.getAttributes("link").href ?? "");
@@ -98,9 +101,11 @@ export default function RichEditor({ initial, lang, name = "body" }: { initial: 
   const style = String([1, 2, 3, 4, 5, 6].find((l) => editor?.isActive("heading", { level: l })) ?? "p");
   const hl = editor?.getAttributes("textStyle").backgroundColor ?? "";
 
+  // overflow-clip, not -hidden: hidden would stop the toolbar sticking below the header. On a phone the toolbar is one
+  // sideways-scrolling row, contained so that its length does not widen the page.
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-300 bg-white focus-within:border-pine-600">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-gray-200 bg-gray-50 p-2">
+    <div className="overflow-clip rounded-xl border border-gray-300 bg-white focus-within:border-pine-600">
+      <div className="sticky top-16 z-10 flex flex-wrap items-center gap-1.5 border-b border-gray-200 bg-gray-50 p-2 max-md:flex-nowrap max-md:overflow-x-auto max-md:[contain:inline-size] max-md:*:shrink-0">
         {!source && editor ? (<>
           <select aria-label="Font" title="Font" className={sel} value={fontKey(editor.getAttributes("textStyle").fontFamily ?? "") ?? ""} onChange={(e) => (e.target.value ? c().setFontFamily(FONTS[e.target.value]).run() : c().unsetFontFamily().run())}>
             <option value="">Font: Default</option><option value="serif">Serif</option><option value="mono">Monospace</option>
@@ -146,12 +151,12 @@ export default function RichEditor({ initial, lang, name = "body" }: { initial: 
       </div>
       {source ? (
         <>
-          <textarea name={name} rows={28} value={text} onChange={(e) => setText(e.target.value)} lang={lang} className="block min-h-[28rem] w-full resize-y border-0 px-4 py-3 font-mono text-sm leading-relaxed outline-none" />
+          <textarea name={name} data-initial={initial} rows={28} value={text} onChange={(e) => setText(e.target.value)} lang={lang} className="block min-h-[28rem] w-full resize-y border-0 px-4 py-3 font-mono text-sm leading-relaxed outline-none" />
           <details className="border-t border-gray-200 px-4 py-2 text-sm text-gray-600"><summary className="cursor-pointer font-semibold">Formatting guide</summary><pre className="mt-2 overflow-x-auto rounded-lg bg-gray-50 p-3 text-xs leading-relaxed whitespace-pre-wrap">{GUIDE}</pre></details>
         </>
       ) : (
         <>
-          <input type="hidden" name={name} value={text} />
+          <input ref={hidden} data-draft data-initial={initial} type="hidden" name={name} value={text} />
           <EditorContent editor={editor} />
         </>
       )}

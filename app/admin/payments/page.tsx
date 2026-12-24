@@ -156,7 +156,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
                 <Act action={review} fields={{ id: p.id, ok: 0 }} ask="Reason to reject" tone="danger">Reject</Act>
               </div>}
               {["paid", "partially_refunded"].includes(p.status) && <Drawer label="Refund" ariaLabel={`Refund payment ${p.id}`} title={`Refund payment #${p.id}`}>
-                <form action={doRefund} className="space-y-4">
+                <form action={doRefund} data-nodraft className="space-y-4">
                   <input type="hidden" name="id" value={p.id} />
                   <label className="label">Amount in ₹<input name="amount" type="number" min={1} step="0.01" max={(p.totalPaise - p.refundedPaise) / 100} defaultValue={(p.totalPaise - p.refundedPaise) / 100} className="input" /></label>
                   <label className="label">Reason<input name="reason" required maxLength={300} className="input" /></label>

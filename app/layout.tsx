@@ -3,6 +3,9 @@ import { Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
 import { ConsentBanner } from "@/components/Consent";
 import Track from "@/components/Track";
+import Drafts from "@/components/Drafts";
+import SaveStatus from "@/components/SaveStatus";
+import { currentUser } from "@/lib/session";
 import { analyticsOn, consentAsked } from "@/lib/consent";
 import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
@@ -41,6 +44,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </>}
         <Track />
         {children}
+        <SaveStatus />
+        <Drafts user={(await currentUser())?.id ?? 0} />
         {!asked && <ConsentBanner text={tr(lang, "We use cookies to count visits and searches so we can improve YatraKhoj and show businesses how travellers find them. Nothing about you is recorded unless you accept.")} accept={tr(lang, "Accept")} decline={tr(lang, "Decline")} />}
       </body>
     </html>

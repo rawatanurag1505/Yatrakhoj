@@ -4,6 +4,7 @@
 //   "> note" = highlighted note; **bold**; [link text](/page or https://...)
 // ponytail: no rich-text editor; the text format below covers what an article needs. A future publishedAt is the schedule (CMS-05).
 import { db } from "./db";
+import { istDay } from "./ist";
 
 // CMS-02 content types. "Static page" (ADM-07) stays out of the article list and is linked from the footer.
 export const PAGE_KIND = "Static page";
@@ -20,6 +21,9 @@ export const blocks = (body: string): Block[] =>
 
 // Devanagari titles produce an empty ASCII slug, so Hindi posts get the English slug + "-hi" unless one is typed
 export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+
+// The publish date box starts at today, so today means "when it goes out" (stored as nothing), not a date to hold a draft to
+export const chosenDay = (v: string, now = Date.now()) => (/^\d{4}-\d{2}-\d{2}$/.test(v) && v !== istDay(now) ? new Date(`${v}T00:00:00+05:30`) : null);
 
 export const visible = (now = new Date()) => ({ status: "published", publishedAt: { lte: now } });
 const live = (p: { status: string; publishedAt: Date | null } | null, now: Date) => !!p && p.status === "published" && !!p.publishedAt && p.publishedAt <= now;
@@ -70,7 +74,7 @@ export async function startHindi(englishId: number, editorId: number) {
 
 // What the blog index shows: one entry per article, in the reader's language when a published version exists (CMS-07)
 export async function indexFor(lang: "en" | "hi", now = new Date(), kind?: string) {
-  const posts = await db.post.findMany({ where: { ...visible(now), kind: kind ?? { not: PAGE_KIND } }, include: { destination: true, translation: true }, orderBy: { publishedAt: "desc" } });
+  const posts = await db.post.findMany({ where: { ...visible(now), kind: kind ?? { not: PAGE_KIND } }, include: { destination: true, translation: true }, orderBy: [{ publishedAt: "desc" }, { id: "desc" }] });
   return posts.flatMap((p) => {
     if (p.lang === "hi") return lang === "hi" && !p.translationOfId ? [p] : []; // linked Hindi posts appear through their English original
     const hi = live(p.translation, now) ? p.translation : null;
@@ -190,3 +194,42 @@ export function schemaExtraProblem(s: string) {
   } catch { return "The extra schema is not valid JSON."; }
 }
 export const schemaExtraBlocks = (s: string): object[] => { if (schemaExtraProblem(s) || !s.trim()) return []; const v = JSON.parse(s); return Array.isArray(v) ? v : [v]; };
+
+// Autosave of a post that isn't published: nothing has to be complete yet, so a missing title or slug gets a stand-in
+// that the editor shows as empty. Only ever creates drafts or writes over a draft, so a live article can't change.
+export const UNTITLED = "Untitled draft";
+export const standInSlug = (slug: string) => /^draft-[a-z0-9]{8,}$/.test(slug);
+export async function saveDraft(id: number | null, f: Record<string, string>, editorId: number, first: boolean) {
+  // f.version: the post as this editor last saw it, so an older tab or device can't write over a newer save.
+  // f.lost: [title, summary, text] of an autosave whose answer never arrived; if that is what is stored, it was ours.
+  const g = (k: string) => f[k] ?? "", title = g("title").trim().slice(0, 120);
+  const old = id ? await db.post.findUnique({ where: { id } }) : null;
+  if (id ? old?.status !== "draft" : !title && !g("body").trim() && !g("excerpt").trim()) return null;
+  if (old && g("version") && g("version") !== old.updatedAt.toISOString()
+    && g("lost") !== JSON.stringify([old.title === UNTITLED ? "" : old.title, old.excerpt, old.body].map((x) => x.replace(/\r\n/g, "\n")))) return null;
+  let slug = slugify(g("slug"));
+  if (slug && (await db.post.findFirst({ where: { slug, ...(id && { id: { not: id } }) }, select: { id: true } }))) slug = "";
+  // an emptied slug box keeps the address the draft already had
+  if (!slug) slug = old?.slug ?? `draft-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const bylineId = Number(g("bylineId")) || null, destinationId = Number(g("destinationId")) || null;
+  const data = {
+    title: title || UNTITLED, slug, excerpt: g("excerpt").slice(0, 500), body: g("body"),
+    kind: g("kind").trim().slice(0, 40) || old?.kind || "Travel guide",
+    tags: list(g("tags"), 10), related: list(g("related"), 6), keywords: list(g("keywords"), 15),
+    seoTitle: g("seoTitle").slice(0, 70) || null, metaDescription: g("metaDescription").slice(0, 300) || null,
+    h1: g("h1").slice(0, 120) || null, imageAlt: g("imageAlt").slice(0, 125),
+    schemaType: SCHEMA_TYPES.includes(g("schemaType")) ? g("schemaType") : "Article",
+    schemaExtra: g("schemaExtra").slice(0, 20000), // kept as typed, even half-written; Save checks it
+    faqs: cleanFaqs(g("faqs")), publishedAt: chosenDay(g("publishedAt")),
+    bylineId: bylineId && (await db.author.findUnique({ where: { id: bylineId }, select: { id: true } })) ? bylineId : null,
+    destinationId: destinationId && (await db.destination.findUnique({ where: { id: destinationId }, select: { id: true } })) ? destinationId : null,
+  };
+  if (!old) return db.post.create({ data: { ...data, status: "draft", lang: "en", authorId: editorId } });
+  // the text as it was before this sitting stays in History, in case it is wiped by mistake
+  if (first && (old.title !== data.title || old.excerpt !== data.excerpt || old.body !== data.body))
+    await db.postRevision.create({ data: { postId: old.id, title: old.title, excerpt: old.excerpt, body: old.body, editedBy: editorId } });
+  return db.post.update({ where: { id: old.id, status: "draft", updatedAt: old.updatedAt }, data }).catch((e) => {
+    if (e?.code === "P2025") return null; // published, changed or deleted meanwhile
+    throw e;
+  });
+}

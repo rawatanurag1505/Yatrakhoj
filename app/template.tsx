@@ -71,8 +71,8 @@ async function Header({ lang }: { lang: Lang }) {
                 <Link href="/trips" className="block rounded-lg px-3 py-2 hover:bg-gray-100">{T("My trips")}</Link>
                 <Link href="/dashboard/notifications" className="block rounded-lg px-3 py-2 hover:bg-gray-100">{T("Notifications")}</Link>
                 <Link href="/help" className="block rounded-lg px-3 py-2 hover:bg-gray-100">{T("Help")}</Link>
-                <form action={logout}><button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-gray-100"><SignOut size={16} />{T("Log out")}</button></form>
-                <form action={logout}><input type="hidden" name="all" value="1" /><button className="w-full rounded-lg px-3 py-2 text-left text-gray-500 hover:bg-gray-100">{T("Log out on every device")}</button></form>
+                <form action={logout} data-quiet><button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-gray-100"><SignOut size={16} />{T("Log out")}</button></form>
+                <form action={logout} data-quiet><input type="hidden" name="all" value="1" /><button className="w-full rounded-lg px-3 py-2 text-left text-gray-500 hover:bg-gray-100">{T("Log out on every device")}</button></form>
               </div>
             </details>
           </> : <>

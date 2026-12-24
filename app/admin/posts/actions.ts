@@ -2,11 +2,9 @@
 import { notFound, redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { canAccess } from "@/lib/roles";
-import { restoreRevision, savePost, schemaExtraProblem, startHindi, STATUSES, type PostStatus } from "@/lib/blog";
+import { chosenDay, restoreRevision, savePost, schemaExtraProblem, startHindi, STATUSES, type PostStatus } from "@/lib/blog";
 import { deletePhotoFiles, photoUrl, processPhoto } from "@/lib/photos";
 import { db } from "@/lib/db";
-
-const day = (v: FormDataEntryValue | null) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? new Date(`${v}T00:00:00+05:30`) : null);
 
 // a picture inside the article text: returns its address, or the reason it was refused
 // ponytail: a picture removed from the text (or from a deleted post) stays on disk; sweep unused /media files if it ever matters
@@ -38,7 +36,7 @@ export async function save(f: FormData) {
     image, bylineId, tags: s("tags"), seoTitle: s("seoTitle").trim().slice(0, 70) || null, related: s("related"),
     metaDescription: s("metaDescription"), keywords: s("keywords"), h1: s("h1"), imageAlt: s("imageAlt"), schemaType: s("schemaType"), schemaExtra: s("schemaExtra"), faqs: s("faqs"),
     title: s("title"), slug: s("slug") || s("title"), excerpt: s("excerpt"), body: s("body"),
-    destinationId: Number(f.get("destinationId")) || null, kind: s("kind"), status: status in STATUSES ? status : "draft", publishedAt: day(f.get("publishedAt")),
+    destinationId: Number(f.get("destinationId")) || null, kind: s("kind"), status: status in STATUSES ? status : "draft", publishedAt: chosenDay(s("publishedAt")),
   }, admin.id);
   // the picture that was replaced, or the new one if nothing was saved
   const unused = post ? image && before?.image : image;
@@ -59,7 +57,7 @@ export async function restore(f: FormData) {
   const admin = await requireAdmin("posts"), p = await restoreRevision(Number(f.get("revisionId")), admin.id);
   if (!p) redirect("/admin/posts");
   await audit(admin.id, "post.restore", `post:${p.id}`, `revision ${f.get("revisionId")}`);
-  redirect(`/admin/posts/${p.id}`);
+  redirect(`/admin/posts/${p.id}?restored=${p.updatedAt.getTime()}`); // a new address rebuilds the editor with the old text
 }
 
 export async function remove(f: FormData) {
