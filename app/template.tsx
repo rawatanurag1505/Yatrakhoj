@@ -55,7 +55,7 @@ async function Header({ lang }: { lang: Lang }) {
             <Link href="/notifications" aria-label={`${T("Notifications")}: ${unread} unread`} className="relative grid size-10 place-items-center rounded-xl text-pine-800 hover:bg-gray-100">
               <Bell size={20} />{unread > 0 && <span className="absolute top-0.5 right-0.5 rounded-full bg-orange-500 px-1.5 text-[10px] font-extrabold text-white">{unread > 9 ? "9+" : unread}</span>}
             </Link>
-            <details className="relative [&[open]>summary_svg]:rotate-180">
+            <details data-clarity-mask="true" className="relative [&[open]>summary_svg]:rotate-180">
               <summary aria-label={T("My account")} className="flex cursor-pointer list-none items-center gap-2 rounded-xl py-1 pr-2 pl-1 hover:bg-gray-100 [&::-webkit-details-marker]:hidden">
                 <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-pine-800 text-[11px] font-semibold text-white">{u.photo ? <img src={photoUrl(u.photo, true)} alt="" className="size-full object-cover" /> : initials}</span>
                 {u.name && <span className="hidden max-w-24 truncate font-semibold text-pine-900 md:inline">{u.name.split(/\s+/)[0]}</span>}

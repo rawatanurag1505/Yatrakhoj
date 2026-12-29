@@ -19,7 +19,7 @@ export const siteSettings = cache(async () => {
   const get = (k: string) => rows.find((r) => r.key === `site.${k}`)?.value ?? "";
   return {
     phone: get("phone"), whatsapp: get("whatsapp"), address: get("address"), links: parseLinks(get("links")) as Links,
-    title: get("title"), description: get("description"), google: get("google"), ga: get("ga"),
+    title: get("title"), description: get("description"), google: get("google"), ga: get("ga"), clarity: get("clarity"),
     alertEmail: get("alertEmail"), off: ALERTS.map(([k]) => k).filter((k) => get(`alert.${k}`) === "off"),
   };
 });
@@ -34,7 +34,8 @@ const RULES: Record<string, Rule> = {
   title: text(70, "The title"),
   description: text(200, "The description"),
   google: match(/^[\w-]{10,100}$/, "Paste only the verification code, not the whole meta tag."),
-  ga: match(/^G-[A-Z0-9]+$/, "A GA4 measurement ID looks like G-XXXXXXXXXX."),
+  ga: match(/^(G|GTM)-[A-Z0-9]+$/, "Enter a measurement ID (G-XXXXXXXXXX) or a Tag Manager container (GTM-XXXXXXX)."),
+  clarity: match(/^[a-z0-9]{6,20}$/, "A Clarity project ID is only small letters and digits."),
   alertEmail: (v) => (z.string().email().max(120).safeParse(v).success ? { value: v } : { error: "That email address doesn't look right." }),
   ...Object.fromEntries(ALERTS.map(([k]) => [`alert.${k}`, match(/^off$/, "Unknown choice.")])),
   links: (v) => ({ value: v }), // checked per network below

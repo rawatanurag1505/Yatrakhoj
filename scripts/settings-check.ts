@@ -9,16 +9,17 @@ import { saveSettings, siteSettings, tellAdmins } from "../lib/settings";
   const alerts = () => db.inboxItem.count({ where: { userId: admin.id } });
   try {
     await db.setting.deleteMany({ where: { key: { startsWith: "site." } } });
-    assert.deepEqual(await siteSettings(), { phone: "", whatsapp: "", address: "", links: {}, title: "", description: "", google: "", ga: "", alertEmail: "", off: [] });
+    assert.deepEqual(await siteSettings(), { phone: "", whatsapp: "", address: "", links: {}, title: "", description: "", google: "", ga: "", clarity: "", alertEmail: "", off: [] });
 
     assert.equal(await saveSettings({ phone: "+91 98765-43210", whatsapp: "98765 43210", ga: "G-ABC123", links: JSON.stringify({ instagram: "https://instagram.com/yk", facebook: "" }) }), null);
     let s = await siteSettings();
     assert.equal(s.phone, "+91 98765-43210");
     assert.equal(s.whatsapp, "919876543210");
     assert.equal(s.ga, "G-ABC123");
+    assert.equal(await saveSettings({ ga: "GTM-ABC1234", clarity: "abc123defg" }), null);
     assert.deepEqual(s.links, { instagram: "https://instagram.com/yk" });
 
-    for (const bad of [{ phone: "call me" }, { whatsapp: "12345" }, { ga: "UA-1" }, { google: '<meta content="x">' }, { alertEmail: "nope" }, { title: "x".repeat(71) }, { links: JSON.stringify({ x: "javascript:alert(1)" }) }, { secret: "1" }])
+    for (const bad of [{ phone: "call me" }, { whatsapp: "12345" }, { ga: "UA-1" }, { ga: "GTM-A1');alert(1)" }, { clarity: "ab\"cdefgh" }, { google: '<meta content="x">' }, { alertEmail: "nope" }, { title: "x".repeat(71) }, { links: JSON.stringify({ x: "javascript:alert(1)" }) }, { secret: "1" }])
       assert.ok(await saveSettings(bad as unknown as Record<string, string>), JSON.stringify(bad));
     assert.ok(await saveSettings({ address: "Chopta", phone: "bad" }));
     assert.equal((await siteSettings()).address, "", "one refused value writes nothing");

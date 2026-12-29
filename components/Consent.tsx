@@ -3,7 +3,7 @@ import { useState } from "react";
 
 const choose = (choice: "yes" | "no" | "reset") => fetch("/api/consent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ choice }) });
 
-// The first-visit banner. Accept reloads once so GA4 and the page's own events start on this page; Decline just closes it.
+// The first-visit banner. Accept reloads once so the tracking tools and the page's own events start on this page; Decline just closes it.
 export function ConsentBanner({ text, accept, decline }: { text: string; accept: string; decline: string }) {
   const [open, setOpen] = useState(true);
   if (!open) return null;

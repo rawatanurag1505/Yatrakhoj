@@ -11,7 +11,7 @@ import { ALERTS, DEFAULT_DESCRIPTION, DEFAULT_TITLE, saveSettings, siteSettings 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings" };
 
-const FIELDS = { contact: ["phone", "whatsapp", "address"], seo: ["title", "description", "google", "ga"], notify: ["alertEmail"] };
+const FIELDS = { contact: ["phone", "whatsapp", "address"], seo: ["title", "description", "google", "ga", "clarity"], notify: ["alertEmail"] };
 
 async function save(fd: FormData) {
   "use server";
@@ -64,7 +64,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <label className="label sm:col-span-2">Default title<input name="title" defaultValue={s.title} maxLength={70} placeholder={DEFAULT_TITLE} className="input" /></label>
           <label className="label sm:col-span-2">Default description<textarea name="description" defaultValue={s.description} maxLength={200} rows={2} placeholder={DEFAULT_DESCRIPTION} className="input" /></label>
           <label className="label">Search Console verification code<input name="google" defaultValue={s.google} maxLength={100} className="input font-mono" /></label>
-          <label className="label">Google Analytics ID<input name="ga" defaultValue={s.ga} maxLength={20} placeholder="G-XXXXXXXXXX" className="input font-mono" /></label>
+          <label className="label">Google Analytics or Tag Manager ID<input name="ga" defaultValue={s.ga} maxLength={20} placeholder="GTM-XXXXXXX or G-XXXXXXXXXX" className="input font-mono" /></label>
+          <label className="label">Microsoft Clarity project ID<input name="clarity" defaultValue={s.clarity} maxLength={20} placeholder="abc123defg" className="input font-mono" /></label>
           {submit}
         </form>
       </Section>

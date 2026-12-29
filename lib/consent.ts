@@ -3,8 +3,9 @@ import { db } from "./db";
 import { istDay } from "./ist";
 
 // Analytics are opt-in (NFR-COMP-07, DPDP Act). Until a visitor taps Accept, nothing is recorded about them: no events, no session
-// cookie, no campaign attribution, no GA4. Sign-in, enquiries and reviews work the same either way.
-export const CONSENT = "yk_consent"; // "yes" | "no"; absent = not asked yet
+// cookie, no campaign attribution, no Google Analytics or Clarity. Sign-in, enquiries and reviews work the same either way.
+// "yes" | "no"; absent = not asked yet. Renamed when Clarity (which records how a page is used) was added, so everyone is asked again.
+export const CONSENT = "yk_consent2";
 export const analyticsOn = async () => (await cookies()).get(CONSENT)?.value === "yes";
 export const consentAsked = async () => !!(await cookies()).get(CONSENT)?.value;
 
