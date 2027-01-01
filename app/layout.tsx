@@ -45,7 +45,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <Masked>{children}</Masked>
         <SaveStatus />
         <Drafts user={(await currentUser())?.id ?? 0} />
-        {!asked && <ConsentBanner text={tr(lang, "We use cookies to count visits and searches, and Google Analytics and Microsoft Clarity to see how pages are used, including clicks and scrolling, so we can improve YatraKhoj and show businesses how travellers find them. Nothing about you is recorded unless you accept.")} accept={tr(lang, "Accept")} decline={tr(lang, "Decline")} />}
+        {!asked && <ConsentBanner text={tr(lang, "We use cookies to count visits and searches, and Google Analytics and Microsoft Clarity to see how pages are used, including clicks and scrolling, so we can improve YatraKhoj and show businesses how travellers find them. Analytics is recorded only if you accept.")} accept={tr(lang, "Accept")} decline={tr(lang, "Decline")} />}
       </body>
     </html>
   );

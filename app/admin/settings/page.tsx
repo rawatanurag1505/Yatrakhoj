@@ -29,6 +29,7 @@ async function save(fd: FormData) {
 // Status only: the keys live in the server's environment and are never read into the page.
 const SERVICES: [string, string, string[]][] = [
   ["Email", "Confirmations, password resets, invoices and alerts", ["RESEND_API_KEY", "EMAIL_FROM"]],
+  ["Spam protection", "reCAPTCHA v3 on blog comments, reviews and the contact form", ["RECAPTCHA_SITE_KEY", "RECAPTCHA_SECRET_KEY"]],
   ["Text messages", otpOn() ? "Login codes and renewal reminders" : "Renewal reminders. Login codes are switched off (OTP_ENABLED=0)", ["MSG91_AUTH_KEY", "MSG91_TEMPLATE_OTP", "MSG91_TEMPLATE_RENEWAL"]],
   ["Online payments", "Razorpay checkout", ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"]],
   ["WhatsApp messages", "Sent from the business number", ["WA_PHONE_NUMBER_ID", "WA_ACCESS_TOKEN"]],

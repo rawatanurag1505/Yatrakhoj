@@ -15,7 +15,7 @@ type Kept = { v?: string; f: [id: string, base: Value, value: Value][] };
 const PREFIX = "yk_draft:";
 
 const isField = (el: Element): el is Field => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
-const all = (f: HTMLFormElement) => Array.from(f.elements).filter(isField).filter((el) => el.name && !el.name.startsWith("$"));
+const all = (f: HTMLFormElement) => Array.from(f.elements).filter(isField).filter((el) => el.name && !el.name.startsWith("$") && el.name !== "g-recaptcha-response");
 const fields = (f: HTMLFormElement) => all(f).filter((el) => !["password", "file", "submit", "button"].includes(el.type)
   && (el.type !== "hidden" || el.dataset.draft !== undefined) && !["reason", "website", "confirm"].includes(el.name)
   && el.getAttribute("autocomplete") !== "one-time-code" && el.dataset.nodraft === undefined);

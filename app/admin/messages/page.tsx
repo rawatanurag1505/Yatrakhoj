@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import StatusPill from "@/components/StatusPill";
 import SupportThread from "@/components/SupportThread";
 import { adminReply, statusOf } from "@/lib/support";
+import Act from "../Act";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Messages" };
 
@@ -25,6 +26,15 @@ async function answer(fd: FormData) {
   const m = await adminReply(id, fd.get("body"));
   if (!m) return;
   await audit(admin.id, "message.reply", `message:${id}`, m.subject);
+  revalidatePath("/admin/messages");
+}
+
+// for spam from the contact form; an owner's support request stays, they see it in their dashboard
+async function remove(fd: FormData) {
+  "use server";
+  const admin = await requireAdmin("messages"), id = Number(fd.get("id"));
+  const r = await db.contactMessage.deleteMany({ where: { id, userId: null } });
+  if (r.count) await audit(admin.id, "message.delete", `message:${id}`);
   revalidatePath("/admin/messages");
 }
 
@@ -56,7 +66,10 @@ export default async function Messages() {
           </div>
         ) : <p className="mt-1 whitespace-pre-wrap text-gray-700">{m.message}</p>}
       </div>
-      <form action={toggle} className="md:justify-self-end"><input type="hidden" name="id" value={m.id} /><button className="btn-ghost h-9 px-3.5 text-sm">{m.handled ? "Reopen" : m.userId ? "Close without reply" : "Mark handled"}</button></form>
+      <div className="flex flex-wrap items-start gap-2 md:justify-end">
+        <form action={toggle}><input type="hidden" name="id" value={m.id} /><button className="btn-ghost h-9 px-3.5 text-sm">{m.handled ? "Reopen" : m.userId ? "Close without reply" : "Mark handled"}</button></form>
+        {!m.userId && <Act action={remove} fields={{ id: m.id }} sure="Delete for good" tone="danger">Delete</Act>}
+      </div>
     </article>
   );
   return (

@@ -1,6 +1,8 @@
+import Captcha from "@/components/Captcha";
 import Link from "@/components/L";
 import { ArrowUpRight, Briefcase, Buildings, ChatCircleText, Clock, Envelope, MapPin, Suitcase } from "@phosphor-icons/react/dist/ssr";
 import Ridges from "@/components/Ridges";
+import { captchaKey } from "@/lib/captcha";
 import SiteContact from "@/components/SiteContact";
 import { alternates } from "@/lib/langurl";
 import { getLang } from "@/lib/lang";
@@ -14,7 +16,7 @@ export async function generateMetadata() {
 }
 export const dynamic = "force-dynamic";
 
-const ERRORS: Record<string, string> = { invalid: "Please check the fields and try again.", limit: "You have sent several messages today. Please wait for our reply." };
+const ERRORS: Record<string, string> = { invalid: "Please check the fields and try again.", limit: "You have sent several messages today. Please wait for our reply.", captcha: "The spam check didn’t finish. Reload or turn off your ad blocker, then send again, or email us." };
 const HELP_ICONS = [Suitcase, Briefcase, ChatCircleText] as const;
 
 export default async function Contact({ searchParams }: { searchParams: Promise<{ sent?: string; error?: string }> }) {
@@ -83,6 +85,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
             <div className="field md:col-span-2"><label htmlFor="subject" className={ask}>Subject *</label><input id="subject" name="subject" required minLength={3} maxLength={120} placeholder="What is your message about?" className="input" /></div>
             <div className="field md:col-span-2"><label htmlFor="message" className={ask}>Your message *</label><textarea id="message" name="message" required minLength={10} maxLength={3000} rows={6} placeholder="Tell us a little about your question or request…" className="w-full px-3.5 py-3 text-[15px]" /></div>
             <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
+            {captchaKey() && <div className="md:col-span-2"><Captcha siteKey={captchaKey()} action="contact" lang={lang} /></div>}
             <div className="flex flex-wrap items-center gap-4 md:col-span-2"><button className="btn-primary h-12 px-6">Submit enquiry <ArrowUpRight size={16} /></button><span className="text-xs text-gray-500">We’ll use your details to respond to your enquiry.</span></div>
           </form>}
           <aside className="panel space-y-5 p-6">

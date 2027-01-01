@@ -12,7 +12,8 @@ import { openReports, resolveReports } from "@/lib/reports";
 import { duplicatesOf } from "@/lib/listings";
 import { numberProven } from "@/lib/proven";
 import { photoUrl } from "@/lib/photos";
-import { recomputeRating } from "@/lib/reviews";
+import { recomputeRating, removeReview } from "@/lib/reviews";
+import Section from "@/components/Section";
 import Act from "../Act";
 export const dynamic = "force-dynamic";
 
@@ -78,6 +79,16 @@ async function moderateReview(fd: FormData) {
   if (why) await notifyUsers([r.userId], `Your review wasn't published: ${why}`, "/account");
   await recomputeRating(r.businessId);
   await audit(admin.id, `review.${status === "published" ? "publish" : "reject"}`, `review:${r.id}`, `business:${r.businessId}${why ? ` · ${why}` : ""}`);
+  revalidatePath("/admin/approvals");
+}
+
+// spam: gone for good, with its photos
+async function deleteReview(fd: FormData) {
+  "use server";
+  const id = Number(fd.get("id")), target = await db.review.findUnique({ where: { id }, select: { businessId: true } });
+  if (!target) return;
+  const admin = await requireAdminFor("approvals", target.businessId);
+  if (await removeReview(id)) await audit(admin.id, "review.delete", `review:${id}`, `business:${target.businessId}`);
   revalidatePath("/admin/approvals");
 }
 
@@ -153,6 +164,7 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
     db.businessChange.findMany({ where: { status: "pending", business: here }, include: { business: true }, orderBy: { updatedAt: "asc" } }),
     db.category.findMany({ select: { id: true, name: true } }),
   ]);
+  const decided = await db.review.findMany({ where: { business: here, status: { in: ["published", "rejected"] }, reports: 0 }, include: { business: true }, orderBy: { id: "desc" }, take: 100 });
   const mine = scope && new Set((await db.business.findMany({ where: here, select: { id: true } })).map((b) => b.id));
   const reports = (await openReports()).filter((r) => !mine || mine.has(r.businessId));
   const dups = new Map(await Promise.all(list.map(async (b) => [b.id, await duplicatesOf(b)] as const))); // BIZ-10
@@ -256,10 +268,23 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
             <div className={acts}>
               <Act action={moderateReview} fields={{ id: r.id, status: "published" }} tone="go">Publish</Act>
               <Act action={moderateReview} fields={{ id: r.id, status: "rejected" }} ask="Why? The reviewer sees this" tone="danger">Reject</Act>
+              <Act action={deleteReview} fields={{ id: r.id }} sure="Delete for good" tone="danger">Delete</Act>
             </div>
           </div>
         ))}
       </Queue>
+
+      <Section title="All other reviews" count={decided.length} sub="Published and rejected, the latest 100. Delete removes a review and its photos for good." empty="No other reviews yet.">
+        {decided.map((r) => (
+          <div key={r.id} className={row}>
+            <div className="min-w-0 space-y-1 break-words">
+              <p><a href={`/business/${r.business.slug}#reviews`} className="font-semibold text-pine-900 underline">{r.business.name}</a> · <span className="font-mono">{r.rating}★</span>{r.status === "rejected" && " · rejected"} · <span className="text-xs text-gray-500">{r.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}</span></p>
+              <p className="max-w-[65ch] text-gray-700">{r.text}</p>
+            </div>
+            <div className={acts}><Act action={deleteReview} fields={{ id: r.id }} sure="Delete for good" tone="danger">Delete</Act></div>
+          </div>
+        ))}
+      </Section>
     </main>
   );
 }

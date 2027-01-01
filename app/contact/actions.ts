@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { checkCaptcha } from "@/lib/captcha";
 import { db } from "@/lib/db";
 import { tellAdmins } from "@/lib/settings";
 import { REASONS } from "./reasons";
@@ -15,15 +16,18 @@ const Form = z.object({
 });
 
 // Plain form post, so it works without JavaScript: answer by redirecting back with ?sent=1 or ?error=
-// ponytail: a hidden "website" field catches simple bots, and 5 messages per email a day stops a flood; add a CAPTCHA if spam gets through
+// ponytail: a hidden "website" field catches simple bots, reCAPTCHA (when its keys are set) the rest, and 5 messages per email a day stops a flood
 export async function sendMessage(fd: FormData) {
   const base = fd.get("lang") === "hi" ? "/hi/contact" : "/contact";
   if (fd.get("website")) redirect(`${base}?sent=1`); // a bot filled the hidden field: look like it worked
   const p = Form.safeParse(Object.fromEntries(fd));
   if (!p.success) redirect(`${base}?error=invalid#contact`);
+  const check = await checkCaptcha(fd, "contact");
+  if (check === "fail") redirect(`${base}?error=captcha#contact`);
   const recent = await db.contactMessage.count({ where: { email: p.data.email, createdAt: { gt: new Date(Date.now() - 864e5) } } });
   if (recent >= 5) redirect(`${base}?error=limit#contact`);
-  await db.contactMessage.create({ data: p.data });
-  await tellAdmins("message", `New contact message from ${p.data.name}: ${p.data.subject}`, "/admin/messages");
+  // a low score may still be a customer: keep the message, marked, and don't alert anyone to it
+  await db.contactMessage.create({ data: { ...p.data, ...(check === "low" && { subject: `[Possible spam] ${p.data.subject}` }) } });
+  if (check === "ok") await tellAdmins("message", `New contact message from ${p.data.name}: ${p.data.subject}`, "/admin/messages");
   redirect(`${base}?sent=1#contact`);
 }

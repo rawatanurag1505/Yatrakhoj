@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* reCAPTCHA's floating badge: Google allows hiding it when the form carries its wording (components/Captcha.tsx) */
+.grecaptcha-badge { visibility: hidden; }
 
 /* Palette from the design files: deep blue (primary, "pine" keeps its name so every existing utility follows), orange (the call
    to action), a calmer green (kickers, success), snow (alternate section background) and cool slate neutrals. "gray" is remapped,

@@ -10,7 +10,7 @@ import { limit } from "./limit";
 
 export const DEFAULT_TITLE = "YatraKhoj - हर यात्रा की सही खोज";
 export const DEFAULT_DESCRIPTION = "Find trusted local stays, taxis, treks and guides in the Himalayas";
-export const ALERTS = [["support", "Owner support requests and replies"], ["message", "Contact form messages"], ["listing", "Listings, changes and claims waiting for approval"]] as const;
+export const ALERTS = [["support", "Owner support requests and replies"], ["message", "Contact form messages"], ["comment", "New blog comments"], ["listing", "Listings, changes and claims waiting for approval"]] as const;
 export type Alert = (typeof ALERTS)[number][0];
 
 // The layout calls this on every page, so a database error gives the defaults instead of breaking the page.

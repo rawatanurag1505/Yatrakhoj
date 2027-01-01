@@ -1,4 +1,6 @@
 import { REVIEW_REASONS } from "@/lib/reviews";
+import Captcha from "@/components/Captcha";
+import { captchaKey } from "@/lib/captcha";
 import Link from "@/components/L";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -377,6 +379,7 @@ export default async function Profile({ params, searchParams }: P) {
                   <p className="hint">{mine?.photos ? "New photos replace your current ones. " : ""}Reviews with photos are checked before they appear.</p>
                 </div>
                 <p className="text-xs text-gray-500">By posting you agree to our <Link href="/review-guidelines" className="underline">review guidelines</Link>.</p>
+                {captchaKey() && <Captcha siteKey={captchaKey()} action="review" lang={lang} />}
                 <button className="btn-primary">Submit review</button>
               </form>
             )}

@@ -7,7 +7,7 @@ import type { User } from "@prisma/client";
 import { checkOtp, otpOn, requestOtp } from "./auth";
 import { db } from "./db";
 import { deletePhotoFiles, processPhoto } from "./photos";
-import { recomputeRating } from "./reviews";
+import { removeReview } from "./reviews";
 
 const MOBILE = /^\d{10}$/;
 
@@ -50,11 +50,7 @@ export async function confirmChangeMobile(u: User, mobile: string, code: string)
 export const myReviews = (u: User) => db.review.findMany({ where: { userId: u.id }, orderBy: { createdAt: "desc" }, include: { business: { select: { slug: true, name: true } } } });
 
 export async function deleteReview(u: User, id: number) {
-  const r = await db.review.findFirst({ where: { id, userId: u.id } });
-  if (!r) return;
-  await db.review.delete({ where: { id } });
-  await Promise.all(r.photos.split(",").filter(Boolean).map(deletePhotoFiles));
-  await recomputeRating(r.businessId);
+  if (await db.review.count({ where: { id, userId: u.id } })) await removeReview(id);
 }
 
 // AUTH-10: removes the traveller's reviews, trips, sessions, push subscriptions and consents, then blanks the account so the number can sign up again.

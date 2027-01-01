@@ -2,6 +2,7 @@ import { ArrowsClockwise, BookmarkSimple, CalendarBlank, CaretRight, Clock, Face
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import BusinessCard, { cardInclude } from "@/components/BusinessCard";
+import Comments from "@/components/Comments";
 import Faqs from "@/components/Faq";
 import JsonLd, { breadcrumbs } from "@/components/JsonLd";
 import Link from "@/components/L";
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: P) {
 const ICONS = { instagram: InstagramLogo, facebook: FacebookLogo, x: XLogo, youtube: YoutubeLogo, linkedin: LinkedinLogo, website: Globe };
 const day = (d: Date, hi: boolean) => d.toLocaleDateString(hi ? "hi-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 
-export default async function Post({ params }: P) {
+export default async function Post({ params, searchParams }: P & { searchParams: Promise<{ sent?: string }> }) {
   const p = await load((await params).slug);
   if (!p) notFound();
   const [other, lang] = [await counterpart(p), await getLang()], hi = p.lang === "hi", page = p.kind === PAGE_KIND;
@@ -104,6 +105,7 @@ export default async function Post({ params }: P) {
               </div>
             </aside>
           )}
+          {!page && <Comments postId={p.id} slug={p.slug} lang={hi ? "hi" : "en"} waiting={(await searchParams).sent === "waiting"} />}
         </article>
         {!page && (
           <aside className="space-y-4 self-start lg:sticky lg:top-24">

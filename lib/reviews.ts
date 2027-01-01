@@ -9,11 +9,18 @@ import { ownBusinesses } from "./session";
 // ponytail: tiny word list; swap for a maintained Hindi/English list or a moderation API when volume grows
 const PROFANITY = /\b(fuck\w*|shit\w*|bitch\w*|bastard|chutiya|madarchod|bhenchod|behenchod|gandu|harami)\b/i;
 
-// REV-08: why a review must wait for a moderator, or null to publish straight away
-export function holdReason(text: string, reviewsByUserLastHour: number): string | null {
+// what marks any visitor's text (review or comment) for a moderator
+export function spamReason(text: string): string | null {
   if (PROFANITY.test(text)) return "profanity";
   if (/\d{10}/.test(text.replace(/[\s()+.-]/g, ""))) return "phone number";
   if (/https?:\/\/|www\.|\b[a-z0-9-]+\.(com|in|net|org|co)\b/i.test(text)) return "link";
+  return null;
+}
+
+// REV-08: why a review must wait for a moderator, or null to publish straight away
+export function holdReason(text: string, reviewsByUserLastHour: number): string | null {
+  const spam = spamReason(text);
+  if (spam) return spam;
   if (text.trim().length < 50) return "very short";
   if (reviewsByUserLastHour >= 3) return "burst";
   return null;
@@ -36,11 +43,21 @@ export async function recomputeRating(businessId: number) {
   await db.business.update({ where: { id: businessId }, data: { rating: a._avg.rating ?? 0, reviewCount: a._count } });
 }
 
+// Removes a review for good, with its photos, and takes it out of the rating. The caller checks who may.
+export async function removeReview(id: number) {
+  const r = await db.review.findUnique({ where: { id } });
+  if (!r) return null;
+  await db.review.delete({ where: { id } });
+  await Promise.all(r.photos.split(",").filter(Boolean).map(deletePhotoFiles));
+  await recomputeRating(r.businessId);
+  return r;
+}
+
 const EDIT_DAYS = 30;
 
 // Writes or edits one traveller's review of a business. The rules for it live here.
 // Returns the message to show; `error` means nothing was saved.
-export async function postReview(user: User, o: { slug: string; rating: number; text: string; get: (k: string) => unknown; files: File[]; ip: string; ua: string }) {
+export async function postReview(user: User, o: { slug: string; rating: number; text: string; get: (k: string) => unknown; files: File[]; ip: string; ua: string; hold?: string | null }) {
   const { slug, rating, text, files } = o;
   const fail = (error: string) => ({ error } as const);
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) return fail("Choose a star rating.");
@@ -64,7 +81,7 @@ export async function postReview(user: User, o: { slug: string; rating: number; 
     catch (e) { await Promise.all(added.map(deletePhotoFiles)); return fail(`${f.name}: ${(e as Error).message}`); }
   }
   // ponytail: every review with new photos waits for a moderator; add automated image safety (MEDIA-12) to skip this
-  const reason = holdReason(text, lastHour) ?? (added.length ? "has photos" : null);
+  const reason = holdReason(text, lastHour) ?? (added.length ? "has photos" : null) ?? o.hold ?? null;
   const verified = !!(await db.enquiry.findFirst({ where: { businessId: b.id, mobile: user.mobile } }));
   const aspects = JSON.stringify(parseAspects(b.category.groupName, o.get));
   // REV-15 groundwork

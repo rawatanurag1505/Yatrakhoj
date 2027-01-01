@@ -10,6 +10,7 @@ async function post(fields: Record<string, string>) {
 const ok = { name: "Test Person", email: "contact-check@example.com", phone: "+91 98765 43210", reason: "Website feedback", subject: "Checking", message: "This is a test message." };
 
 (async () => {
+  process.env.RECAPTCHA_SITE_KEY = ""; // the spam check has its own check: comments-check.ts
   await db.contactMessage.deleteMany({ where: { email: ok.email } });
   assert.match(await post(ok), /sent=1/); assert.equal(await db.contactMessage.count({ where: { email: ok.email } }), 1);
   assert.match(await post({ ...ok, email: "not-an-email" }), /error=invalid/);

@@ -675,6 +675,7 @@ model Post {
   byline        Author?        @relation(fields: [bylineId], references: [id], onDelete: SetNull) // the writer shown on the article
   bylineId      Int?
   revisions     PostRevision[]
+  comments      Comment[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 }
@@ -688,6 +689,19 @@ model Author {
   links     String   @default("") // JSON {instagram, facebook, x, youtube, linkedin, website}: https addresses only, see lib/authors.ts
   posts     Post[]
   createdAt DateTime @default(now())
+}
+
+// A visitor's comment on a blog article, see lib/comments.ts
+model Comment {
+  id        Int      @id @default(autoincrement())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId    Int
+  name      String
+  text      String
+  status    String   @default("pending") // pending|published
+  createdAt DateTime @default(now())
+
+  @@index([postId, status])
 }
 
 // CMS-06: the text as it was before an edit
