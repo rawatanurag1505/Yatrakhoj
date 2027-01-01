@@ -144,7 +144,9 @@ These terms are governed by the laws of India, and courts in Uttarakhand have ju
 
 - **Duplicate or wrong charges:** if you are charged twice, charged the wrong amount, or paid for a plan that was not activated, contact us and we will correct it or refund the affected amount.
 - **Service failure:** if a paid feature does not work and we cannot fix it within a reasonable time, we may refund the unused portion of that plan.
-- **Refunded payments and referrals:** a full refund ends the paid plan and returns the listing to the Free plan. A partial refund keeps the plan active. If a full refund is issued, any referral credit earned from that first payment is cancelled.
+- **What a full refund changes:** it removes only what the refunded payment paid for. Refunding a plan purchase or renewal takes away the time it added, and the listing returns to the Free plan if no paid time is left. Refunding an upgrade returns you to the plan you had before it, with the same expiry date; if you have since renewed the higher plan, that renewal stays. A partial refund keeps your plan as it is.
+- **Auto-renewal after a refund:** it is switched off if the refunded payment was an automatic renewal, or if the full refund leaves you on a different plan from the one set to renew.
+- **Referral credits:** credits used on a fully refunded payment are returned to you. If a business you referred has no paid payment left after a full refund, the unused credit you earned for referring it is cancelled.
 - **Change of mind:** because paid plans give immediate access to digital listing features, payments are generally non-refundable once the plan is active, except where required by law or where we agree otherwise in writing.
 
 ## How to request a refund
