@@ -1,6 +1,8 @@
 // Self-check for the low-priority security audit fixes that run outside a web request.
 // Run: npx tsx --env-file=.env scripts/low-check.ts
 import assert from "node:assert/strict";
+import nextConfig from "../next.config";
+import { config } from "../middleware";
 import type { User } from "@prisma/client";
 import { clickAllowed, ipBucket, passwordAllowed } from "../lib/limit";
 import { mayLink } from "../lib/crm";
@@ -57,6 +59,14 @@ async function main() {
   assert.equal(mayLink(exec, { createdById: 8 }), false);
   assert.equal(mayLink(exec, { createdById: null }), false, "self-registered");
   assert.ok(mayLink({ id: 1, isAdmin: true } as User, { createdById: 8 }));
+
+  // uploads: middleware must not sit in front of the video route, nor cut photo uploads short
+  const skipped = (path: string) => !new RegExp(`^${config.matcher[0]}$`).test(path);
+  assert.ok(skipped("/dashboard/3/video"));
+  for (const path of ["/", "/dashboard/3", "/business/x", "/dashboard/3/videos"]) assert.ok(!skipped(path), path);
+  assert.equal(nextConfig.experimental!.middlewareClientMaxBodySize, nextConfig.experimental!.serverActions!.bodySizeLimit);
+  const headers = await nextConfig.headers!();
+  assert.ok(headers[0].headers.some((h) => h.key === "X-Content-Type-Options"));
 
   console.log("low-check: all passed");
 }

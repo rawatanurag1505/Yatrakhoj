@@ -23,4 +23,5 @@ export function middleware(req: NextRequest) {
   return remember(NextResponse.next({ request: { headers } }), "en");
 }
 
-export const config = { matcher: ["/((?!_next/|api/|media/|icon.svg|.*\\..*).*)"] };
+// The video upload is left out: it is up to 100 MB, and middleware would hold and cut the body.
+export const config = { matcher: ["/((?!_next/|api/|media/|icon.svg|dashboard/[^/]+/video$|.*\\..*).*)"] };
