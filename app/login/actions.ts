@@ -7,7 +7,7 @@ import { mailOn, RESET_COOKIE } from "@/lib/email";
 import { sendConfirm } from "@/lib/preferences";
 import { db } from "@/lib/db";
 import { checkOtp, checkPassword, digest, otpOn, requestOtp, verifyOtp } from "@/lib/auth";
-import { clientIp, limit } from "@/lib/limit";
+import { clientIp, limit, passwordAllowed } from "@/lib/limit";
 import { audit } from "@/lib/admin";
 import { createSession, endSession, safeNext } from "@/lib/session";
 
@@ -30,7 +30,7 @@ export type Signup = { name: string; email: string; password: string };
 export async function loginWithEmail(email: string, password: string, next: string, code = ""): Promise<{ error?: string; sentTo?: string }> {
   email = String(email).trim().toLowerCase(); password = String(password);
   const ip = await clientIp();
-  if ((ip && !(await limit(`pw-ip:${digest(ip)}`, 30, 3600_000))) || !(await limit(`pw:${digest(email)}`, 10, 3600_000)))
+  if (!(await passwordAllowed(ip, email)))
     return { error: "Too many attempts. Try again later." };
   const u = await emailLogin(email, password);
   if (!u) return { error: otpOn() ? "Wrong email or password, or the email isn't confirmed yet. You can log in with a mobile code instead." : "Wrong email or password." };
@@ -38,6 +38,8 @@ export async function loginWithEmail(email: string, password: string, next: stri
     const r = code ? await checkOtp(u.mobile, String(code)) : await requestOtp(u.mobile);
     if (!r.ok) return { error: r.error };
     if (!code) return { sentTo: u.mobile.slice(-4) };
+    // password and code together: the account holder has this number
+    await db.user.updateMany({ where: { id: u.id, mobileVerifiedAt: null }, data: { mobileVerifiedAt: new Date() } });
   }
   await createSession(u.id);
   if (isAdminAccount(u)) await audit(u.id, "admin.login", `user:${u.id}`); // RBAC-07

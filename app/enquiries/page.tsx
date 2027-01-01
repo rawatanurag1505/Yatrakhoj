@@ -11,14 +11,16 @@ export const metadata = { title: "My enquiries", robots: { index: false } };
 async function outcome(fd: FormData) {
   "use server";
   const u = await currentUser();
-  if (!u) return;
+  if (!u?.mobileVerifiedAt) return;
   await setOutcome(u.mobile, Number(fd.get("id")), String(fd.get("outcome")));
   revalidatePath("/enquiries");
 }
 
 export default async function MyEnquiries() {
   const u = await requireUser("/enquiries");
-  const [list, prompts] = await Promise.all([myEnquiries(u.mobile), reviewPrompts(u)]);
+  // enquiries are found by mobile number, so only a proven number may see them
+  const proven = !!u.mobileVerifiedAt;
+  const [list, prompts] = proven ? await Promise.all([myEnquiries(u.mobile), reviewPrompts(u)]) : [[], []];
   return (
     <AccountShell title="My enquiries" intro={<>Enquiries you sent on WhatsApp through YatraKhoj from <span className="font-mono">{u.mobile}</span>.</>}>
       {/* REV-14: a few days after an enquiry, ask how it went */}
@@ -44,6 +46,7 @@ export default async function MyEnquiries() {
                   <button aria-pressed={e.outcome === o} className={`chip h-8 ${e.outcome === o ? "bg-ink text-white" : ""}`}>{o === "booked" ? "Booked" : "Not booked"}</button></form>))}
             </div>
           </li>))}</ul>
+          : !proven ? <p className="notice">To see your enquiries here, your number {u.mobile} has to be confirmed by an SMS code. Log in with a mobile code once codes are available. The businesses have already received your enquiries on WhatsApp.</p>
           : <Empty icon={ChatCircleText} title="No enquiries yet" text="Tap “Enquire on WhatsApp” on any listing and it shows up here." cta="Find places" />}
         {list.length > 0 && <p className="hint">Your answer is just for our records and helps us show which listings get real bookings. The business can&apos;t see it.</p>}
       </section>

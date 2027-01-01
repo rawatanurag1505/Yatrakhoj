@@ -26,6 +26,7 @@ const ask = (q: string, hidden = false) => new Promise<string>((res) => { proces
   if (other) fail("That email already belongs to another account.");
   const data = { email, emailVerifiedAt: new Date(), isAdmin: true, blocked: false, passwordHash: hashPassword(pw) };
   const u = await db.user.upsert({ where: { mobile }, update: data, create: { mobile, name: "Admin", ...data } });
+  await db.session.deleteMany({ where: { userId: u.id } }); // whoever was signed in on this number before is out
   console.log(`Done: ${email} is a site admin (account ${u.id}). Sign in at /login with email and password.`);
   rl.close(); await db.$disconnect();
 })();

@@ -6,11 +6,22 @@ import StatusPill from "@/components/StatusPill";
 import { db } from "@/lib/db";
 import { photoUrl } from "@/lib/photos";
 import { requireUser } from "@/lib/session";
+import { otpOn } from "@/lib/auth";
+import { answerInvite, myInvites } from "@/lib/staff";
+import { revalidatePath } from "next/cache";
 export const dynamic = "force-dynamic";
+async function answer(fd: FormData) {
+  "use server";
+  const user = await requireUser("/dashboard");
+  await answerInvite(user, Number(fd.get("bid")), fd.get("ok") === "1");
+  revalidatePath("/dashboard");
+}
+
 export default async function MyBusinesses({ searchParams }: { searchParams: Promise<{ submitted?: string; msg?: string }> }) {
   const user = await requireUser("/dashboard");
+  const invites = await myInvites(user.id);
   const [list, sp] = await Promise.all([
-    db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, include: { category: true, destination: true, photos: { orderBy: { position: "asc" }, take: 1 }, _count: { select: { enquiries: { where: { status: "new" } } } } } }),
+    db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id, pending: false } } }] }, include: { category: true, destination: true, photos: { orderBy: { position: "asc" }, take: 1 }, _count: { select: { enquiries: { where: { status: "new" } } } } } }),
     searchParams,
   ]);
   const submitted = sp.submitted && <>
@@ -29,6 +40,13 @@ export default async function MyBusinesses({ searchParams }: { searchParams: Pro
         {!!list.length && <Link href="/register" className="btn-primary h-10"><Plus size={16} />List a business</Link>}
       </div>
       {submitted}
+      {invites.map((i) => (
+        <div key={i.id} className="notice flex flex-wrap items-center justify-between gap-3">
+          <p><b>{i.business.name}</b> asked you to join as staff.{otpOn() && !user.mobileVerifiedAt && " Log in with a mobile code first to accept."}</p>
+          <div className="flex gap-2">{([["1", "Accept"], ["0", "Decline"]] as const).map(([v, label]) => (
+            <form key={v} action={answer}><input type="hidden" name="bid" value={i.businessId} /><input type="hidden" name="ok" value={v} /><button className="btn-ghost h-9 px-4">{label}</button></form>))}</div>
+        </div>
+      ))}
       {list.length ? (
         <ul className="divide-y divide-gray-200 border-b border-gray-200">
           {list.map((b, i) => (

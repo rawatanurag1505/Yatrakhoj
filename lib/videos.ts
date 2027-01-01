@@ -99,3 +99,10 @@ export function parseRange(h: string, size: number): { start: number; end: numbe
   const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
   return start <= end && start < size ? { start, end } : null;
 }
+
+// Reads an upload, stopping at `max` bytes. A chunked body declares no length, so the bytes are counted as they arrive.
+export async function cappedForm(req: Request, max: number): Promise<FormData | null> {
+  let seen = 0;
+  const body = req.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, c) { if ((seen += chunk.byteLength) > max) c.error(new Error("too big")); else c.enqueue(chunk); } }));
+  try { return await new Response(body, { headers: { "content-type": req.headers.get("content-type") ?? "" } }).formData(); } catch { return null; }
+}

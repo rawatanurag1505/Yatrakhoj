@@ -23,6 +23,9 @@ export async function duplicate(mobile: string) {
   return p ? `already a prospect (${p.name})` : b ? `already listed (${b.name})` : null;
 }
 
+// Linking a prospect to a listing shows its claim link and payments: an executive may only link one they created.
+export const mayLink = (u: User, b: { createdById: number | null }) => u.isAdmin || b.createdById === u.id;
+
 // CRM-08. ponytail: least-loaded sales executive instead of strict round-robin or destination rules
 export async function nextExecutive() {
   const execs = await db.user.findMany({ where: { isSales: true, blocked: false }, select: { id: true, _count: { select: { prospects: { where: { stage: { in: OPEN } } } } } } });

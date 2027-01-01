@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { audit, reason, requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
-import { assignRole } from "@/lib/roles";
+import { assignRole, grantTeam } from "@/lib/roles";
+import { otpOn } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 // ADM-05: blocking ends every session at once; currentUser() also refuses blocked users, so nothing else needs a check
@@ -29,7 +30,8 @@ async function setSales(fd: FormData) {
   "use server";
   const admin = await requireAdmin("super"), id = Number(fd.get("id")), isSales = fd.get("sales") === "1", why = reason(fd);
   if (!why) return;
-  await db.user.update({ where: { id }, data: { isSales } });
+  const err = await grantTeam(id, "isSales", isSales, String(fd.get("password") ?? ""));
+  if (err) redirect(`/admin/users?msg=${encodeURIComponent(err)}`);
   await audit(admin.id, isSales ? "user.sales.grant" : "user.sales.revoke", `user:${id}`, why);
   revalidatePath("/admin/users");
 }
@@ -39,7 +41,8 @@ async function setVerifier(fd: FormData) {
   "use server";
   const admin = await requireAdmin("super"), id = Number(fd.get("id")), on = fd.get("on") === "1", why = reason(fd);
   if (!why) return;
-  await db.user.update({ where: { id }, data: { isVerifier: on } });
+  const err = await grantTeam(id, "isVerifier", on, String(fd.get("password") ?? ""));
+  if (err) redirect(`/admin/users?msg=${encodeURIComponent(err)}`);
   await audit(admin.id, on ? "user.verifier.grant" : "user.verifier.revoke", `user:${id}`, why);
   revalidatePath("/admin/users");
 }
@@ -66,8 +69,8 @@ async function saveBlocklist(fd: FormData) {
 }
 
 // one permission: what it allows, whether it is on, and the reason box that changes it (the reason goes to the audit log)
-function Access({ icon, title, hint, on, verb, action, fields, danger }: {
-  icon: React.ReactNode; title: string; hint: string; on: boolean; verb: string; action: (fd: FormData) => Promise<void>; fields: Record<string, number>; danger?: boolean;
+function Access({ icon, title, hint, on, verb, action, fields, danger, needsPassword }: {
+  icon: React.ReactNode; title: string; hint: string; on: boolean; verb: string; action: (fd: FormData) => Promise<void>; fields: Record<string, number>; danger?: boolean; needsPassword?: boolean;
 }) {
   return (
     <details className="group">
@@ -79,6 +82,7 @@ function Access({ icon, title, hint, on, verb, action, fields, danger }: {
       <form action={action} className="space-y-2 pb-4 sm:pl-12">
         {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <label className="label">Reason<input name="reason" required maxLength={300} className="input" /></label>
+        {needsPassword && <label className="label">New password for them (their number was never confirmed)<input name="password" type="password" required minLength={10} autoComplete="new-password" className="input" /></label>}
         <button className={`btn h-10 w-full text-sm text-white ${danger && !on ? "bg-red-700 hover:bg-red-800" : "bg-pine-800 hover:bg-pine-900"}`}>{danger ? `Confirm ${verb.toLowerCase()}` : `${verb} ${title.toLowerCase()} access`}</button>
       </form>
     </details>
@@ -123,12 +127,12 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
             <div key={u.id} className="grid items-center gap-x-4 gap-y-2 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.3fr)_7rem]">
               <div className="min-w-0"><p className="truncate font-semibold text-gray-900">{u.name ?? "No name yet"}</p><p className="font-mono text-gray-600">{u.mobile}</p></div>
               <div className="flex flex-wrap items-center gap-1.5">{type}
-                {u.isSales && chip("sales", "bg-blue-50 text-blue-800")}{u.isVerifier && chip("verifier", "bg-pine-50 text-pine-800")}{u.blocked && chip("blocked", "bg-red-50 text-red-700")}</div>
+                {u.isSales && chip("sales", "bg-blue-50 text-blue-800")}{u.isVerifier && chip("verifier", "bg-pine-50 text-pine-800")}{u.blocked && chip("blocked", "bg-red-50 text-red-700")}{!u.mobileVerifiedAt && chip("number not proven", "bg-amber-50 text-amber-800")}</div>
               <p className="text-xs text-gray-500"><span className="font-mono">{u._count.businesses}</span> businesses · <span className="font-mono">{u._count.reviews}</span> reviews<span className="block">Joined {u.createdAt.toLocaleDateString("en-IN")}</span></p>
               <div className="md:justify-self-end">{u.isAdmin ? <span className="text-xs text-gray-500">Super admin</span> : (
                 <Drawer label="Manage" title={who} ariaLabel={`Manage ${who}`}>
                   <div className="space-y-6">
-                    <p className="font-mono text-gray-600">{u.mobile}</p>
+                    <p className="font-mono text-gray-600">{u.mobile}{u.email && ` · ${u.email}`}</p>
                     <form action={setRole} className="space-y-3 border-t-2 border-pine-900 pt-3"><input type="hidden" name="id" value={u.id} />
                       <h3 className="font-bold text-pine-900">Admin role</h3>
                       <label className="label">Role<select name="role" defaultValue={u.adminRoleId ?? ""} className="input"><option value="">No admin role</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
@@ -138,8 +142,8 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                     <div className="border-t-2 border-pine-900 pt-3">
                       <h3 className="font-bold text-pine-900">Access</h3>
                       <div className="divide-y divide-gray-200">
-                        <Access key={`sales-${u.isSales}`} icon={<Briefcase size={18} />} title="Sales" hint="Works the sales pipeline and prospects." on={u.isSales} verb={u.isSales ? "Remove" : "Grant"} action={setSales} fields={{ id: u.id, sales: u.isSales ? 0 : 1 }} />
-                        <Access key={`verifier-${u.isVerifier}`} icon={<SealCheck size={18} />} title="Verifier" hint="Checks uploaded business documents." on={u.isVerifier} verb={u.isVerifier ? "Remove" : "Grant"} action={setVerifier} fields={{ id: u.id, on: u.isVerifier ? 0 : 1 }} />
+                        <Access key={`sales-${u.isSales}`} icon={<Briefcase size={18} />} title="Sales" hint="Works the sales pipeline and prospects." on={u.isSales} verb={u.isSales ? "Remove" : "Grant"} needsPassword={!u.isSales && !u.mobileVerifiedAt && !otpOn()} action={setSales} fields={{ id: u.id, sales: u.isSales ? 0 : 1 }} />
+                        <Access key={`verifier-${u.isVerifier}`} icon={<SealCheck size={18} />} title="Verifier" hint="Checks uploaded business documents." on={u.isVerifier} verb={u.isVerifier ? "Remove" : "Grant"} needsPassword={!u.isVerifier && !u.mobileVerifiedAt && !otpOn()} action={setVerifier} fields={{ id: u.id, on: u.isVerifier ? 0 : 1 }} />
                         <Access key={`blocked-${u.blocked}`} danger icon={<Prohibit size={18} />} title="Block" hint={u.blocked ? "Cannot log in." : "Signs them out everywhere and stops them logging in."} on={u.blocked} verb={u.blocked ? "Unblock" : "Block"} action={setBlocked} fields={{ id: u.id, blocked: u.blocked ? 0 : 1 }} />
                       </div>
                     </div>

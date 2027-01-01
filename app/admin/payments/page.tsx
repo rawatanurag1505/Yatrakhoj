@@ -16,7 +16,7 @@ import { photoUrl } from "@/lib/photos";
 import Act from "../Act";
 export const dynamic = "force-dynamic";
 
-const STATUSES = ["pending_approval", "paid", "created", "failed", "rejected", "refunded", "partially_refunded"];
+const STATUSES = ["pending_approval", "paid", "created", "failed", "rejected", "refunded", "partially_refunded", "unapplied"];
 const back = (msg: string) => redirect(`/admin/payments?msg=${encodeURIComponent(msg)}`);
 
 // ADM-11: who invoices come from. Only invoices issued from now on use it.
@@ -67,7 +67,10 @@ async function review(fd: FormData) {
   "use server";
   const admin = await requireAdmin("payments"), id = Number(fd.get("id")), ok = fd.get("ok") === "1", why = reason(fd);
   if (ok) {
-    if (!(await activate(id, { approvedById: admin.id }))) return back("That payment was already handled.");
+    if (!(await activate(id, { approvedById: admin.id }))) {
+      const p = await db.payment.findUnique({ where: { id } });
+      return back(p?.status === "unapplied" ? p.failureReason! : "That payment was already handled.");
+    }
     await audit(admin.id, "payment.approve", `payment:${id}`, why || undefined);
   } else {
     if (!why) return;
@@ -155,7 +158,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
                 <Act action={review} fields={{ id: p.id, ok: 1 }} tone="go">Approve and activate</Act>
                 <Act action={review} fields={{ id: p.id, ok: 0 }} ask="Reason to reject" tone="danger">Reject</Act>
               </div>}
-              {["paid", "partially_refunded"].includes(p.status) && <Drawer label="Refund" ariaLabel={`Refund payment ${p.id}`} title={`Refund payment #${p.id}`}>
+              {["paid", "partially_refunded", "unapplied"].includes(p.status) && <Drawer label="Refund" ariaLabel={`Refund payment ${p.id}`} title={`Refund payment #${p.id}`}>
                 <form action={doRefund} data-nodraft className="space-y-4">
                   <input type="hidden" name="id" value={p.id} />
                   <label className="label">Amount in ₹<input name="amount" type="number" min={1} step="0.01" max={(p.totalPaise - p.refundedPaise) / 100} defaultValue={(p.totalPaise - p.refundedPaise) / 100} className="input" /></label>

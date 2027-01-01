@@ -14,6 +14,9 @@ export async function businessFromForm(fd: FormData): Promise<Prisma.BusinessUnc
   ]);
   const phone = g("phone") || wa;
   if (!name || !dest || !cat || !g("address")) return "Fill in the name, category, destination and address.";
+  // the same caps as the owner's edit form and the import, which cut anything longer
+  if (name.length > 100 || g("address").length > 200 || g("owner").length > 80 || g("description").length > 2000)
+    return "Keep the name to 100 characters, the address to 200, the owner's name to 80 and the description to 2,000.";
   if (!/^\d{10}$/.test(wa) || !/^\d{10}$/.test(phone)) return "Phone and WhatsApp numbers are 10 digits.";
   if (g("description").length < 50) return "Describe your business in at least 50 characters.";
   // MAP-02: optional at sign-up, but if given it has to be near the destination

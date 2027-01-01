@@ -82,13 +82,13 @@ async function flow() {
     assert.equal(up.plan, "growth");
     assert.equal(up.planExpiresAt!.getTime(), cur.planExpiresAt!.getTime());
 
-    // partial refund keeps the plan, full refund drops to free
+    // partial refund keeps the plan, refunding an upgrade in full goes back to the plan before it
     await refund(r3.id, 100);
     assert.equal((await db.business.findUniqueOrThrow({ where: { id: b.id } })).plan, "growth");
     await assert.rejects(refund(r3.id, r3.totalPaise));
     await refund(r3.id, r3.totalPaise - 100);
     assert.equal((await db.payment.findUniqueOrThrow({ where: { id: r3.id } })).status, "refunded");
-    assert.equal((await db.business.findUniqueOrThrow({ where: { id: b.id } })).plan, "free");
+    assert.equal((await db.business.findUniqueOrThrow({ where: { id: b.id } })).plan, "starter");
 
     // daily job: reminder once per threshold, then expiry after grace
     await db.business.update({ where: { id: b.id }, data: { plan: "starter", planExpiresAt: new Date(Date.now() + 10 * DAY), remindersSent: "" } });

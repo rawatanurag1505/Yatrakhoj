@@ -23,7 +23,10 @@ async function setStatus(fd: FormData) {
   const why = status === "rejected" ? reason(fd) : null; // VER-02: a rejection says why
   if (!["approved", "rejected"].includes(status) || why === "") return;
   const before = await db.business.findUnique({ where: { id }, select: { approvedAt: true } });
-  const b = await db.business.update({ where: { id }, data: { status, reviewNote: why, reviewStartedAt: null, ...(status === "approved" && !before?.approvedAt ? { approvedAt: new Date() } : {}) } });
+  // only a waiting listing is decided here: suspending and reinstating belong to Businesses
+  const r = await db.business.updateMany({ where: { id, status: "pending" }, data: { status, reviewNote: why, reviewStartedAt: null, ...(status === "approved" && !before?.approvedAt ? { approvedAt: new Date() } : {}) } });
+  if (!r.count) return;
+  const b = await db.business.findUniqueOrThrow({ where: { id } });
   await notifyOwner(id, status === "approved" ? `${b.name} is approved and live.` : `${b.name} wasn't approved: ${why}`, `/dashboard/${id}`);
   await audit(admin.id, `business.${status === "approved" ? "approve" : "reject"}`, `business:${id}`, why ?? undefined);
   revalidatePath("/admin/approvals");
@@ -92,7 +95,7 @@ async function deleteReview(fd: FormData) {
   revalidatePath("/admin/approvals");
 }
 
-// BIZ-11: public claims; the claimant already proved the listed number by OTP
+// BIZ-11: public claims. Each claimant has the listed number on their account; the queue says whether a code proved it
 async function claim(fd: FormData) {
   "use server";
   const id = Number(fd.get("id")), admin = await requireAdminFor("approvals", id), approve = fd.get("ok") === "1";
@@ -158,7 +161,7 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
   const { msg } = await searchParams;
   const scope = scopeOf(await requireAdmin("approvals")), here = scope ? { destinationId: { in: scope } } : {};
   const [list, reviews, claims, changes, cats] = await Promise.all([
-    db.business.findMany({ where: { status: "pending", ...here }, orderBy: { submittedAt: "asc" }, include: { category: true, destination: true, owner: { select: { mobile: true } }, photos: { orderBy: { position: "asc" } } } }),
+    db.business.findMany({ where: { status: "pending", ...here }, orderBy: { submittedAt: "asc" }, include: { category: true, destination: true, owner: { select: { mobile: true, mobileVerifiedAt: true } }, photos: { orderBy: { position: "asc" } } } }),
     db.review.findMany({ where: { business: here, OR: [{ status: "pending" }, { reports: { gt: 0 } }] }, include: { business: true }, orderBy: { reports: "desc" } }),
     db.business.findMany({ where: { ownerId: null, claimById: { not: null }, ...here }, include: { destination: true }, orderBy: { claimAt: "asc" } }),
     db.businessChange.findMany({ where: { status: "pending", business: here }, include: { business: true }, orderBy: { updatedAt: "asc" } }),
@@ -169,7 +172,7 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
   const reports = (await openReports()).filter((r) => !mine || mine.has(r.businessId));
   const dups = new Map(await Promise.all(list.map(async (b) => [b.id, await duplicatesOf(b)] as const))); // BIZ-10
   const catName = new Map(cats.map((c) => [c.id, c.name]));
-  const claimants = new Map((await db.user.findMany({ where: { id: { in: claims.map((c) => c.claimById!) } }, select: { id: true, mobile: true, name: true } })).map((u) => [u.id, u]));
+  const claimants = new Map((await db.user.findMany({ where: { id: { in: claims.map((c) => c.claimById!) } }, select: { id: true, mobile: true, name: true, mobileVerifiedAt: true } })).map((u) => [u.id, u]));
   const queues = [["new", "New listings", list.length], ["reports", "Reports", reports.length], ["edits", "Edited listings", changes.length], ["claims", "Ownership claims", claims.length], ["reviews", "Reviews", reviews.length]] as const;
   const total = queues.reduce((t, q) => t + q[2], 0);
   const row = "grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-start", acts = "flex flex-wrap items-start gap-2 md:justify-end";
@@ -194,7 +197,7 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
               <p className="flex flex-wrap gap-x-3"><a className="text-xs underline" href={`/dashboard/${b.id}`}>Open listing</a>
                 {b.lat != null && <a className="text-xs underline" target="_blank" rel="noopener" href={`https://www.openstreetmap.org/?mlat=${b.lat}&mlon=${b.lng}#map=16/${b.lat}/${b.lng}`}>Map pin</a>}
                 <Waiting since={b.submittedAt} />{b.reviewStartedAt && <span className="text-xs font-bold text-pine-700">under review</span>}</p>
-              {!numberProven(b, b.owner?.mobile) && <p className="text-xs font-bold text-orange-700">WhatsApp number not confirmed by the owner</p>}
+              {!numberProven(b, b.owner) && <p className="text-xs font-bold text-orange-700">WhatsApp number not confirmed by the owner</p>}
               {!!dups.get(b.id)?.length && <p className="text-xs font-bold text-red-700">Possible duplicate of {dups.get(b.id)!.map((d, i) => <a key={d.id} href={`/dashboard/${d.id}`} className="underline">{i > 0 && ", "}{d.name}</a>)}</p>}
               {/* MEDIA-07: new businesses' photos are checked here, before the listing goes live */}
               <div className="flex flex-wrap gap-1">{b.photos.map((p) => <img key={p.id} src={photoUrl(p.file, true)} alt={p.alt} className="h-12 w-16 rounded-lg object-cover" />)}</div>
@@ -244,7 +247,9 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
             <div className="min-w-0 space-y-1 text-sm">
               <p className="font-semibold text-pine-900">{b.name}</p>
               <p className="text-gray-600">{b.destination.name} · listed {b.whatsapp}{b.phone && ` / ${b.phone}`}</p>
-              <p>Claimed by {u?.name ?? "—"} ({u?.mobile}), signed in by OTP with the listed number · {b.claimAt?.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
+              <p>Claimed by {u?.name ?? "—"} ({u?.mobile}) · {b.claimAt?.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
+              {u?.mobileVerifiedAt ? <p className="text-xs font-bold text-pine-700">Number proven by SMS code</p>
+                : <p className="text-xs font-bold text-red-700">Number NOT proven: anyone could have typed it. Call the listed number before approving.</p>}
               <a className="text-xs underline" href={`/business/${b.slug}`}>Open listing</a>
             </div>
             <div className={acts}>

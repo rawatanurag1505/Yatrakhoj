@@ -13,7 +13,7 @@ import { confirmChangeMobile, deleteAccount, deleteReview, startChangeMobile } f
     await db.user.deleteMany({ where: { mobile: { in: [A, B, C] } } });
   };
   await clean();
-  let u = await db.user.create({ data: { mobile: A, name: "Test" } });
+  let u = await db.user.create({ data: { mobile: A, name: "Test", mobileVerifiedAt: new Date() } });
   const b = await db.business.findFirstOrThrow({ where: { status: "approved" } });
   await db.enquiry.create({ data: { ref: "ACC-TEST", businessId: b.id, name: "T", mobile: A, details: "{}" } });
 

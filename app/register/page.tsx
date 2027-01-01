@@ -5,6 +5,7 @@ import BusinessForm from "@/components/BusinessForm";
 import { businessFromForm } from "@/lib/business";
 import { db } from "@/lib/db";
 import { planLimits } from "@/lib/limits";
+import { limit } from "@/lib/limit";
 import { addPhotos } from "@/lib/media";
 import { currentUser } from "@/lib/session";
 import { tellAdmins } from "@/lib/settings";
@@ -15,6 +16,7 @@ async function create(fd: FormData) {
   if (!user) redirect("/login?mode=signup&next=/register");
   const data = await businessFromForm(fd);
   if (typeof data === "string") redirect(`/register?msg=${encodeURIComponent(data)}`);
+  if (!(await limit(`listing:${user.id}`, 5, 86400_000))) redirect(`/register?msg=${encodeURIComponent("That is a lot of listings for one day. Try again tomorrow.")}`);
   const { id } = await db.business.create({ data: { ...data, ownerId: user.id } });
   // the listing is kept even if a photo is refused; the owner adds it again from the dashboard
   const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);

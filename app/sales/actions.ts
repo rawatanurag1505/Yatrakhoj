@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { User } from "@prisma/client";
 import { audit, requireSales } from "@/lib/admin";
-import { cleanMobile, duplicate, importRows, istInput, mine, MOVABLE, nextExecutive, OFFLINE, SOURCES, STAGE_LABEL, type Stage } from "@/lib/crm";
+import { cleanMobile, duplicate, importRows, istInput, mayLink, mine, MOVABLE, nextExecutive, OFFLINE, SOURCES, STAGE_LABEL, type Stage } from "@/lib/crm";
 import { db } from "@/lib/db";
 import { createPayment, rupees } from "@/lib/payments";
 import { processPhoto } from "@/lib/photos";
@@ -115,6 +115,8 @@ export async function convert(fd: FormData) {
   const u = await requireSales(), id = Number(fd.get("id")), p = await load(u, id);
   if (!p || p.businessId) back(`/sales/p/${id}`, "Already converted.");
   const existing = await db.business.findFirst({ where: { whatsapp: "91" + p!.mobile } });
+  // linking shows that listing's claim link and payments, so it has to be their own
+  if (existing && !mayLink(u, existing)) back(`/sales/p/${id}`, "That number is already listed by someone else. Ask an admin to link it.");
   const b = existing ?? await db.business.create({ data: {
     slug: `${p!.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${p!.destination.slug}-${Date.now().toString(36)}`,
     name: p!.name, description: `${p!.name}: ${p!.category.name.toLowerCase()} in ${p!.destination.name}.`, ownerName: p!.contact,

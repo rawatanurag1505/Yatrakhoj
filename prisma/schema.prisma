@@ -173,6 +173,7 @@ model Business {
 model User {
   id           Int        @id @default(autoincrement())
   mobile       String     @unique // 10 digits
+  mobileVerifiedAt DateTime? // set only when an SMS code proved the number; null = typed at sign-up and trusted by nobody
   name         String?
   photo        String?    // TRV-01: profile photo id (uploads/), shown in the header and on reviews
   email        String?    // ANL-07: for the weekly summary; only used once emailVerifiedAt is set (the owner clicked the link we mailed)
@@ -360,6 +361,7 @@ model BusinessStaff {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId     Int
   perms      String   // comma-separated: enquiries,photos,reviews
+  pending    Boolean  @default(false) // invited, not yet accepted: grants nothing
   createdAt  DateTime @default(now())
 
   @@unique([businessId, userId])
@@ -388,7 +390,9 @@ model Payment {
   totalPaise        Int
   customerGstin     String?
   method            String    // razorpay|cash|bank|upi
-  status            String    @default("created") // created|paid|failed|pending_approval|rejected|refunded|partially_refunded
+  status            String    @default("created") // created|paid|failed|pending_approval|rejected|refunded|partially_refunded|unapplied (paid, but its price was out of date)
+  quotedPlan        String?   // what the business had when this was priced; an upgrade is only applied while both still hold
+  quotedExpiresAt   DateTime?
   razorpayOrderId   String?   @unique
   razorpayPaymentId String?   @unique
   reference         String?   // offline: UTR / receipt number

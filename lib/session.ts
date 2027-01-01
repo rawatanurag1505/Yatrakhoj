@@ -46,17 +46,18 @@ export const PERMS = ["enquiries", "photos", "reviews"] as const;
 export type Perm = (typeof PERMS)[number];
 export const ownBusinesses = (u: User, perm?: Perm | "any"): Prisma.BusinessWhereInput =>
   u.isAdmin ? {} : !perm ? { ownerId: u.id }
-    : { OR: [{ ownerId: u.id }, { staff: { some: { userId: u.id, ...(perm !== "any" && { perms: { contains: perm } }) } } }] };
+    : { OR: [{ ownerId: u.id }, { staff: { some: { userId: u.id, pending: false, ...(perm !== "any" && { perms: { contains: perm } }) } } }] };
 
 // What this user may do on one business; used to show or hide dashboard sections (the server actions re-check via ownBusinesses)
 export async function permsFor(u: User, b: { id: number; ownerId: number | null }): Promise<Set<Perm | "staff">> {
   if (u.isAdmin || b.ownerId === u.id) return new Set([...PERMS, "staff"]);
   const s = await db.businessStaff.findUnique({ where: { businessId_userId: { businessId: b.id, userId: u.id } } });
-  return new Set((s?.perms.split(",") ?? []) as Perm[]);
+  return new Set((s && !s.pending ? s.perms.split(",") : []) as Perm[]);
 }
 
 // Only same-site relative paths, so ?next= can't be used as an open redirect
-export const safeNext = (n: unknown) => (typeof n === "string" && /^\/(?!\/)/.test(n) && !n.includes("\\") ? n : "/");
+// Browsers drop tabs and newlines from addresses, so "/<tab>/other.site" would leave the site: no spaces or control characters.
+export const safeNext = (n: unknown) => (typeof n === "string" && /^\/(?![\/\\])[^\s\\\x00-\x1f\x7f]*$/.test(n) ? n : "/");
 
 // The anonymous visitor behind an analytics event: a 30-day yk_sid cookie, plus who to exclude (Section 14)
 async function whoFor(ua: string) {
@@ -67,7 +68,7 @@ async function whoFor(ua: string) {
     jar.set("yk_sid", sid, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 30 * 86400 });
   }
   const user = await currentUser();
-  const teamOf = new Set(user ? (await db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, select: { id: true } })).map((b) => b.id) : []);
+  const teamOf = new Set(user ? (await db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id, pending: false } } }] }, select: { id: true } })).map((b) => b.id) : []);
   return { jar, sid, ua, userId: user?.id ?? null, isAdmin: !!user?.isAdmin, teamOf };
 }
 export const visitor = (req: Request) => whoFor(req.headers.get("user-agent") ?? "");

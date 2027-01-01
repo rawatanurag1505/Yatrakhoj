@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { db } from "../lib/db";
 import { dropPushSub, getPrefs, parsePushSub, saveEmailPref, savePrefs, savePushSub } from "../lib/preferences";
-import { listStaff, removeStaff, setStaff } from "../lib/staff";
+import { ownBusinesses } from "../lib/session";
+import { answerInvite, listStaff, removeStaff, setStaff } from "../lib/staff";
 
 const TAG = Date.now().toString().slice(-8);
 const m = (p: string) => `${p}${TAG}`;
@@ -26,14 +27,23 @@ async function main() {
     assert.equal((await db.businessStaff.findFirstOrThrow({ where: { businessId: b.id, userId: member.id } })).perms, "enquiries,reviews", "in a fixed order, unknown dropped");
     assert.ok((await setStaff(owner, b.id, member.mobile, ["photos"])).ok);
     assert.equal(await db.businessStaff.count({ where: { businessId: b.id } }), 1, "updating doesn't add a second row");
+
+    // an invite grants nothing until accepted
+    const can = () => db.business.count({ where: { id: b.id, ...ownBusinesses(member, "photos") } });
+    assert.equal(await can(), 0);
+    assert.equal(await answerInvite(other, b.id, true), false, "someone else can't accept it");
+    assert.equal(await answerInvite(member, b.id, true), false, "an unproven number can't accept while codes are on");
+    assert.ok(await answerInvite({ ...member, mobileVerifiedAt: new Date() }, b.id, true));
+    assert.equal(await can(), 1);
     assert.equal((await setStaff(member, b.id, other.mobile, ["photos"])).notFound, true, "staff can't add staff");
     assert.equal(await listStaff(member, b.id), null, "or see the list");
-    assert.ok((await setStaff(owner, b.id, newbie, ["photos"])).ok, "creates the account for a new number");
-    assert.ok(await db.user.findUnique({ where: { mobile: newbie } }));
+    assert.equal((await setStaff(owner, b.id, newbie, ["photos"])).ok, false, "no account, no invite");
+    assert.equal(await db.user.findUnique({ where: { mobile: newbie } }), null, "and no number is reserved");
+    assert.ok((await setStaff(owner, b.id, other.mobile, ["photos"])).ok);
     assert.deepEqual((await listStaff(owner, b.id))!.map((s) => s.perms), ["photos", "photos"]);
     assert.ok(await db.auditLog.findFirst({ where: { actorId: owner.id, action: "staff.set", target: `business:${b.id}` } }));
     assert.equal((await removeStaff(other, b.id, member.id)).notFound, true);
-    assert.equal((await removeStaff(owner, b.id, other.id)).notFound, true, "not on the list");
+    assert.equal((await removeStaff(owner, b.id, reader.id)).notFound, true, "not on the list");
     assert.ok((await removeStaff(owner, b.id, member.id)).ok);
     assert.equal(await db.businessStaff.count({ where: { businessId: b.id, userId: member.id } }), 0);
 
@@ -66,20 +76,22 @@ async function main() {
 
     // push: web subscriptions and phone tokens
     assert.equal(parsePushSub({}), null);
+    for (const endpoint of ["https://push.example.com/x", "http://fcm.googleapis.com/x", "https://127.0.0.1/x", "https://fcm.googleapis.com:8443/x", "https://fcm.googleapis.com.evil.example/x"])
+      assert.equal(parsePushSub({ endpoint, keys: { p256dh: "k", auth: "a" } }), null, endpoint);
     assert.equal(parsePushSub({ platform: "windows", token: "x".repeat(20) }), null);
     assert.equal(parsePushSub({ platform: "ios", token: "short" }), null);
     assert.equal(await savePushSub(reader, { nonsense: 1 }), false);
     const tok = `tok-${TAG}-${"a".repeat(20)}`;
     assert.ok(await savePushSub(reader, { platform: "android", token: tok }));
     assert.ok(await savePushSub(reader, { platform: "android", token: tok }), "again is fine");
-    assert.ok(await savePushSub(reader, { endpoint: `https://push.example.com/${TAG}`, keys: { p256dh: "k", auth: "a" } }));
+    assert.ok(await savePushSub(reader, { endpoint: `https://fcm.googleapis.com/fcm/send/${TAG}`, keys: { p256dh: "k", auth: "a" } }));
     assert.equal((await getPrefs(reader)).push.devices, 2);
     assert.deepEqual((await db.pushSub.findMany({ where: { userId: reader.id }, orderBy: { id: "asc" } })).map((s) => s.platform), ["android", "web"]);
     assert.equal(await dropPushSub(other, tok), false, "someone else's device");
     assert.ok(await dropPushSub(reader, tok));
     assert.equal((await getPrefs(reader)).push.devices, 1);
     // a token that moves to another account follows its new owner
-    assert.ok(await savePushSub(other, { endpoint: `https://push.example.com/${TAG}`, keys: { p256dh: "k", auth: "a" } }));
+    assert.ok(await savePushSub(other, { endpoint: `https://fcm.googleapis.com/fcm/send/${TAG}`, keys: { p256dh: "k", auth: "a" } }));
     assert.equal((await getPrefs(reader)).push.devices, 0);
   } finally {
     await db.businessStaff.deleteMany({ where: { businessId: b.id } });

@@ -25,8 +25,9 @@ import sharp from "sharp";
   try {
     assert.ok((await limit("zz:test", 2, 60_000)) && (await limit("zz:test", 2, 60_000)) && !(await limit("zz:test", 2, 60_000)));
 
-    assert.ok(numberProven(b, owner.mobile));
-    assert.ok(!numberProven(b, "9000000000") && numberProven({ ...b, verifiedMobile: b.whatsapp }, "9000000000"));
+    const proven = { mobile: owner.mobile, mobileVerifiedAt: new Date() }, other = { mobile: "9000000000", mobileVerifiedAt: new Date() };
+    assert.ok(numberProven(b, proven) && !numberProven(b, owner), "only a code-proven number counts");
+    assert.ok(!numberProven(b, other) && numberProven({ ...b, verifiedMobile: b.whatsapp }, other));
 
     const review = await db.review.create({ data: { businessId: b.id, userId: owner.id, rating: 2, text: "x".repeat(60), status: "published" } });
     assert.equal(await reportReviewBy(admin.id, review.id, "nonsense"), "Choose a reason.");

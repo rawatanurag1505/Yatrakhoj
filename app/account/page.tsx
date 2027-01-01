@@ -50,7 +50,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             <div className="min-w-0 flex-1"><Link href={`/business/${r.business.slug}#reviews`} className="font-medium hover:underline">{r.business.name}</Link>
               <p className="text-xs text-gray-500">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)} · {r.status}{r.status === "rejected" && " by moderators"} · {r.createdAt.toLocaleDateString("en-IN")}</p>
               <p className="mt-1 text-gray-700">{r.text}</p></div>
-            <form action={removeReview}><input type="hidden" name="id" value={r.id} /><button className="btn h-9 bg-red-700 px-3 text-white">Delete</button></form>
+            {r.status !== "rejected" && <form action={removeReview}><input type="hidden" name="id" value={r.id} /><button className="btn h-9 bg-red-700 px-3 text-white">Delete</button></form>}
           </li>))}</ul>
           : <p className="text-sm text-gray-600">You haven&apos;t written a review yet. After an enquiry, we&apos;ll ask how it went.</p>}
         </section>

@@ -66,7 +66,7 @@ export async function postReview(user: User, o: { slug: string; rating: number; 
   const b = await db.business.findFirst({ where: { slug, status: "approved" }, include: { category: true } });
   if (!b) return fail("Business not found.");
   // REV-10: owners can't review their own business, by account link or by phone number
-  const isStaff = await db.businessStaff.findUnique({ where: { businessId_userId: { businessId: b.id, userId: user.id } } });
+  const isStaff = await db.businessStaff.findFirst({ where: { businessId: b.id, userId: user.id, pending: false } });
   if (b.ownerId === user.id || isStaff || b.whatsapp === "91" + user.mobile || b.phone === "+91" + user.mobile) return fail("You can't review your own business.");
 
   const existing = await db.review.findUnique({ where: { businessId_userId: { businessId: b.id, userId: user.id } } });
@@ -81,12 +81,14 @@ export async function postReview(user: User, o: { slug: string; rating: number; 
     catch (e) { await Promise.all(added.map(deletePhotoFiles)); return fail(`${f.name}: ${(e as Error).message}`); }
   }
   // ponytail: every review with new photos waits for a moderator; add automated image safety (MEDIA-12) to skip this
-  const reason = holdReason(text, lastHour) ?? (added.length ? "has photos" : null) ?? o.hold ?? null;
-  const verified = !!(await db.enquiry.findFirst({ where: { businessId: b.id, mobile: user.mobile } }));
+  const reason = holdReason(text, lastHour) ?? (added.length ? "has photos" : null) ?? o.hold
+    // an edit never publishes what a moderator is holding or has rejected
+    ?? (existing && existing.status !== "published" ? "edited while held" : null);
+  const verified = !!user.mobileVerifiedAt && !!(await db.enquiry.findFirst({ where: { businessId: b.id, mobile: user.mobile } }));
   const aspects = JSON.stringify(parseAspects(b.category.groupName, o.get));
   // REV-15 groundwork
   const ipHash = o.ip ? digest(`ip:${o.ip}`) : null, uaHash = o.ua ? digest(`ua:${o.ua}`) : null;
-  const data = { rating, text, verified, aspects, ipHash, uaHash, status: reason ? "pending" : "published", holdReason: reason, reports: 0, ...(added.length && { photos: added.join(",") }) };
+  const data = { rating, text, verified, aspects, ipHash, uaHash, status: reason ? "pending" : "published", holdReason: reason, ...(added.length && { photos: added.join(",") }) };
   await db.review.upsert({ where: { businessId_userId: { businessId: b.id, userId: user.id } }, create: { businessId: b.id, userId: user.id, ...data }, update: data });
   if (added.length && existing?.photos) await Promise.all(existing.photos.split(",").map(deletePhotoFiles));
   await recomputeRating(b.id); // an edit that goes back to moderation drops out of the average

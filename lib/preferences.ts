@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPushService } from "./push";
 import type { User } from "@prisma/client";
 import { digest } from "./auth";
 import { db } from "./db";
@@ -76,7 +77,7 @@ export async function saveEmailPref(u: User, raw: string, summary: boolean): Pro
 }
 
 // A browser (web push: endpoint and keys) or a phone app (platform and its FCM/APNs token, kept in `endpoint`; sending to those isn't built yet)
-const Web = z.object({ endpoint: z.url().max(600), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) });
+const Web = z.object({ endpoint: z.url().max(600).refine(isPushService), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) });
 const Native = z.object({ platform: z.enum(["android", "ios"]), token: z.string().min(10).max(600) });
 export function parsePushSub(raw: unknown) {
   const w = Web.safeParse(raw), n = Native.safeParse(raw);

@@ -25,7 +25,10 @@ async function setStatus(fd: FormData) {
   const id = Number(fd.get("id")), admin = await requireAdminFor("businesses", id), status = String(fd.get("status")), why = reason(fd);
   if (!["approved", "suspended"].includes(status) || !why) return;
   const prev = await db.business.findUnique({ where: { id }, select: { approvedAt: true } });
-  const b = await db.business.update({ where: { id }, data: { status, ...(status === "approved" && !prev?.approvedAt ? { approvedAt: new Date() } : {}) } });
+  // suspend a live listing or reinstate a suspended one; waiting listings are decided under Approvals
+  const r = await db.business.updateMany({ where: { id, status: status === "approved" ? "suspended" : "approved" }, data: { status, ...(status === "approved" && !prev?.approvedAt ? { approvedAt: new Date() } : {}) } });
+  if (!r.count) return;
+  const b = await db.business.findUniqueOrThrow({ where: { id } });
   if (status === "suspended") await endVerification(id, `Suspended: ${why}`); // VER-09; reinstating doesn't bring the badge back
   // VER-03: the owner hears about every status change, with the reason
   await notifyOwner(id, status === "suspended" ? `${b.name} was suspended: ${why}` : `${b.name} is live again.`, `/dashboard/${id}`);

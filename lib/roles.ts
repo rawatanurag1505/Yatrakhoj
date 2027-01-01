@@ -1,7 +1,7 @@
 // RBAC-02: custom admin roles. A super admin (User.isAdmin) can open everything; a role holder only the areas their role lists.
 // Users, roles, the audit log and verification stay super-admin only ("super"), so nobody can widen their own access.
 import type { AdminRole, User } from "@prisma/client";
-import { hashPassword } from "./auth";
+import { hashPassword, otpOn } from "./auth";
 import { db } from "./db";
 
 export const AREAS = [
@@ -31,6 +31,18 @@ export const landing = (u: Who) => { const a = areasOf(u); return a === "all" ? 
 
 export const areasFromForm = (all: string[]) => [...new Set(roleAreas(all.join(",")))].join(",");
 
+// Sales and verifier access. With codes off, whoever typed an unproven number at sign-up holds its password, so a grant
+// replaces that password, and every grant ends the sessions already open.
+export async function grantTeam(userId: number, field: "isSales" | "isVerifier", on: boolean, password = ""): Promise<string | null> {
+  const u = await db.user.findUnique({ where: { id: userId } });
+  if (!u) return "Unknown user.";
+  const reset = on && !u.mobileVerifiedAt && !otpOn();
+  if (reset && password.length < 10) return "This number was never confirmed. Check the account is really theirs, then set a new password of at least 10 characters for them.";
+  await db.user.update({ where: { id: userId }, data: { [field]: on, ...(reset && { passwordHash: hashPassword(password) }) } });
+  if (on) await db.session.deleteMany({ where: { userId } });
+  return null;
+}
+
 // Gives a user (never a super admin) a role, or takes it away with roleId null. The staff member signs in with OTP plus a password
 // (like admins), so assigning needs a password of at least 10 characters unless they already have one.
 export async function assignRole(userId: number, roleId: number | null, password: string): Promise<string | null> {
@@ -40,5 +52,6 @@ export async function assignRole(userId: number, roleId: number | null, password
   if (!(await db.adminRole.findUnique({ where: { id: roleId } }))) return "Unknown role.";
   if (!(u.adminRoleId && u.passwordHash) && password.length < 10) return "Set a password of at least 10 characters for this person's admin sign-in.";
   await db.user.update({ where: { id: userId }, data: { adminRoleId: roleId, ...(password && { passwordHash: hashPassword(password) }) } });
+  await db.session.deleteMany({ where: { userId } }); // a new grant starts from a fresh sign-in
   return null;
 }

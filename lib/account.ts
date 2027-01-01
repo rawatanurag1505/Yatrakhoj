@@ -39,18 +39,19 @@ export async function confirmChangeMobile(u: User, mobile: string, code: string)
   if (await db.user.findUnique({ where: { mobile } })) return { error: "That number can't be used. Try a different one." };
   const r = await checkOtp(mobile, code);
   if (!r.ok) return { error: r.error };
+  // history follows only a number a code had proven: an unproven one may be somebody else's
   await db.$transaction([
-    db.user.update({ where: { id: u.id }, data: { mobile } }),
-    db.enquiry.updateMany({ where: { mobile: u.mobile }, data: { mobile } }),
-    db.optIn.deleteMany({ where: { mobile: u.mobile } }),
+    db.user.update({ where: { id: u.id }, data: { mobile, mobileVerifiedAt: new Date() } }),
+    ...(u.mobileVerifiedAt ? [db.enquiry.updateMany({ where: { mobile: u.mobile }, data: { mobile } }), db.optIn.deleteMany({ where: { mobile: u.mobile } })] : []),
   ]);
   return {};
 }
 
 export const myReviews = (u: User) => db.review.findMany({ where: { userId: u.id }, orderBy: { createdAt: "desc" }, include: { business: { select: { slug: true, name: true } } } });
 
+// a rejected review stays, or deleting and posting again would undo the moderator
 export async function deleteReview(u: User, id: number) {
-  if (await db.review.count({ where: { id, userId: u.id } })) await removeReview(id);
+  if (await db.review.count({ where: { id, userId: u.id, status: { not: "rejected" } } })) await removeReview(id);
 }
 
 // AUTH-10: removes the traveller's reviews, trips, sessions, push subscriptions and consents, then blanks the account so the number can sign up again.
@@ -58,15 +59,16 @@ export async function deleteReview(u: User, id: number) {
 export async function deleteAccount(u: User) {
   if (u.isAdmin) return "Admin accounts can't be deleted here.";
   if (await db.business.count({ where: { ownerId: u.id } })) return "You own a listing. Delete it or ask support to transfer it first.";
-  if (await db.businessStaff.count({ where: { userId: u.id } })) return "Ask the listing owner to remove you from their staff first.";
-  for (const r of await db.review.findMany({ where: { userId: u.id } })) await deleteReview(u, r.id);
+  if (await db.businessStaff.count({ where: { userId: u.id, pending: false } })) return "Ask the listing owner to remove you from their staff first.";
+  for (const r of await db.review.findMany({ where: { userId: u.id } })) await removeReview(r.id);
   await db.$transaction([
     db.optIn.deleteMany({ where: { mobile: u.mobile } }),
     db.pushSub.deleteMany({ where: { userId: u.id } }),
     db.session.deleteMany({ where: { userId: u.id } }),
     db.trip.deleteMany({ where: { userId: u.id } }),
+    db.businessStaff.deleteMany({ where: { userId: u.id } }), // unanswered invites
     db.contactMessage.deleteMany({ where: { userId: u.id } }),
-    db.user.update({ where: { id: u.id }, data: { mobile: `deleted-${u.id}`, name: null, photo: null, email: null, emailVerifiedAt: null, passwordHash: null, blocked: true, referralCode: null } }),
+    db.user.update({ where: { id: u.id }, data: { mobile: `deleted-${u.id}`, mobileVerifiedAt: null, name: null, photo: null, email: null, emailVerifiedAt: null, passwordHash: null, blocked: true, referralCode: null } }),
   ]);
   if (u.photo) await deletePhotoFiles(u.photo);
   return null;
@@ -144,6 +146,6 @@ export async function resetPassword(token: string, password: string): Promise<"o
   const { count } = await db.user.updateMany({ where: { id: u.id, passwordHash: u.passwordHash }, data: { passwordHash: hashPassword(password) } }); // once, even if sent twice
   if (!count) return "expired";
   // signed out everywhere, and the failed tries that may have locked the address are forgotten
-  await db.$transaction([db.session.deleteMany({ where: { userId: u.id } }), db.hit.deleteMany({ where: { key: `pw:${digest(u.email!)}` } })]);
+  await db.$transaction([db.session.deleteMany({ where: { userId: u.id } }), db.hit.deleteMany({ where: { key: { startsWith: `pw:${digest(u.email!)}` } } })]);
   return "ok";
 }

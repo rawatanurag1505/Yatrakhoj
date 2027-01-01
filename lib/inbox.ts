@@ -10,7 +10,7 @@ export async function notifyUsers(userIds: number[], text: string, href: string)
 
 // The owner, plus staff who hold the permission (staff never hear about things they can't open)
 export async function notifyOwner(businessId: number, text: string, href: string, perm?: Perm) {
-  const b = await db.business.findUnique({ where: { id: businessId }, select: { ownerId: true, staff: { where: perm ? { perms: { contains: perm } } : { id: -1 }, select: { userId: true } } } });
+  const b = await db.business.findUnique({ where: { id: businessId }, select: { ownerId: true, staff: { where: perm ? { pending: false, perms: { contains: perm } } : { id: -1 }, select: { userId: true } } } });
   if (b) await notifyUsers([...(b.ownerId ? [b.ownerId] : []), ...b.staff.map((s) => s.userId)], text, href);
 }
 

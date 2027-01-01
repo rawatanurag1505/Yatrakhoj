@@ -20,7 +20,7 @@ export async function attention(bid: number, now = new Date()) {
   return { due, stale };
 }
 
-// The traveller's own enquiries, matched on the OTP-proven mobile. Only fields that are safe to show them: no notes or follow-up.
+// The traveller's own enquiries, matched on mobile: callers must check mobileVerifiedAt first. Only fields that are safe to show them: no notes or follow-up.
 export const myEnquiries = (mobile: string) => db.enquiry.findMany({
   where: { mobile }, orderBy: { createdAt: "desc" }, take: 50,
   select: { id: true, ref: true, createdAt: true, outcome: true, business: { select: { id: true, name: true, slug: true, status: true, destination: { select: { name: true } } } } },
@@ -35,7 +35,7 @@ export const setOutcome = (mobile: string, id: number, outcome: string) =>
 export async function reviewPrompts(u: { id: number; mobile: string }, now = new Date()) {
   const list = await db.enquiry.findMany({
     where: { mobile: u.mobile, createdAt: { lte: new Date(now.getTime() - PROMPT.afterDays * DAY), gte: new Date(now.getTime() - (PROMPT.afterDays + PROMPT.forDays) * DAY) },
-      business: { status: "approved", OR: [{ ownerId: null }, { ownerId: { not: u.id } }], staff: { none: { userId: u.id } }, whatsapp: { not: `91${u.mobile}` }, reviews: { none: { userId: u.id } } } },
+      business: { status: "approved", OR: [{ ownerId: null }, { ownerId: { not: u.id } }], staff: { none: { userId: u.id, pending: false } }, whatsapp: { not: `91${u.mobile}` }, reviews: { none: { userId: u.id } } } },
     select: { outcome: true, business: { select: { id: true, name: true, slug: true } } }, orderBy: { createdAt: "desc" },
   });
   const by = new Map<number, { name: string; slug: string; booked: boolean; skip: boolean }>();

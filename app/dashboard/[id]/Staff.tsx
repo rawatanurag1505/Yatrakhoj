@@ -37,7 +37,7 @@ export default async function Staff({ id }: { id: number }) {
       </div>
       {staff.map((s) => (
         <div key={s.id} className="flex items-center justify-between rounded-2xl border border-gray-200/80 bg-white p-3 text-sm">
-          <span>{s.user.mobile}{s.user.name && ` (${s.user.name})`} · {s.perms.split(",").map((p) => LABEL[p as keyof typeof LABEL]).join(", ")}</span>
+          <span>{s.user.mobile}{!s.pending && s.user.name && ` (${s.user.name})`}{s.pending && " · invited, not accepted yet"} · {s.perms.split(",").map((p) => LABEL[p as keyof typeof LABEL]).join(", ")}</span>
           <form action={removeStaff}><input type="hidden" name="bid" value={id} /><input type="hidden" name="uid" value={s.userId} /><button className="text-red-600 underline">Remove</button></form>
         </div>
       ))}

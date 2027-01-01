@@ -12,7 +12,7 @@ export default async function DashLayout({ children, params }: { children: React
   if (!b) return <main data-workspace className="shell py-10">{children}</main>;
   const can = await permsFor(user, b);
   const [mine, newLeads] = await Promise.all([
-    db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id } } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.business.findMany({ where: { OR: [{ ownerId: user.id }, { staff: { some: { userId: user.id, pending: false } } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     can.has("enquiries") ? db.enquiry.count({ where: { businessId: b.id, status: "new" } }) : 0,
   ]);
   const base = `/dashboard/${b.id}`, exp = b.planExpiresAt;

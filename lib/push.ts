@@ -4,6 +4,12 @@ import { db } from "./db";
 
 export const pushReady = () => !!(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 
+// The server posts to whatever address a browser hands us, so only the browser makers' push services are accepted
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|([\w-]+\.)*push\.services\.mozilla\.com|([\w-]+\.)*push\.apple\.com|([\w-]+\.)*notify\.windows\.com)$/;
+export function isPushService(endpoint: string) {
+  try { const u = new URL(endpoint); return u.protocol === "https:" && !u.port && PUSH_HOSTS.test(u.hostname); } catch { return false; }
+}
+
 export type PushMsg = { title: string; body: string; url?: string };
 
 // Sends to every browser the user subscribed. Gone subscriptions (404/410) are deleted. Throws if nothing could be sent.
@@ -18,8 +24,9 @@ export async function sendPush(userId: number, msg: PushMsg): Promise<string> {
   if (!subs.length) throw new Error("no subscription");
   let ok = 0, last = "";
   for (const s of subs) {
+    if (!isPushService(s.endpoint)) { await db.pushSub.delete({ where: { id: s.id } }); continue; } // saved before the list existed
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg), { TTL: 86400 });
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg), { TTL: 86400, timeout: 10_000 });
       ok++;
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;

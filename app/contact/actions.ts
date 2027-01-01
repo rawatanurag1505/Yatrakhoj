@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { checkCaptcha } from "@/lib/captcha";
 import { db } from "@/lib/db";
+import { digest } from "@/lib/auth";
+import { clientIp, limit } from "@/lib/limit";
 import { tellAdmins } from "@/lib/settings";
 import { REASONS } from "./reasons";
 
@@ -25,7 +27,9 @@ export async function sendMessage(fd: FormData) {
   const check = await checkCaptcha(fd, "contact");
   if (check === "fail") redirect(`${base}?error=captcha#contact`);
   const recent = await db.contactMessage.count({ where: { email: p.data.email, createdAt: { gt: new Date(Date.now() - 864e5) } } });
-  if (recent >= 5) redirect(`${base}?error=limit#contact`);
+  // the email is whatever the sender types, so the address is capped as well
+  const ip = await clientIp().catch(() => ""); // no request to read it from: contact-check calls this directly
+  if (recent >= 5 || (ip && !(await limit(`contact:${digest(ip)}`, 10, 3600_000)))) redirect(`${base}?error=limit#contact`);
   // a low score may still be a customer: keep the message, marked, and don't alert anyone to it
   await db.contactMessage.create({ data: { ...p.data, ...(check === "low" && { subject: `[Possible spam] ${p.data.subject}` }) } });
   if (check === "ok") await tellAdmins("message", `New contact message from ${p.data.name}: ${p.data.subject}`, "/admin/messages");

@@ -34,7 +34,8 @@ export async function confirmPayment(orderId: string, paymentId: string, signatu
   const rp = await rzp<{ status: string; order_id: string }>(`/payments/${paymentId}`);
   if (rp.order_id !== orderId) return { error: "Payment does not match the order." };
   if (rp.status !== "captured") return { pending: true }; // authorised but not captured yet: the webhook will finish it
-  await activate(p.id, { razorpayPaymentId: paymentId });
+  if (!(await activate(p.id, { razorpayPaymentId: paymentId })) && (await db.payment.findUnique({ where: { id: p.id } }))?.status === "unapplied")
+    return { error: "We received your payment, but this order's price was out of date, so your plan is unchanged. We'll refund it." };
   return { ok: true };
 }
 

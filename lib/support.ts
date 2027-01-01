@@ -16,7 +16,7 @@ const Request = z.object({ topic: z.enum(TOPICS), subject: z.string().trim().min
 const Reply = z.string().trim().min(1).max(3000);
 const dayAgo = () => new Date(Date.now() - 864e5);
 
-export const myListings = (userId: number) => db.business.findMany({ where: { OR: [{ ownerId: userId }, { staff: { some: { userId } } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+export const myListings = (userId: number) => db.business.findMany({ where: { OR: [{ ownerId: userId }, { staff: { some: { userId, pending: false } } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } });
 export const myRequests = (userId: number) => db.contactMessage.findMany({ where: { userId }, include: { replies: { orderBy: { id: "asc" } } }, orderBy: { id: "desc" }, take: 50 });
 
 

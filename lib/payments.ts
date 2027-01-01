@@ -1,9 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { Business, Plan } from "@prisma/client";
+import type { Business, Plan, Payment, Prisma } from "@prisma/client";
 import { db } from "./db";
 import { applyCoupon } from "./coupons";
 import { sendSms } from "./notify";
 import { notifyOwner } from "./inbox";
+import { tellAdmins } from "./settings";
 import { alertOwner } from "./notifications";
 import { notifyReferrer, referralDiscount, settleReferrals } from "./referrals";
 import { weeklySummary } from "./summary";
@@ -85,22 +86,46 @@ export async function createPayment(businessId: number, planKey: string, method:
   if (!couponId && q.kind === "renewal") { const r = await referralDiscount(businessId, amountPaise); referralCredits = r.credits; discountPaise = r.discountPaise; amountPaise -= discountPaise; }
   const { tax } = gstSplit(amountPaise, buyerState(gstin));
   const payment = await db.payment.create({
-    data: { businessId, plan: planKey, kind: q.kind, amountPaise, couponId, discountPaise, referralCredits, taxPaise: tax, totalPaise: amountPaise + tax, customerGstin: gstin, method, createdById, status: method === "razorpay" ? "created" : "pending_approval", reference: extra.reference, proof: extra.proof },
+    data: { businessId, plan: planKey, kind: q.kind, quotedPlan: b.plan, quotedExpiresAt: b.planExpiresAt, amountPaise, couponId, discountPaise, referralCredits, taxPaise: tax, totalPaise: amountPaise + tax, customerGstin: gstin, method, createdById, status: method === "razorpay" ? "created" : "pending_approval", reference: extra.reference, proof: extra.proof },
   });
   return { payment } as const;
 }
 
 const fy = (d: Date) => { const y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; return `${y % 100}${(y + 1) % 100}`; };
 
+// Why a paid order can no longer be applied as priced, or null. Unpaid orders stay payable at Razorpay, so this is checked when
+// the money arrives: an upgrade is for one particular term, and a coupon or referral credit may have been spent since.
+async function outdated(tx: Prisma.TransactionClient, p: Payment, b: Term) {
+  if (p.kind === "upgrade" && (b.plan !== p.quotedPlan || b.planExpiresAt?.getTime() !== p.quotedExpiresAt?.getTime() || !b.planExpiresAt || b.planExpiresAt < new Date()))
+    return "The plan changed after this upgrade was priced.";
+  if (p.couponId) {
+    await tx.coupon.updateMany({ where: { id: p.couponId }, data: { id: p.couponId } }); // row lock: two orders can't both take the last use
+    const c = await tx.coupon.findUnique({ where: { id: p.couponId } });
+    const used = { couponId: p.couponId, id: { not: p.id }, status: { in: ["paid", "partially_refunded", "refunded"] } };
+    if (!c?.enabled || (await tx.payment.count({ where: { ...used, businessId: p.businessId } })) || (c.maxUses != null && (await tx.payment.count({ where: used })) >= c.maxUses))
+      return "The discount code on this order is no longer available.";
+  }
+  if (p.referralCredits > (await tx.referral.count({ where: { referrerId: p.businessId, status: "earned" } }))) return "The referral credit on this order was already used.";
+  return null;
+}
+
 // PAY-03/04/08: the only way a plan becomes active. Idempotent: the webhook, the checkout callback and the daily
 // reconciliation can all call it for the same payment; only the first one activates and issues an invoice.
 export async function activate(paymentId: number, set: { razorpayPaymentId?: string; approvedById?: number } = {}) {
+  let unapplied: number | null = null; // the business, when the money arrived but couldn't be applied
   const issued = await db.$transaction(async (tx) => {
-    const claimed = await tx.payment.updateMany({ where: { id: paymentId, status: { in: ["created", "failed", "pending_approval"] } }, data: { ...set, status: "paid", paidAt: new Date(), failureReason: null } });
+    const claimed = await tx.payment.updateMany({ where: { id: paymentId, status: { in: set.approvedById ? ["pending_approval"] : ["created", "failed", "pending_approval"] } }, data: { ...set, status: "paid", paidAt: new Date(), failureReason: null } });
     if (!claimed.count) return null;
-    const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { business: true } });
+    const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
     const plan = await tx.plan.findUniqueOrThrow({ where: { key: p.plan } });
-    const b = p.business, now = new Date();
+    await tx.business.updateMany({ where: { id: p.businessId }, data: { id: p.businessId } }); // row lock: one activation per business at a time
+    const b = await tx.business.findUniqueOrThrow({ where: { id: p.businessId } }), now = new Date();
+    const why = await outdated(tx, p, b);
+    if (why) { // the money is kept on record for an admin to refund; the plan doesn't change
+      await tx.payment.update({ where: { id: p.id }, data: { status: "unapplied", failureReason: `${why} Paid but not applied: refund it.` } });
+      unapplied = p.businessId;
+      return null;
+    }
     await tx.business.update({ where: { id: b.id }, data: { plan: p.plan, planExpiresAt: newExpiry(b, p.kind, plan.months, now), remindersSent: "" } });
     await settleReferrals(tx, p); // PAY-16
     await tx.prospect.updateMany({ where: { businessId: b.id, stage: { not: "paid" } }, data: { stage: "paid", followUpAt: null } }); // CRM-02: Paid is set here, never by hand
@@ -116,6 +141,10 @@ export async function activate(paymentId: number, set: { razorpayPaymentId?: str
     };
     return tx.invoice.update({ where: { id: inv.id }, data: { number, data: JSON.stringify(data) } });
   });
+  if (unapplied) { // only the call that claimed the payment gets here, so this is said once
+    await tellAdmins("payment", `Payment #${paymentId} was received but not applied. Refund it.`, "/admin/payments?status=unapplied");
+    await notifyOwner(unapplied, "We received your payment, but the order's price was out of date, so your plan is unchanged. We'll refund it.", `/dashboard/${unapplied}/billing`);
+  }
   if (issued) {
     notifyReferrer(paymentId).catch(() => {}); // PAY-16: never holds up the payment
     // PAY-08: the invoice goes to the owner's confirmed email
@@ -133,7 +162,7 @@ export async function rzp<T = Record<string, unknown>>(path: string, body?: obje
   const auth = Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString("base64");
   const r = await fetch(`https://api.razorpay.com/v1${path}`, { method: body ? "POST" : "GET", headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
   const j = await r.json();
-  if (!r.ok) throw new Error(j?.error?.description ?? `Razorpay error ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(j?.error?.description ?? `Razorpay error ${r.status}`), { status: r.status });
   return j as T;
 }
 
@@ -158,17 +187,109 @@ export async function failPayment(where: { id: number } | { razorpayOrderId: str
   await alertOwner(p.businessId, "payment_failed", String(p.id), undefined, { title: "Payment failed", body: text, url: href });
 }
 
+// R1/R2: the amount is written down before Razorpay is asked, so two refunds can't both pay out and a crash can't lose one.
 export async function refund(paymentId: number, amountPaise: number) {
   const p = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
-  if (!["paid", "partially_refunded"].includes(p.status)) throw new Error("Only paid payments can be refunded.");
-  if (amountPaise < 100 || amountPaise > p.totalPaise - p.refundedPaise) throw new Error("Refund must be between ₹1 and the amount not yet refunded.");
-  if (p.method === "razorpay") await rzp(`/payments/${p.razorpayPaymentId}/refund`, { amount: amountPaise, notes: { paymentId: String(p.id) } });
+  if (!["paid", "partially_refunded", "unapplied"].includes(p.status)) throw new Error("Only paid payments can be refunded.");
+  const left = p.totalPaise - p.refundedPaise;
+  if (!Number.isInteger(amountPaise) || amountPaise < 100 || amountPaise > left) throw new Error("Refund must be between ₹1 and the amount not yet refunded.");
+  if (p.status === "unapplied" && amountPaise !== left) throw new Error("This payment was never applied: refund the full amount.");
+  const claimed = await db.payment.updateMany({ where: { id: p.id, status: p.status, refundedPaise: p.refundedPaise }, data: { refundedPaise: p.refundedPaise + amountPaise } });
+  if (!claimed.count) throw new Error("Another refund of this payment just ran. Check the amount and try again.");
   // offline payments are refunded outside the platform; this records it
-  const refundedPaise = p.refundedPaise + amountPaise, full = refundedPaise >= p.totalPaise;
-  await db.$transaction([
-    db.payment.update({ where: { id: p.id }, data: { refundedPaise, status: full ? "refunded" : "partially_refunded" } }),
-    ...(full ? [db.business.update({ where: { id: p.businessId }, data: { plan: "free", planExpiresAt: null, remindersSent: "" } }), db.referral.updateMany({ where: { referredId: p.businessId, status: "earned" }, data: { status: "void" } })] : []),
-  ]);
+  if (p.method === "razorpay") {
+    try { await rzp(`/payments/${p.razorpayPaymentId}/refund`, { amount: amountPaise, notes: { paymentId: String(p.id) } }); }
+    catch (e) {
+      const status = (e as { status?: number }).status;
+      if (status && status >= 400 && status < 500) { // a clear refusal: nothing was paid out
+        await db.payment.update({ where: { id: p.id }, data: { refundedPaise: { decrement: amountPaise } } });
+        throw e;
+      }
+      throw new Error("Razorpay didn't confirm the refund. The amount is held here so it can't be paid twice: check the payment in the Razorpay dashboard, and refund it there if it's missing.");
+    }
+  }
+  await settleRefund(p.id, p.refundedPaise + amountPaise);
+}
+
+// What a refund changes. `confirmedPaise` is how much has really gone back; a second call for the same money changes nothing.
+// ponytail: a second partial refund started while the first is still at Razorpay counts the first as confirmed.
+export async function settleRefund(paymentId: number, confirmedPaise: number) {
+  const after = await db.$transaction(async (tx) => {
+    const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    const full = confirmedPaise >= p.totalPaise;
+    if (p.status === "unapplied") { // it never changed the plan, and must not count as a used coupon or a first purchase
+      if (full) await tx.payment.updateMany({ where: { id: p.id, status: "unapplied" }, data: { status: "rejected" } });
+      return null;
+    }
+    if (!["paid", "partially_refunded"].includes(p.status) || confirmedPaise <= 0) return null;
+    const moved = await tx.payment.updateMany({ // a partial settle may have moved paid -> partially_refunded since the read; that mustn't drop a full refund
+      where: { id: p.id, status: full ? { in: ["paid", "partially_refunded"] } : p.status }, data: { status: full ? "refunded" : "partially_refunded" } });
+    if (!moved.count || !full) return null; // PAY-11: a partial refund keeps the plan
+
+    await tx.business.updateMany({ where: { id: p.businessId }, data: { id: p.businessId } }); // row lock
+    const b = await tx.business.findUniqueOrThrow({ where: { id: p.businessId } });
+    const next = await planWithout(tx, p, b);
+    if (next) await tx.business.update({ where: { id: b.id }, data: { ...next, remindersSent: "" } });
+
+    // referral credits this payment spent come back; the referrer loses an unused one only if nothing else was ever kept
+    await tx.referral.updateMany({ where: { usedPaymentId: p.id, status: "used" }, data: { status: "earned", usedPaymentId: null } });
+    if (!(await tx.payment.count({ where: { businessId: b.id, status: { in: ["paid", "partially_refunded"] } } })))
+      await tx.referral.updateMany({ where: { referredId: b.id, status: "earned" }, data: { status: "void" } });
+
+    const autoCharge = !!p.reference?.startsWith("auto-renewal");
+    return {
+      businessId: b.id,
+      stopMandate: MANDATE_LIVE.includes(b.autoRenewStatus) && (autoCharge || (next?.plan ?? b.plan) !== b.autoRenewPlan),
+      checkPlan: p.kind === "upgrade" && b.plan === p.plan && !next,
+    };
+  });
+  if (!after) return;
+  const href = `/dashboard/${after.businessId}/billing`;
+  if (after.checkPlan) await tellAdmins("payment", `Upgrade payment #${paymentId} was refunded, but the earlier plan couldn't be restored automatically. Check the plan.`, href);
+  if (after.stopMandate) {
+    try { await (await import("./autorenew")).stopAutoRenew(after.businessId); }
+    catch (e) {
+      console.error("auto-renewal not cancelled", e);
+      await tellAdmins("payment", `Payment #${paymentId} was refunded but auto-renewal could not be cancelled. Cancel it in Razorpay.`, href);
+    }
+  }
+}
+
+// R3: only what the refunded payment bought is taken away. null = leave the plan as it is.
+async function planWithout(tx: Prisma.TransactionClient, p: Payment, b: Business) {
+  const now = new Date();
+  if (b.plan === "free" || !b.planExpiresAt) return null;
+  if (p.kind === "upgrade") {
+    if (b.plan !== p.plan || !p.quotedPlan) return null;
+    // the upgraded plan has since been renewed and paid for: that stays
+    const renewed = await tx.payment.count({ where: { businessId: b.id, plan: p.plan, kind: { not: "upgrade" }, status: { in: ["paid", "partially_refunded"] }, paidAt: { gt: p.paidAt ?? p.createdAt } } });
+    return renewed ? null : { plan: p.quotedPlan, planExpiresAt: b.planExpiresAt };
+  }
+
+  const months = new Map((await tx.plan.findMany()).map((x) => [x.key, x.months]));
+  let end = addMonths(b.planExpiresAt, -(months.get(p.plan) ?? 12)), plan = b.plan;
+  // another payment that is still paid may cover more on its own (a duplicate purchase, or this one had already run out)
+  const kept = await tx.payment.findMany({ where: { businessId: b.id, id: { not: p.id }, kind: { not: "upgrade" }, status: { in: ["paid", "partially_refunded"] }, paidAt: { not: null } } });
+  for (const o of kept) {
+    const own = addMonths(o.paidAt!, months.get(o.plan) ?? 12), capped = own > b.planExpiresAt ? b.planExpiresAt : own;
+    if (capped > end) { end = capped; if (b.plan === p.plan) plan = o.plan; }
+  }
+  return end > now ? { plan, planExpiresAt: end } : { plan: "free", planExpiresAt: null };
+}
+
+// Refunds made or finished at Razorpay (dashboard, or one we never heard back about). amount_refunded is the running total.
+export async function handleRefundEvent(event: string, pay?: { id: string; amount_refunded?: number }) {
+  const p = pay && (await db.payment.findUnique({ where: { razorpayPaymentId: pay.id } }));
+  if (!p) return { ignored: "unknown payment" };
+  if (event === "refund.failed") {
+    await tellAdmins("payment", `A refund of payment #${p.id} failed at Razorpay. Check it there.`, "/admin/payments");
+    return { ok: true };
+  }
+  const total = Math.min(pay.amount_refunded ?? 0, p.totalPaise);
+  if (!total) return { ignored: "no amount" };
+  await db.payment.updateMany({ where: { id: p.id, refundedPaise: { lt: total }, status: { in: ["paid", "partially_refunded", "unapplied"] } }, data: { refundedPaise: total } });
+  await settleRefund(p.id, total);
+  return { ok: true };
 }
 
 // --- daily job: reminders, expiry after grace, reconciliation (PAY-05, PAY-06, PAY-10) ---------

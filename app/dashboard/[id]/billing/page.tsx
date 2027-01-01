@@ -11,7 +11,7 @@ import PayButton from "./PayButton";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Billing", robots: { index: false, follow: false } };
 
-const STATUS_LABEL: Record<string, string> = { created: "not completed", pending_approval: "awaiting approval", partially_refunded: "partly refunded" };
+const STATUS_LABEL: Record<string, string> = { created: "not completed", pending_approval: "awaiting approval", partially_refunded: "partly refunded", unapplied: "not applied, refund due" };
 
 export default async function Billing({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; coupon?: string }> }) {
   const id = Number((await params).id);

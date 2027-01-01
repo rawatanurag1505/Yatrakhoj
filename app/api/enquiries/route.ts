@@ -1,5 +1,6 @@
 import { notifyOwner } from "@/lib/inbox";
 import { cookies } from "next/headers";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { attributed, CMP_COOKIE, device } from "@/lib/analytics";
 import { digest } from "@/lib/auth";
@@ -11,7 +12,7 @@ import { alertOwner } from "@/lib/notifications";
 
 const Body = z.object({
   businessId: z.number().int(), name: z.string().min(1).max(80),
-  mobile: z.string().regex(/^\d{10}$/), details: z.record(z.string(), z.string().max(200)), source: z.string().max(40).default("direct"),
+  mobile: z.string().regex(/^\d{10}$/), details: z.record(z.string().max(40), z.string().max(200)).refine((d) => Object.keys(d).length <= 20), source: z.string().max(40).default("direct"),
 });
 
 export async function POST(req: Request) {
@@ -32,12 +33,13 @@ export async function POST(req: Request) {
   if ((await db.enquiry.count({ where: { mobile, createdAt: { gt: hourAgo } } })) >= 10)
     return Response.json({ error: "Too many enquiries, try again later" }, { status: 429 });
 
+  // the ref is random: a repeat returns the earlier one, and it must not say when that number enquired
   // ENQ-09 repeat enquiries to the same business within 24h share one lead
   const dayAgo = new Date(Date.now() - 86400_000);
   const existing = await db.enquiry.findFirst({ where: { businessId, mobile, createdAt: { gt: dayAgo } } });
   const cmp = await attributed((await cookies()).get(CMP_COOKIE)?.value);
   const e = existing ?? (await db.enquiry.create({
-    data: { ref: "YK" + Date.now().toString(36).toUpperCase(), businessId, name, mobile, details: JSON.stringify(details), source,
+    data: { ref: "YK" + randomBytes(5).toString("hex").toUpperCase(), businessId, name, mobile, details: JSON.stringify(details), source,
       campaignId: cmp?.businessId === businessId ? cmp.id : null, device: device(ua) },
   }));
   // NOT matrix: new enquiry -> owner on WhatsApp and push. First enquiry only (repeats share one lead); never blocks the traveller.

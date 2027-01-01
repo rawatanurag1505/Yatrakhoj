@@ -1,12 +1,12 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { fileReport, REASONS } from "@/lib/reports";
+import { clientIp } from "@/lib/limit";
 
 // PROF-08 / MEDIA-08: anyone can report the listing or one of its photos (limits live in lib/reports.ts)
 async function report(fd: FormData) {
   "use server";
-  // ponytail: trusts x-real-ip / the last x-forwarded-for hop, like reviews: one reverse proxy in front
-  const h = await headers(), ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "";
+  const ip = await clientIp();
   const slug = String(fd.get("slug"));
   const msg = await fileReport({ slug, photoId: Number(fd.get("photo")) || null, reason: String(fd.get("reason")), note: String(fd.get("note") ?? ""), ip });
   redirect(`/business/${encodeURIComponent(slug)}?msg=${encodeURIComponent(msg)}#reviews`);
